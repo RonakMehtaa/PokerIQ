@@ -19,6 +19,10 @@ This is the proposed logical PostgreSQL model. Each owned record includes `owner
 | Metric evidence | Revision, seat, metric/version, opportunity key, action sequence or hand-level evidence anchor, eligibility, outcome, exclusion reason and exact amount where relevant. |
 | Notes and saved reports | User notes are editable. Generated notes retain rule and version plus evidence keys. Reports store allowlisted dimensions, filters, metrics and versions. |
 
+## Implemented profile foundation
+
+The initial `public.profiles` migration stores an Auth user ID and creation time. The user ID is the owner key and references `auth.users` with cascading deletion. A trigger provisions profiles on account creation, including administrator-provisioned accounts. The migration backfills existing accounts. Authenticated owners can read their own row through row-level security. Profile writes are restricted to the database provisioning path.
+
 ## Events and representation
 
 Use explicit events for posts, deals, check, fold, bet, call, raise, card reveal/muck, returns, awards and fees where observed. Monetary events encode the chips or minor units moved by that event. A raise can preserve separately the source’s raise-to amount. Use a per-hand unit and scale with nonnegative event magnitudes. Record credits versus debits through event type. Use PostgreSQL bigint for integer units after range checking, and numeric or rational representations for theoretical results. Convert bigint to decimal strings at JSON boundaries. Scope caches and totals by cash currency or tournament chip unit. Restore validates these values and never treats strings as trusted SQL.

@@ -137,9 +137,11 @@ function Brand({
 
 export function WorkspaceShell({
   appName,
+  accountMenu,
   children,
 }: {
   appName: string;
+  accountMenu: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -216,6 +218,9 @@ export function WorkspaceShell({
             <Sun size={16} className="show-in-dark" aria-hidden="true" />
             <Moon size={16} className="show-in-light" aria-hidden="true" />
           </button>
+          <div key={pathname} className="shrink-0">
+            {accountMenu}
+          </div>
         </header>
         <main
           id="main-content"

@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,5 +22,20 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Start isolated Supabase
+        run: |
+          npx --yes supabase@3.5.0 start > "$RUNNER_TEMP/supabase-start.log" 2>&1 || {
+            tail -30 "$RUNNER_TEMP/supabase-start.log"
+            exit 1
+          }
+          pokeriq_status="$(npx --yes supabase@3.5.0 status --output-format text -o env)"
+          api_url="$(printf '%s\n' "$pokeriq_status" | sed -n 's/^API_URL="\(.*\)"$/\1/p')"
+          public_key="$(printf '%s\n' "$pokeriq_status" | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"
+          if [ -z "$public_key" ]; then
+            public_key="$(printf '%s\n' "$pokeriq_status" | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')"
+          fi
+          test -n "$api_url" && test -n "$public_key"
+          printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' "$api_url" "$public_key" >> "$GITHUB_ENV"
+      - run: npx --yes supabase@3.5.0 test db
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

@@ -24,10 +24,11 @@ Use the Node.js 22.23.5 LTS version pinned in `.nvmrc` and npm. With nvm, run `n
 
 ```sh
 npm ci
+supabase start
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). To change the workspace name, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_APP_NAME`. Next.js loads the file and inlines public variables into the client bundle. Keep secrets out of public variables and local environment files out of Git. The default configuration requires no environment variables.
+Open [localhost:3000](http://localhost:3000). To change the workspace name, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_APP_NAME`. Next.js loads the file and inlines public variables into the client bundle. Keep secrets out of public variables and local environment files out of Git. The authenticated workspace requires the Supabase settings described below.
 
 | Command | What it verifies |
 | --- | --- |
@@ -39,7 +40,7 @@ Open [localhost:3000](http://localhost:3000). To change the workspace name, copy
 | `npm start` | Serve the production build |
 | `npm run test:e2e` | Chromium checks for desktop and mobile navigation and unknown routes |
 
-Install the browser once with `npx playwright install chromium`. Run `npm run build` before the browser suite. Playwright starts a dedicated production server on port 3100.
+Install the browser once with `npx playwright install chromium`. Run `npm run build` before the browser suite. Playwright starts a dedicated production server on port 3100 and tests against the local Supabase stack.
 
 ## M1.1 dashboard
 
@@ -52,7 +53,7 @@ Use the sidebar control to collapse desktop navigation, or open the drawer on a 
 - [Production app](https://pokeriq-jet.vercel.app)
 - [Vercel project dashboard](https://vercel.com/ronak-mehtas-projects-36e56a6a/pokeriq)
 
-The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The published dashboard serves synthetic data and has no database or application environment variables.
+The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The dashboard uses synthetic data. Production supplies Auth configuration through Vercel environment variables. The only application table is the owner-scoped profile foundation.
 
 Vercel’s GitHub integration automatically builds pushes to `main` as Production. When a build succeeds, Vercel updates the production domain. Pushes to other branches and eligible pull requests produce Preview deployments, which use Vercel Authentication under Standard Protection. GitHub Actions independently runs lint, type checking, Vitest, the production build, and Chromium tests. [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github) · [Deployment protection](https://vercel.com/docs/deployment-protection)
 
@@ -65,6 +66,24 @@ Open **Deployments** in the Vercel project dashboard, find the previous healthy 
 ### Hobby limits
 
 Expected recurring infrastructure cost is **$0** on Hobby for this personal, non-commercial deployment. Production and preview builds share the team’s usage limits, including deployment and build quotas. Hobby may temporarily restrict usage when a quota is exhausted. Git-triggered deploy eligibility is also subject to Hobby’s commit-author rules. [Hobby plan](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits) · [Git deployment eligibility](https://vercel.com/docs/git)
+
+## Authentication and Supabase
+
+Production uses the [PokerIQ Supabase project](https://supabase.com/dashboard/project/liupdsxnpwchapfgheee) on the Free plan in Canada Central. The app uses a Supabase publishable key and Supabase SSR cookies. The request proxy refreshes sessions and the workspace layout independently verifies the signed user on the server. The initial migration provisions one read-only profile per Auth user. Row-level security allows each account to read only its own profile.
+
+### Local development and tests
+
+1. Start Docker and install Supabase CLI 3.5.0 or later. Run `supabase start` from the repository.
+2. Copy `.env.example` to `.env.local`. Use the local API URL and publishable key reported by `supabase status`. Set `POKERIQ_APP_URL=http://localhost:3000` and either opt into local signup with `POKERIQ_ALLOW_REGISTRATION=true` or provision a local test user. Open verification and reset messages in [the local mailbox](http://127.0.0.1:54324) in the browser that requested the link.
+3. Run `supabase test db` for profile and RLS checks. To run Playwright, set `SUPABASE_URL=http://127.0.0.1:54321` and `SUPABASE_PUBLISHABLE_KEY` to the local key in the shell, run `npm run build`, then `npm run test:e2e`. The tests use only the loopback API and mailbox. CI starts a fresh local Supabase stack.
+
+### Production access
+
+Vercel Production uses `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `POKERIQ_APP_URL=https://pokeriq-jet.vercel.app`, and `POKERIQ_ALLOW_REGISTRATION=false`. Preview deployments disable Auth even if variables are accidentally copied into Preview. Supabase allows the exact `/auth/callback` and `/auth/recovery` paths at the production origin and localhost development origins. There are no wildcard redirect destinations.
+
+Public signup is also disabled in hosted Supabase Auth. For a private workspace, a project administrator can provision a confirmed user through **Authentication → Users**. If you later enable registration, enable it in Supabase and set `POKERIQ_ALLOW_REGISTRATION=true` in the intended app environment. Both the registration and recovery email links should be opened in the original browser so it can complete the PKCE exchange.
+
+Supabase’s default hosted email sender is limited to organization team addresses and is rate-limited. To deliver account verification, recovery, or invitations to other addresses, configure a custom SMTP provider. For email invitations, use a template that targets `/auth/callback?type=invite&token_hash={{ .TokenHash }}`. [Supabase email delivery limits](https://supabase.com/docs/guides/auth/auth-smtp) · [Supabase SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs&queryGroups=framework)
 
 ## Project layout
 

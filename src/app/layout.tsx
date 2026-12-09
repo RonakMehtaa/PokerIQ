@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { WorkspaceShell } from "@/components/workspace/shell";
 import { themeInitialization } from "@/components/workspace/theme";
 import { publicEnv } from "@/lib/env";
 import "./globals.css";
@@ -16,9 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitialization }} />
       </head>
-      <body>
-        <WorkspaceShell appName={publicEnv.appName}>{children}</WorkspaceShell>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }
