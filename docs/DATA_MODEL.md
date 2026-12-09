@@ -1,0 +1,32 @@
+# Data model
+
+This is the proposed logical PostgreSQL model. Each owned record includes `owner_id`. Internal IDs are UUIDs, tenant parents expose unique `(owner_id, id)` keys, and child references include both columns. Store instants as UTC plus an observed offset or source timezone when known. A missing timestamp remains nullable and is excluded from automatic session suggestions.
+
+| Entity | Fields and relationships |
+| --- | --- |
+| Import batch | Source type, requested parser version, checkpoint, bounded status totals, timestamps and idempotency key. |
+| Source artifact | Batch or manual-entry origin, immutable bytes or owned private object pointer, content hash, safe filename, declared format, provenance attestation, verification state. Artifact hashes are owner-scoped. |
+| Source record | Artifact, record range or JSON pointer, raw record hash, parser and version, status, issues and optional resolved hand. Several records can refer to one logical hand. |
+| Hand | Stable identity, source namespace and optional native hand ID, active revision, game mode and owner. |
+| Hand revision | Monotonic version, provenance and completion status, start time, table capacity, button seat, blind/ante rules, cash unit or chip unit, optional tournament and previous revision. Corrections create a new revision. |
+| Participant identity | Owner, origin namespace, stable key and user-facing alias. Hero mappings are explicit. Live aliases avoid unnecessary personal identifiers. |
+| Hand seat | Revision, physical seat index, identity, starting stack, dealt-in state, and observed card visibility. Derived position is versioned. |
+| Hand event | Revision and strictly increasing sequence, street, event kind, actor/seat where applicable, type-specific amount and optional `raise_to`, board/runout reference, evidence source and span. |
+| Observed card | Revision plus seat or board/runout, slot, value, first observation sequence, attribution. Unknown and withheld slots are explicit where distinguishable. A common board prefix can be referenced across runouts. |
+| Pot and award | Revision, layer, eligible seats, gross/net amounts and fees when supported, observed awards by seat and runout. Inferred layers are stored as versioned derivation. |
+| Session and membership | Owner, hero, mode, origin, unit, timezone, labels, grouping version, explicit hand assignments and manual overrides. A hand belongs to at most one active session for that hero. |
+| Tournament and entry | Event identity, structure and known payouts. Entry records capture buy-in, fees, refunds, payouts, bounty receipts, currency, entry order and underlying source. Finish can be unknown. |
+| Metric evidence | Revision, seat, metric/version, opportunity key, action sequence or hand-level evidence anchor, eligibility, outcome, exclusion reason and exact amount where relevant. |
+| Notes and saved reports | User notes are editable. Generated notes retain rule and version plus evidence keys. Reports store allowlisted dimensions, filters, metrics and versions. |
+
+## Events and representation
+
+Use explicit events for posts, deals, check, fold, bet, call, raise, card reveal/muck, returns, awards and fees where observed. Monetary events encode the chips or minor units moved by that event. A raise can preserve separately the source’s raise-to amount. Use a per-hand unit and scale with nonnegative event magnitudes. Record credits versus debits through event type. Use PostgreSQL bigint for integer units after range checking, and numeric or rational representations for theoretical results. Convert bigint to decimal strings at JSON boundaries. Scope caches and totals by cash currency or tournament chip unit. Restore validates these values and never treats strings as trusted SQL.
+
+Store incomplete and conflicting evidence with typed issues. Preserve unknown cards, unseen actions, unreported rake, and unknown results as such. Distinguish observations, user assertions, and deterministic derivation. For a complete hand, each actor is eligible to act, points in the ledger reconcile, and net contribution across seats equals awards plus fees when no external credits exist. Exceptional cashout/promo accounting requires explicit modeling. Gaps disable calculations that depend on the missing evidence. Raw source bytes always keep their original encoding.
+
+## Identity, atomicity, and lifecycle
+
+Use a partial unique constraint on owner, source namespace and trusted native hand ID. For artifacts use owner-scoped byte hashes. Without a trusted ID, use an exact record fingerprint for replay-safe ingest with explicit record identity where available. Treat semantic matches as review candidates so identical-looking hands remain distinguishable. Stable identity plus conflicting content creates a review item. Confirmed revisions and repeated import attempts produce one current hand, with multiple provenance links and retained version history. Manual submissions carry a per-owner idempotency key.
+
+Use indexes on owner and occurred time, seat identity and revision, revision and event sequence, and metric/version/evidence keys. Cascade or explicitly purge derived data and storage on authorized deletion. Export artifact/revision IDs, hashes, typed issues, and format versions. Restore generates owner-local identifiers and reapplies the same provenance and validation checks.

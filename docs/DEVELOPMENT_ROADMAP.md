@@ -1,0 +1,14 @@
+# Development roadmap
+
+| Priority | Milestone | Deliverables and exit criteria |
+| --- | --- | --- |
+| P0 | Research and setup | Complete the source audit and planning documents. Record connected GitHub access and establish terminal authentication before a terminal push. Record approved data sources and the independent implementation decision. |
+| P0 | Application foundation | Pin Node and dependencies, create Next.js app and CI, define Supabase migrations and Auth, apply RLS and private storage policies. Two test users cannot read, mutate, link, or enumerate each other’s data. Provision preview services when the project is ready to deploy. |
+| P0 | Hand library | R01–R03. Implement the canonical ledger, synthetic interchange parser, and independently implemented PokerCraft text adapter under the documented assumption. Use synthetic PokerCraft-format fixtures for the adapter. Add manual entry, revision and duplicate workflows, and session membership. Verify partials, conflicts, exact money, conservation, repeat and concurrent ingestion. |
+| P0 | First study release | R04–R10 and the core R12/R13 flows. Ship profile, position, sessions, cash and tournament-chip charts, and event replay. Validate hand-to-report drill-down and synthetic golden fixtures. Include a first archive export and restore before relying on the app for unique user data. |
+| P1 | Calculators and richer analyses | Finish R12–R16. Add advanced query dimensions, starting-hand heatmaps, known-card equity, pot odds, and scoped all-in adjustment. Verify independent rankings, tied equity, reproducible sampling and coverage. |
+| P1 | Tournament financials and ICM | R17–R18. Ship event/entry accounting, results, ROI/ITM, and a bounded ICM calculator. Validate fees, reentries, refunds, independent currency totals and total prize equity. |
+| P2 | Extended study and recovery | R19–R22. Add versioned notes, self-study flags, custom reports, and complete CSV/archive workflows. Check confidence and support diagnostics, report snapshot consistency, repeated restore and deletion. |
+| Deferred | Additional variants and import adapters | Evaluate each source under current terms before adoption. Expand multiway settlement, side pots and multi-runout adjusted calculations only with original regression cases and enough evidence to reconcile each pot. |
+
+Prioritize one end-to-end completed-hand workflow over breadth. Performance work follows benchmark data. The first study release depends on access isolation, provenance, repeatable derivation, and a verified recovery path.

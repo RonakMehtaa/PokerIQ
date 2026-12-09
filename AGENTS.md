@@ -1,0 +1,9 @@
+# PokerIQ contributor instructions
+
+- Read [requirements](docs/REQUIREMENTS.md), [statistic definitions](docs/STAT_DEFINITIONS.md), and [platform compliance](docs/PLATFORM_COMPLIANCE.md) before changing ingest or analytics. Update the specification and metric version when behavior changes.
+- Keep domain calculations deterministic and independent of React, Next.js, database drivers, time, and unseeded randomness. Carry integer minor units or chips across boundaries, with exact decimals or ratios for calculated monetary values. Round at the documented output boundary.
+- Preserve raw evidence and parser/version provenance. Preserve unknowns and distinguish observed evidence, user assertions, and derived results. Use the shared canonical validator for imports and manual entry.
+- Scope every persistent read and write to the authenticated owner. Test RLS, storage policies, and cross-owner foreign keys with separate accounts. Keep service credentials out of browser bundles, fixtures, and Git.
+- Develop with original synthetic data and manually recorded completed live hands. Keep personal records out of Git. Scope the planned PokerCraft adapter to owner-supplied exports of their own completed NLHE hands, under the working assumption in the platform document. Keep real PokerCraft exports out of development and test fixtures. Exclude live integrations and automated play.
+- Record library identity, commit/version, license, and notices before adoption. Keep FPDB source, tests, and fixtures in separate research directories. Obtain an approved licensing decision before incorporating AGPL-covered material.
+- Add synthetic regression cases for new parser edge cases, ledger behavior, and metric eligibility changes. Run the available type checks, unit tests, integration tests, and browser checks for the affected paths. Report verification limits.
