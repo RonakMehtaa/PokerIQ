@@ -180,6 +180,7 @@ export function encodeRevision(
     previousRevisionId: string | null;
     idempotencyKey: string;
     potIds: ReadonlyMap<number, string>;
+    confirmedPositions?: boolean;
   },
 ) {
   const issues = validateHand(hand);
@@ -228,6 +229,8 @@ export function encodeRevision(
       seat_index: seat.index,
       player_id: seat.playerId,
       position: seat.position,
+      position_version:
+        options.confirmedPositions && seat.position ? "seat-order-1" : null,
       dealt_in: seat.dealtIn,
       starting_stack: exact(seat.startingStack),
       ending_stack: exact(seat.endingStack),

@@ -559,6 +559,80 @@ export type Database = {
           },
         ];
       };
+      import_batch_files: {
+        Row: {
+          artifact_id: string | null;
+          batch_id: string;
+          byte_size: number;
+          content_sha256: string;
+          duplicate_file: boolean;
+          file_index: number;
+          file_issue: string | null;
+          file_name: string;
+          id: string;
+          next_record: number;
+          owner_id: string;
+          record_count: number;
+          source_format: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          artifact_id?: string | null;
+          batch_id: string;
+          byte_size: number;
+          content_sha256: string;
+          duplicate_file?: boolean;
+          file_index: number;
+          file_issue?: string | null;
+          file_name: string;
+          id?: string;
+          next_record?: number;
+          owner_id?: string;
+          record_count?: number;
+          source_format?: string | null;
+          status?: string;
+        };
+        Update: {
+          artifact_id?: string | null;
+          batch_id?: string;
+          byte_size?: number;
+          content_sha256?: string;
+          duplicate_file?: boolean;
+          file_index?: number;
+          file_issue?: string | null;
+          file_name?: string;
+          id?: string;
+          next_record?: number;
+          owner_id?: string;
+          record_count?: number;
+          source_format?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_batch_files_owner_id_artifact_id_fkey";
+            columns: ["owner_id", "artifact_id"];
+            isOneToOne: false;
+            referencedRelation: "source_artifacts";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_batch_files_owner_id_batch_id_fkey";
+            columns: ["owner_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_batch_files_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       import_batches: {
         Row: {
           checkpoint: string | null;
@@ -667,6 +741,63 @@ export type Database = {
           },
           {
             foreignKeyName: "import_diagnostics_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      import_file_records: {
+        Row: {
+          file_id: string;
+          id: string;
+          owner_id: string;
+          record_index: number;
+          source_record_id: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          file_id: string;
+          id?: string;
+          owner_id?: string;
+          record_index: number;
+          source_record_id: string;
+          status: string;
+        };
+        Update: {
+          file_id?: string;
+          id?: string;
+          owner_id?: string;
+          record_index?: number;
+          source_record_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_file_records_owner_id_file_id_fkey";
+            columns: ["owner_id", "file_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_import_file_summary";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_file_records_owner_id_file_id_fkey";
+            columns: ["owner_id", "file_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batch_files";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_file_records_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "import_file_records_owner_id_source_record_id_fkey";
             columns: ["owner_id", "source_record_id"];
             isOneToOne: false;
             referencedRelation: "source_records";
@@ -1338,38 +1469,44 @@ export type Database = {
       };
       source_artifacts: {
         Row: {
+          byte_size: number | null;
           content_sha256: string;
           created_at: string;
           declared_format: string | null;
           file_name: string | null;
           id: string;
           import_batch_id: string | null;
-          original_bytes: string;
+          original_bytes: string | null;
           owner_id: string;
           provenance_attestation: string | null;
+          storage_path: string | null;
         };
         ComputedFields: never;
         Insert: {
+          byte_size?: number | null;
           content_sha256: string;
           created_at?: string;
           declared_format?: string | null;
           file_name?: string | null;
           id?: string;
           import_batch_id?: string | null;
-          original_bytes: string;
+          original_bytes?: string | null;
           owner_id?: string;
           provenance_attestation?: string | null;
+          storage_path?: string | null;
         };
         Update: {
+          byte_size?: number | null;
           content_sha256?: string;
           created_at?: string;
           declared_format?: string | null;
           file_name?: string | null;
           id?: string;
           import_batch_id?: string | null;
-          original_bytes?: string;
+          original_bytes?: string | null;
           owner_id?: string;
           provenance_attestation?: string | null;
+          storage_path?: string | null;
         };
         Relationships: [
           {
@@ -1396,6 +1533,7 @@ export type Database = {
           document_pointer: string | null;
           hand_id: string | null;
           id: string;
+          observed_metadata: NonNullable<Json>;
           owner_id: string;
           parser: string;
           parser_version: string;
@@ -1411,6 +1549,7 @@ export type Database = {
           document_pointer?: string | null;
           hand_id?: string | null;
           id?: string;
+          observed_metadata?: NonNullable<Json>;
           owner_id?: string;
           parser: string;
           parser_version: string;
@@ -1425,6 +1564,7 @@ export type Database = {
           document_pointer?: string | null;
           hand_id?: string | null;
           id?: string;
+          observed_metadata?: NonNullable<Json>;
           owner_id?: string;
           parser?: string;
           parser_version?: string;
@@ -1732,6 +1872,54 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "source_records";
             referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      hand_import_file_summary: {
+        Row: {
+          accepted: number | null;
+          artifact_id: string | null;
+          batch_id: string;
+          byte_size: number;
+          conflict: number | null;
+          content_sha256: string;
+          duplicate: number | null;
+          duplicate_file: boolean;
+          file_index: number;
+          file_issue: string | null;
+          file_name: string;
+          id: string;
+          next_record: number;
+          owner_id: string;
+          partial: number | null;
+          record_count: number;
+          rejected: number | null;
+          source_format: string | null;
+          status: string;
+          unsupported: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "import_batch_files_owner_id_artifact_id_fkey";
+            columns: ["owner_id", "artifact_id"];
+            isOneToOne: false;
+            referencedRelation: "source_artifacts";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_batch_files_owner_id_batch_id_fkey";
+            columns: ["owner_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_batch_files_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -2282,7 +2470,40 @@ export type Database = {
       };
     };
     Functions: {
-      [_ in never]: never;
+      persist_hand_import_record: {
+        Args: {
+          p_evidence?: Json;
+          p_file: string;
+          p_index: number;
+          p_players?: Json;
+          p_source: Json;
+          p_tournament?: string;
+        };
+        Returns: undefined;
+      };
+      prepare_hand_import_file: {
+        Args: {
+          p_count: number;
+          p_file: string;
+          p_format: string;
+          p_issue?: string;
+        };
+        Returns: undefined;
+      };
+      publish_poker_revision: {
+        Args: {
+          p_evidence: Json;
+          p_expected?: string;
+          p_players?: Json;
+          p_tournament?: string;
+        };
+        Returns: string;
+      };
+      refresh_hand_import: { Args: { p_batch: string }; Returns: undefined };
+      start_hand_import: {
+        Args: { p_files: Json; p_id: string };
+        Returns: string;
+      };
     };
     Enums: {
       poker_card_visibility: "known" | "unknown" | "withheld";

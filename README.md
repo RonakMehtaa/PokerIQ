@@ -53,7 +53,7 @@ Use the sidebar control to collapse desktop navigation, or open the drawer on a 
 - [Production app](https://pokeriq-jet.vercel.app)
 - [Vercel project dashboard](https://vercel.com/ronak-mehtas-projects-36e56a6a/pokeriq)
 
-The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The dashboard uses synthetic data. Production supplies Auth configuration through Vercel environment variables. The only application table is the owner-scoped profile foundation.
+The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The dashboard uses synthetic data. Production supplies Auth configuration through Vercel environment variables. The workspace uses owner-scoped profiles, canonical poker tables, and private Storage for uploaded originals.
 
 Vercel’s GitHub integration automatically builds pushes to `main` as Production. When a build succeeds, Vercel updates the production domain. Pushes to other branches and eligible pull requests produce Preview deployments, which use Vercel Authentication under Standard Protection. GitHub Actions independently runs lint, type checking, Vitest, the production build, and Chromium tests. [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github) · [Deployment protection](https://vercel.com/docs/deployment-protection)
 
@@ -75,7 +75,7 @@ Production uses the [PokerIQ Supabase project](https://supabase.com/dashboard/pr
 
 1. Start Docker and install Supabase CLI 3.5.0 or later. Run `supabase start` from the repository.
 2. Copy `.env.example` to `.env.local`. Use the local API URL and publishable key reported by `supabase status`. Set `POKERIQ_APP_URL=http://localhost:3000` and either opt into local signup with `POKERIQ_ALLOW_REGISTRATION=true` or provision a local test user. Open verification and reset messages in [the local mailbox](http://127.0.0.1:54324) in the browser that requested the link.
-3. Run `supabase test db` for profile and RLS checks. To run Playwright, set `SUPABASE_URL=http://127.0.0.1:54321` and `SUPABASE_PUBLISHABLE_KEY` to the local key in the shell, run `npm run build`, then `npm run test:e2e`. The tests use only the loopback API and mailbox. CI starts a fresh local Supabase stack.
+3. Run `supabase test db` for profile, poker, import transaction, and isolation checks. To run Playwright, set `SUPABASE_URL=http://127.0.0.1:54321` and `SUPABASE_PUBLISHABLE_KEY` to the local key in the shell, run `npm run build`, then `npm run test:e2e`. The tests use only the loopback API and mailbox. CI starts a fresh local Supabase stack.
 
 ### Production access
 
@@ -94,3 +94,12 @@ Supabase’s default hosted email sender is limited to organization team address
 - `src/data` is reserved for persistence adapters.
 - `src/lib` contains shared UI and public environment utilities.
 - `tests/e2e` contains production-mode browser checks.
+
+
+## Hand history imports
+
+Open **Import Data** from the workspace sidebar. Select up to four UTF-8 `.txt` files and confirm the source attestation. PokerIQ interchange and supported PokerCraft-format NLHE text can be mixed in one batch. Files may contain up to 100 records and 1 MiB each, for a maximum of 400 records and 4 MiB per batch.
+
+The import summary shows accepted and partial hands, duplicates, conflicts, rejections, and unsupported records. Use **Details** in import history for diagnostics and authenticated downloads of originals. Use **Resume** to continue a saved checkpoint. If an upload was interrupted before verification, select the original file again.
+
+The [import design and limits](docs/HAND_HISTORY.md#transactional-import) describe Storage, recovery, and duplicate behavior. See [platform compliance](docs/PLATFORM_COMPLIANCE.md) for the supported source workflow.

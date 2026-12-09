@@ -21,7 +21,11 @@ export default defineConfig({
     { name: "authentication", testMatch: "**/authentication.spec.ts" },
     {
       name: "workspace",
-      testMatch: ["**/navigation.spec.ts", "**/overview.spec.ts"],
+      testMatch: [
+        "**/navigation.spec.ts",
+        "**/overview.spec.ts",
+        "**/hand-imports.spec.ts",
+      ],
       dependencies: ["auth setup"],
       use: { storageState: "playwright/.auth/user.json" },
     },
