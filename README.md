@@ -2,7 +2,7 @@
 
 PokerIQ is a planned web app for reviewing completed No-Limit Texas Hold’em cash games and tournaments. The first release is planned to support private, post-session uploads of the account holder’s own PokerCraft hand-history exports under a [working assumption](docs/PLATFORM_COMPLIANCE.md). It also supports synthetic histories and manually recorded completed live-poker hands. Reports will show how each statistic was calculated, how many opportunities it had, and which hands contributed.
 
-M1.1 provides a responsive analytics workspace with a synthetic Overview dashboard and placeholder routes for the rest of the product. The product specification and engineering research are linked below. Offline study means post-session use. The initial web deployment will require connectivity.
+M1.1 provides a responsive analytics workspace with a synthetic Overview dashboard and placeholder routes for the rest of the product. The product specification and engineering research are linked below. Offline study means post-session use. The synthetic workspace is available in production.
 
 | Document | Contents |
 | --- | --- |
@@ -46,6 +46,25 @@ Install the browser once with `npx playwright install chromium`. Run `npm run bu
 Overview uses an original synthetic sample ending December 6, 2026. Cash/tournament, date, stakes and format controls update the same summary, charts and sessions table. Date presets are relative to the sample end date. Rates are precomputed fixture values. Session totals and chart series are assembled in the application layer.
 
 Use the sidebar control to collapse desktop navigation, or open the drawer on a smaller screen. The theme control switches between dark and light and saves the choice in the browser.
+
+## Vercel deployment
+
+- [Production app](https://pokeriq-jet.vercel.app)
+- [Vercel project dashboard](https://vercel.com/ronak-mehtas-projects-36e56a6a/pokeriq)
+
+The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The published dashboard serves synthetic data and has no database or application environment variables.
+
+Vercel’s GitHub integration automatically builds pushes to `main` as Production. When a build succeeds, Vercel updates the production domain. Pushes to other branches and eligible pull requests produce Preview deployments, which use Vercel Authentication under Standard Protection. GitHub Actions independently runs lint, type checking, Vitest, the production build, and Chromium tests. [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github) · [Deployment protection](https://vercel.com/docs/deployment-protection)
+
+The optional `NEXT_PUBLIC_APP_NAME` variable defaults to `PokerIQ`. If branding changes, set it for the intended Vercel environments and redeploy. Next.js embeds this value in browser code. Keep local environment files and `.vercel/` out of Git.
+
+### Roll back production
+
+Open **Deployments** in the Vercel project dashboard, find the previous healthy production deployment, and choose **Instant Rollback** from its menu. Verify the public domain after traffic moves. Hobby supports rollback to the previous production deployment. For an older revision, revert the unwanted change in Git and push the revert to `main` so Vercel builds it. After an instant rollback, promote a validated deployment in the dashboard to resume the production rollout if Vercel has paused automatic promotion. [Vercel Instant Rollback](https://vercel.com/docs/instant-rollback)
+
+### Hobby limits
+
+Expected recurring infrastructure cost is **$0** on Hobby for this personal, non-commercial deployment. Production and preview builds share the team’s usage limits, including deployment and build quotas. Hobby may temporarily restrict usage when a quota is exhausted. Git-triggered deploy eligibility is also subject to Hobby’s commit-author rules. [Hobby plan](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits) · [Git deployment eligibility](https://vercel.com/docs/git)
 
 ## Project layout
 
