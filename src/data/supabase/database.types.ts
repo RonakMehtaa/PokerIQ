@@ -1,0 +1,2473 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      calculation_versions: {
+        Row: {
+          calculation_key: string;
+          created_at: string;
+          id: string;
+          metadata: NonNullable<Json>;
+          owner_id: string;
+          version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          calculation_key: string;
+          created_at?: string;
+          id?: string;
+          metadata?: NonNullable<Json>;
+          owner_id?: string;
+          version: string;
+        };
+        Update: {
+          calculation_key?: string;
+          created_at?: string;
+          id?: string;
+          metadata?: NonNullable<Json>;
+          owner_id?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "calculation_versions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      generated_note_evidence: {
+        Row: {
+          calculation_version_id: string;
+          event_sequence: number | null;
+          evidence: NonNullable<Json>;
+          evidence_key: string;
+          id: string;
+          owner_id: string;
+          revision_id: string;
+          rule_key: string;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          calculation_version_id: string;
+          event_sequence?: number | null;
+          evidence: NonNullable<Json>;
+          evidence_key: string;
+          id?: string;
+          owner_id?: string;
+          revision_id: string;
+          rule_key: string;
+          seat_index: number;
+        };
+        Update: {
+          calculation_version_id?: string;
+          event_sequence?: number | null;
+          evidence?: NonNullable<Json>;
+          evidence_key?: string;
+          id?: string;
+          owner_id?: string;
+          revision_id?: string;
+          rule_key?: string;
+          seat_index?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_calculation_version_id_fkey";
+            columns: ["owner_id", "calculation_version_id"];
+            isOneToOne: false;
+            referencedRelation: "calculation_versions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_revision_id_event_sequenc_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_revision_id_event_sequenc_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events_exact";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "generated_note_evidence_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      hand_events: {
+        Row: {
+          all_in: boolean | null;
+          byte_from: number | null;
+          byte_to: number | null;
+          contributed: number | null;
+          forced_bet: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id: string;
+          kind: Database["public"]["Enums"]["poker_event_kind"];
+          owner_id: string;
+          raise_to: number | null;
+          returned: number | null;
+          revision_id: string;
+          runout: number | null;
+          seat_index: number | null;
+          sequence: number;
+          source_record_id: string | null;
+          street: Database["public"]["Enums"]["poker_street"];
+        };
+        ComputedFields: never;
+        Insert: {
+          all_in?: boolean | null;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          contributed?: number | null;
+          forced_bet?: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id?: string;
+          kind: Database["public"]["Enums"]["poker_event_kind"];
+          owner_id?: string;
+          raise_to?: number | null;
+          returned?: number | null;
+          revision_id: string;
+          runout?: number | null;
+          seat_index?: number | null;
+          sequence: number;
+          source_record_id?: string | null;
+          street: Database["public"]["Enums"]["poker_street"];
+        };
+        Update: {
+          all_in?: boolean | null;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          contributed?: number | null;
+          forced_bet?: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["poker_event_kind"];
+          owner_id?: string;
+          raise_to?: number | null;
+          returned?: number | null;
+          revision_id?: string;
+          runout?: number | null;
+          seat_index?: number | null;
+          sequence?: number;
+          source_record_id?: string | null;
+          street?: Database["public"]["Enums"]["poker_street"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_events_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      hand_revisions: {
+        Row: {
+          ante: number | null;
+          big_blind: number | null;
+          button_seat: number | null;
+          capacity: number;
+          created_at: string;
+          currency: string | null;
+          forced_bet_rules: NonNullable<Json>;
+          hand_id: string;
+          hero_seat: number | null;
+          id: string;
+          minor_scale: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          occurred_at: string | null;
+          origin: string;
+          owner_id: string;
+          previous_revision_id: string | null;
+          previous_revision_no: number | null;
+          revision_no: number;
+          runout_count: number | null;
+          sealed: boolean;
+          small_blind: number | null;
+          source_offset_minutes: number | null;
+          source_record_id: string | null;
+          source_timezone: string | null;
+          status: Database["public"]["Enums"]["poker_hand_status"];
+          tournament_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ante?: number | null;
+          big_blind?: number | null;
+          button_seat?: number | null;
+          capacity: number;
+          created_at?: string;
+          currency?: string | null;
+          forced_bet_rules?: NonNullable<Json>;
+          hand_id: string;
+          hero_seat?: number | null;
+          id?: string;
+          minor_scale?: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          occurred_at?: string | null;
+          origin: string;
+          owner_id?: string;
+          previous_revision_id?: string | null;
+          previous_revision_no?: never;
+          revision_no: number;
+          runout_count?: number | null;
+          sealed?: boolean;
+          small_blind?: number | null;
+          source_offset_minutes?: number | null;
+          source_record_id?: string | null;
+          source_timezone?: string | null;
+          status: Database["public"]["Enums"]["poker_hand_status"];
+          tournament_id?: string | null;
+        };
+        Update: {
+          ante?: number | null;
+          big_blind?: number | null;
+          button_seat?: number | null;
+          capacity?: number;
+          created_at?: string;
+          currency?: string | null;
+          forced_bet_rules?: NonNullable<Json>;
+          hand_id?: string;
+          hero_seat?: number | null;
+          id?: string;
+          minor_scale?: number | null;
+          mode?: Database["public"]["Enums"]["poker_mode"];
+          namespace?: string;
+          occurred_at?: string | null;
+          origin?: string;
+          owner_id?: string;
+          previous_revision_id?: string | null;
+          previous_revision_no?: never;
+          revision_no?: number;
+          runout_count?: number | null;
+          sealed?: boolean;
+          small_blind?: number | null;
+          source_offset_minutes?: number | null;
+          source_record_id?: string | null;
+          source_timezone?: string | null;
+          status?: Database["public"]["Enums"]["poker_hand_status"];
+          tournament_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_revisions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
+            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id", "namespace", "mode"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_previous_revision_id_previ_fkey";
+            columns: [
+              "owner_id",
+              "hand_id",
+              "previous_revision_id",
+              "previous_revision_no",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "hand_id", "id", "revision_no"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_previous_revision_id_previ_fkey";
+            columns: [
+              "owner_id",
+              "hand_id",
+              "previous_revision_id",
+              "previous_revision_no",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "hand_id", "id", "revision_no"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_namespace_tournament_id_fkey";
+            columns: ["owner_id", "namespace", "tournament_id"];
+            isOneToOne: false;
+            referencedRelation: "tournaments";
+            referencedColumns: ["owner_id", "namespace", "id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "revision_hero_seat_fk";
+            columns: ["owner_id", "id", "hero_seat"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "revision_hero_seat_fk";
+            columns: ["owner_id", "id", "hero_seat"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      hand_seats: {
+        Row: {
+          capacity: number;
+          dealt_in: boolean | null;
+          ending_stack: number | null;
+          id: string;
+          owner_id: string;
+          player_id: string | null;
+          position: string | null;
+          position_version: string | null;
+          revision_id: string;
+          seat_index: number;
+          starting_stack: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          capacity: number;
+          dealt_in?: boolean | null;
+          ending_stack?: number | null;
+          id?: string;
+          owner_id?: string;
+          player_id?: string | null;
+          position?: string | null;
+          position_version?: string | null;
+          revision_id: string;
+          seat_index: number;
+          starting_stack?: number | null;
+        };
+        Update: {
+          capacity?: number;
+          dealt_in?: boolean | null;
+          ending_stack?: number | null;
+          id?: string;
+          owner_id?: string;
+          player_id?: string | null;
+          position?: string | null;
+          position_version?: string | null;
+          revision_id?: string;
+          seat_index?: number;
+          starting_stack?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_seats_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_player_id_fkey";
+            columns: ["owner_id", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_revision_id_capacity_fkey";
+            columns: ["owner_id", "revision_id", "capacity"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id", "capacity"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_revision_id_capacity_fkey";
+            columns: ["owner_id", "revision_id", "capacity"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id", "capacity"];
+          },
+        ];
+      };
+      hands: {
+        Row: {
+          active_revision_id: string | null;
+          active_revision_sealed: boolean | null;
+          id: string;
+          idempotency_key: string;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          native_hand_id: string | null;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_revision_id?: string | null;
+          active_revision_sealed?: never;
+          id?: string;
+          idempotency_key: string;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          native_hand_id?: string | null;
+          owner_id?: string;
+        };
+        Update: {
+          active_revision_id?: string | null;
+          active_revision_sealed?: never;
+          id?: string;
+          idempotency_key?: string;
+          mode?: Database["public"]["Enums"]["poker_mode"];
+          namespace?: string;
+          native_hand_id?: string | null;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hands_active_revision_fk";
+            columns: [
+              "owner_id",
+              "id",
+              "active_revision_id",
+              "active_revision_sealed",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "hand_id", "id", "sealed"];
+          },
+          {
+            foreignKeyName: "hands_active_revision_fk";
+            columns: [
+              "owner_id",
+              "id",
+              "active_revision_id",
+              "active_revision_sealed",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "hand_id", "id", "sealed"];
+          },
+          {
+            foreignKeyName: "hands_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hero_mappings: {
+        Row: {
+          id: string;
+          namespace: string;
+          owner_id: string;
+          player_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          namespace: string;
+          owner_id?: string;
+          player_id: string;
+        };
+        Update: {
+          id?: string;
+          namespace?: string;
+          owner_id?: string;
+          player_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hero_mappings_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hero_mappings_owner_id_namespace_player_id_fkey";
+            columns: ["owner_id", "namespace", "player_id"];
+            isOneToOne: true;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "namespace", "id"];
+          },
+        ];
+      };
+      import_batches: {
+        Row: {
+          checkpoint: string | null;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          namespace: string;
+          owner_id: string;
+          requested_parser_version: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checkpoint?: string | null;
+          created_at?: string;
+          id?: string;
+          idempotency_key: string;
+          namespace: string;
+          owner_id?: string;
+          requested_parser_version?: string | null;
+          status?: string;
+        };
+        Update: {
+          checkpoint?: string | null;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string;
+          namespace?: string;
+          owner_id?: string;
+          requested_parser_version?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_batches_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      import_diagnostics: {
+        Row: {
+          code: string;
+          id: string;
+          import_batch_id: string | null;
+          message: string;
+          owner_id: string;
+          path: string | null;
+          revision_id: string | null;
+          severity: string;
+          source_record_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          id?: string;
+          import_batch_id?: string | null;
+          message: string;
+          owner_id?: string;
+          path?: string | null;
+          revision_id?: string | null;
+          severity: string;
+          source_record_id?: string | null;
+        };
+        Update: {
+          code?: string;
+          id?: string;
+          import_batch_id?: string | null;
+          message?: string;
+          owner_id?: string;
+          path?: string | null;
+          revision_id?: string | null;
+          severity?: string;
+          source_record_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_diagnostics_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "import_diagnostics_owner_id_import_batch_id_fkey";
+            columns: ["owner_id", "import_batch_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_diagnostics_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_diagnostics_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "import_diagnostics_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      metric_evidence: {
+        Row: {
+          calculation_version_id: string;
+          eligibility: string;
+          event_sequence: number | null;
+          exact_amount: number | null;
+          exclusion_reason: string | null;
+          id: string;
+          metric_key: string;
+          opportunity_key: string;
+          outcome: boolean | null;
+          owner_id: string;
+          player_id: string;
+          revision_id: string;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          calculation_version_id: string;
+          eligibility: string;
+          event_sequence?: number | null;
+          exact_amount?: number | null;
+          exclusion_reason?: string | null;
+          id?: string;
+          metric_key: string;
+          opportunity_key: string;
+          outcome?: boolean | null;
+          owner_id?: string;
+          player_id: string;
+          revision_id: string;
+          seat_index: number;
+        };
+        Update: {
+          calculation_version_id?: string;
+          eligibility?: string;
+          event_sequence?: number | null;
+          exact_amount?: number | null;
+          exclusion_reason?: string | null;
+          id?: string;
+          metric_key?: string;
+          opportunity_key?: string;
+          outcome?: boolean | null;
+          owner_id?: string;
+          player_id?: string;
+          revision_id?: string;
+          seat_index?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "metric_evidence_owner_id_calculation_version_id_fkey";
+            columns: ["owner_id", "calculation_version_id"];
+            isOneToOne: false;
+            referencedRelation: "calculation_versions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_event_sequence_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_event_sequence_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events_exact";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_seat_index_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat_index", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_seat_index_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat_index", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+        ];
+      };
+      observed_cards: {
+        Row: {
+          byte_from: number | null;
+          byte_to: number | null;
+          card: string | null;
+          first_observed_sequence: number | null;
+          id: string;
+          owner_id: string;
+          revision_id: string;
+          runout: number | null;
+          seat_index: number | null;
+          slot: number;
+          source_record_id: string | null;
+          visibility: Database["public"]["Enums"]["poker_card_visibility"];
+        };
+        ComputedFields: never;
+        Insert: {
+          byte_from?: number | null;
+          byte_to?: number | null;
+          card?: string | null;
+          first_observed_sequence?: number | null;
+          id?: string;
+          owner_id?: string;
+          revision_id: string;
+          runout?: number | null;
+          seat_index?: number | null;
+          slot: number;
+          source_record_id?: string | null;
+          visibility: Database["public"]["Enums"]["poker_card_visibility"];
+        };
+        Update: {
+          byte_from?: number | null;
+          byte_to?: number | null;
+          card?: string | null;
+          first_observed_sequence?: number | null;
+          id?: string;
+          owner_id?: string;
+          revision_id?: string;
+          runout?: number | null;
+          seat_index?: number | null;
+          slot?: number;
+          source_record_id?: string | null;
+          visibility?: Database["public"]["Enums"]["poker_card_visibility"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "observed_cards_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_first_observed_sequenc_fkey";
+            columns: ["owner_id", "revision_id", "first_observed_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_first_observed_sequenc_fkey";
+            columns: ["owner_id", "revision_id", "first_observed_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events_exact";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "observed_cards_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      player_identities: {
+        Row: {
+          alias: string | null;
+          id: string;
+          namespace: string;
+          owner_id: string;
+          source_key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alias?: string | null;
+          id?: string;
+          namespace: string;
+          owner_id?: string;
+          source_key: string;
+        };
+        Update: {
+          alias?: string | null;
+          id?: string;
+          namespace?: string;
+          owner_id?: string;
+          source_key?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "player_identities_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      player_source_identifiers: {
+        Row: {
+          id: string;
+          identifier: string;
+          identifier_kind: string;
+          namespace: string;
+          owner_id: string;
+          player_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          identifier: string;
+          identifier_kind: string;
+          namespace: string;
+          owner_id?: string;
+          player_id: string;
+        };
+        Update: {
+          id?: string;
+          identifier?: string;
+          identifier_kind?: string;
+          namespace?: string;
+          owner_id?: string;
+          player_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "player_source_identifiers_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "player_source_identifiers_owner_id_namespace_player_id_fkey";
+            columns: ["owner_id", "namespace", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "namespace", "id"];
+          },
+        ];
+      };
+      pot_awards: {
+        Row: {
+          amount: number | null;
+          id: string;
+          owner_id: string;
+          pot_id: string;
+          revision_id: string;
+          runout: number;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount?: number | null;
+          id?: string;
+          owner_id?: string;
+          pot_id: string;
+          revision_id: string;
+          runout: number;
+          seat_index: number;
+        };
+        Update: {
+          amount?: number | null;
+          id?: string;
+          owner_id?: string;
+          pot_id?: string;
+          revision_id?: string;
+          runout?: number;
+          seat_index?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pot_awards_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots_exact";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      pot_eligibility: {
+        Row: {
+          id: string;
+          owner_id: string;
+          pot_id: string;
+          revision_id: string;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          owner_id?: string;
+          pot_id: string;
+          revision_id: string;
+          seat_index: number;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          pot_id?: string;
+          revision_id?: string;
+          seat_index?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pot_eligibility_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "pot_eligibility_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_eligibility_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots_exact";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_eligibility_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "pot_eligibility_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      pots: {
+        Row: {
+          attribution: string;
+          derivation_version: string | null;
+          eligibility_known: boolean;
+          fees: number | null;
+          gross: number | null;
+          id: string;
+          owner_id: string;
+          pot_index: number;
+          rake: number | null;
+          revision_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attribution?: string;
+          derivation_version?: string | null;
+          eligibility_known?: boolean;
+          fees?: number | null;
+          gross?: number | null;
+          id?: string;
+          owner_id?: string;
+          pot_index: number;
+          rake?: number | null;
+          revision_id: string;
+        };
+        Update: {
+          attribution?: string;
+          derivation_version?: string | null;
+          eligibility_known?: boolean;
+          fees?: number | null;
+          gross?: number | null;
+          id?: string;
+          owner_id?: string;
+          pot_index?: number;
+          rake?: number | null;
+          revision_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pots_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "pots_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "pots_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          created_at: string;
+          id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+        };
+        Relationships: [];
+      };
+      saved_report_definitions: {
+        Row: {
+          created_at: string;
+          definition: NonNullable<Json>;
+          definition_version: number;
+          id: string;
+          name: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          definition: NonNullable<Json>;
+          definition_version: number;
+          id?: string;
+          name: string;
+          owner_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          definition?: NonNullable<Json>;
+          definition_version?: number;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "saved_report_definitions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_hand_memberships: {
+        Row: {
+          hand_id: string;
+          hero_player_id: string;
+          id: string;
+          manual_override: boolean;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          owner_id: string;
+          session_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          hand_id: string;
+          hero_player_id: string;
+          id?: string;
+          manual_override?: boolean;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          owner_id?: string;
+          session_id: string;
+        };
+        Update: {
+          hand_id?: string;
+          hero_player_id?: string;
+          id?: string;
+          manual_override?: boolean;
+          mode?: Database["public"]["Enums"]["poker_mode"];
+          namespace?: string;
+          owner_id?: string;
+          session_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_hand_memberships_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_hand_memberships_owner_id_hand_id_namespace_mode_fkey";
+            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id", "namespace", "mode"];
+          },
+          {
+            foreignKeyName: "session_hand_memberships_owner_id_session_id_hero_player_i_fkey";
+            columns: [
+              "owner_id",
+              "session_id",
+              "hero_player_id",
+              "namespace",
+              "mode",
+            ];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: [
+              "owner_id",
+              "id",
+              "hero_player_id",
+              "namespace",
+              "mode",
+            ];
+          },
+        ];
+      };
+      sessions: {
+        Row: {
+          currency: string | null;
+          ended_at: string | null;
+          grouping_version: string | null;
+          hero_player_id: string;
+          id: string;
+          label: string | null;
+          minor_scale: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          owner_id: string;
+          started_at: string | null;
+          timezone: string | null;
+          tournament_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          currency?: string | null;
+          ended_at?: string | null;
+          grouping_version?: string | null;
+          hero_player_id: string;
+          id?: string;
+          label?: string | null;
+          minor_scale?: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          owner_id?: string;
+          started_at?: string | null;
+          timezone?: string | null;
+          tournament_id?: string | null;
+        };
+        Update: {
+          currency?: string | null;
+          ended_at?: string | null;
+          grouping_version?: string | null;
+          hero_player_id?: string;
+          id?: string;
+          label?: string | null;
+          minor_scale?: number | null;
+          mode?: Database["public"]["Enums"]["poker_mode"];
+          namespace?: string;
+          owner_id?: string;
+          started_at?: string | null;
+          timezone?: string | null;
+          tournament_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sessions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sessions_owner_id_namespace_hero_player_id_fkey";
+            columns: ["owner_id", "namespace", "hero_player_id"];
+            isOneToOne: false;
+            referencedRelation: "hero_mappings";
+            referencedColumns: ["owner_id", "namespace", "player_id"];
+          },
+          {
+            foreignKeyName: "sessions_owner_id_namespace_tournament_id_fkey";
+            columns: ["owner_id", "namespace", "tournament_id"];
+            isOneToOne: false;
+            referencedRelation: "tournaments";
+            referencedColumns: ["owner_id", "namespace", "id"];
+          },
+        ];
+      };
+      source_artifacts: {
+        Row: {
+          content_sha256: string;
+          created_at: string;
+          declared_format: string | null;
+          file_name: string | null;
+          id: string;
+          import_batch_id: string | null;
+          original_bytes: string;
+          owner_id: string;
+          provenance_attestation: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_sha256: string;
+          created_at?: string;
+          declared_format?: string | null;
+          file_name?: string | null;
+          id?: string;
+          import_batch_id?: string | null;
+          original_bytes: string;
+          owner_id?: string;
+          provenance_attestation?: string | null;
+        };
+        Update: {
+          content_sha256?: string;
+          created_at?: string;
+          declared_format?: string | null;
+          file_name?: string | null;
+          id?: string;
+          import_batch_id?: string | null;
+          original_bytes?: string;
+          owner_id?: string;
+          provenance_attestation?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "source_artifacts_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "source_artifacts_owner_id_import_batch_id_fkey";
+            columns: ["owner_id", "import_batch_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      source_records: {
+        Row: {
+          artifact_id: string;
+          byte_from: number | null;
+          byte_to: number | null;
+          document_pointer: string | null;
+          hand_id: string | null;
+          id: string;
+          owner_id: string;
+          parser: string;
+          parser_version: string;
+          record_key: string;
+          record_sha256: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          artifact_id: string;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          document_pointer?: string | null;
+          hand_id?: string | null;
+          id?: string;
+          owner_id?: string;
+          parser: string;
+          parser_version: string;
+          record_key: string;
+          record_sha256: string;
+          status: string;
+        };
+        Update: {
+          artifact_id?: string;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          document_pointer?: string | null;
+          hand_id?: string | null;
+          id?: string;
+          owner_id?: string;
+          parser?: string;
+          parser_version?: string;
+          record_key?: string;
+          record_sha256?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "source_records_owner_id_artifact_id_fkey";
+            columns: ["owner_id", "artifact_id"];
+            isOneToOne: false;
+            referencedRelation: "source_artifacts";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "source_records_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "source_records_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      tournament_entries: {
+        Row: {
+          bounties: number | null;
+          buy_in: number | null;
+          currency: string | null;
+          entry_number: number;
+          fees: number | null;
+          finish: number | null;
+          id: string;
+          minor_scale: number | null;
+          owner_id: string;
+          paid_finish: boolean | null;
+          payouts: number | null;
+          player_id: string;
+          refunds: number | null;
+          source_record_id: string | null;
+          tournament_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bounties?: number | null;
+          buy_in?: number | null;
+          currency?: string | null;
+          entry_number: number;
+          fees?: number | null;
+          finish?: number | null;
+          id?: string;
+          minor_scale?: number | null;
+          owner_id?: string;
+          paid_finish?: boolean | null;
+          payouts?: number | null;
+          player_id: string;
+          refunds?: number | null;
+          source_record_id?: string | null;
+          tournament_id: string;
+        };
+        Update: {
+          bounties?: number | null;
+          buy_in?: number | null;
+          currency?: string | null;
+          entry_number?: number;
+          fees?: number | null;
+          finish?: number | null;
+          id?: string;
+          minor_scale?: number | null;
+          owner_id?: string;
+          paid_finish?: boolean | null;
+          payouts?: number | null;
+          player_id?: string;
+          refunds?: number | null;
+          source_record_id?: string | null;
+          tournament_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tournament_entries_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_player_id_fkey";
+            columns: ["owner_id", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_tournament_id_fkey";
+            columns: ["owner_id", "tournament_id"];
+            isOneToOne: false;
+            referencedRelation: "tournaments";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      tournaments: {
+        Row: {
+          id: string;
+          label: string | null;
+          namespace: string;
+          native_id: string | null;
+          owner_id: string;
+          source_offset_minutes: number | null;
+          source_timezone: string | null;
+          started_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          label?: string | null;
+          namespace: string;
+          native_id?: string | null;
+          owner_id?: string;
+          source_offset_minutes?: number | null;
+          source_timezone?: string | null;
+          started_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          label?: string | null;
+          namespace?: string;
+          native_id?: string | null;
+          owner_id?: string;
+          source_offset_minutes?: number | null;
+          source_timezone?: string | null;
+          started_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tournaments_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      user_notes: {
+        Row: {
+          body: string;
+          created_at: string;
+          hand_id: string | null;
+          id: string;
+          owner_id: string;
+          player_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          hand_id?: string | null;
+          id?: string;
+          owner_id?: string;
+          player_id?: string | null;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          hand_id?: string | null;
+          id?: string;
+          owner_id?: string;
+          player_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_notes_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_notes_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "user_notes_owner_id_player_id_fkey";
+            columns: ["owner_id", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+    };
+    Views: {
+      hand_events_exact: {
+        Row: {
+          all_in: boolean | null;
+          byte_from: number | null;
+          byte_to: number | null;
+          contributed: string | null;
+          forced_bet: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id: string;
+          kind: Database["public"]["Enums"]["poker_event_kind"];
+          owner_id: string;
+          raise_to: string | null;
+          returned: string | null;
+          revision_id: string;
+          runout: number | null;
+          seat_index: number | null;
+          sequence: number;
+          source_record_id: string | null;
+          street: Database["public"]["Enums"]["poker_street"];
+        };
+        ComputedFields: never;
+        Insert: {
+          all_in?: boolean | null;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          contributed?: never;
+          forced_bet?: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id?: string | null;
+          kind?: Database["public"]["Enums"]["poker_event_kind"] | null;
+          owner_id?: string | null;
+          raise_to?: never;
+          returned?: never;
+          revision_id?: string | null;
+          runout?: number | null;
+          seat_index?: number | null;
+          sequence?: number | null;
+          source_record_id?: string | null;
+          street?: Database["public"]["Enums"]["poker_street"] | null;
+        };
+        Update: {
+          all_in?: boolean | null;
+          byte_from?: number | null;
+          byte_to?: number | null;
+          contributed?: never;
+          forced_bet?: Database["public"]["Enums"]["poker_forced_bet"] | null;
+          id?: string | null;
+          kind?: Database["public"]["Enums"]["poker_event_kind"] | null;
+          owner_id?: string | null;
+          raise_to?: never;
+          returned?: never;
+          revision_id?: string | null;
+          runout?: number | null;
+          seat_index?: number | null;
+          sequence?: number | null;
+          source_record_id?: string | null;
+          street?: Database["public"]["Enums"]["poker_street"] | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_events_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "hand_events_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      hand_revisions_exact: {
+        Row: {
+          ante: string | null;
+          big_blind: string | null;
+          button_seat: number | null;
+          capacity: number;
+          created_at: string;
+          currency: string | null;
+          forced_bet_rules: NonNullable<Json>;
+          hand_id: string;
+          hero_seat: number | null;
+          id: string;
+          minor_scale: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          occurred_at: string | null;
+          origin: string;
+          owner_id: string;
+          previous_revision_id: string | null;
+          previous_revision_no: number | null;
+          revision_no: number;
+          runout_count: number | null;
+          sealed: boolean;
+          small_blind: string | null;
+          source_offset_minutes: number | null;
+          source_record_id: string | null;
+          source_timezone: string | null;
+          status: Database["public"]["Enums"]["poker_hand_status"];
+          tournament_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ante?: never;
+          big_blind?: never;
+          button_seat?: number | null;
+          capacity?: number | null;
+          created_at?: string | null;
+          currency?: string | null;
+          forced_bet_rules?: Json | null;
+          hand_id?: string | null;
+          hero_seat?: number | null;
+          id?: string | null;
+          minor_scale?: number | null;
+          mode?: Database["public"]["Enums"]["poker_mode"] | null;
+          namespace?: string | null;
+          occurred_at?: string | null;
+          origin?: string | null;
+          owner_id?: string | null;
+          previous_revision_id?: string | null;
+          previous_revision_no?: number | null;
+          revision_no?: number | null;
+          runout_count?: number | null;
+          sealed?: boolean | null;
+          small_blind?: never;
+          source_offset_minutes?: number | null;
+          source_record_id?: string | null;
+          source_timezone?: string | null;
+          status?: Database["public"]["Enums"]["poker_hand_status"] | null;
+          tournament_id?: string | null;
+        };
+        Update: {
+          ante?: never;
+          big_blind?: never;
+          button_seat?: number | null;
+          capacity?: number | null;
+          created_at?: string | null;
+          currency?: string | null;
+          forced_bet_rules?: Json | null;
+          hand_id?: string | null;
+          hero_seat?: number | null;
+          id?: string | null;
+          minor_scale?: number | null;
+          mode?: Database["public"]["Enums"]["poker_mode"] | null;
+          namespace?: string | null;
+          occurred_at?: string | null;
+          origin?: string | null;
+          owner_id?: string | null;
+          previous_revision_id?: string | null;
+          previous_revision_no?: number | null;
+          revision_no?: number | null;
+          runout_count?: number | null;
+          sealed?: boolean | null;
+          small_blind?: never;
+          source_offset_minutes?: number | null;
+          source_record_id?: string | null;
+          source_timezone?: string | null;
+          status?: Database["public"]["Enums"]["poker_hand_status"] | null;
+          tournament_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_revisions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
+            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id", "namespace", "mode"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_previous_revision_id_previ_fkey";
+            columns: [
+              "owner_id",
+              "hand_id",
+              "previous_revision_id",
+              "previous_revision_no",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "hand_id", "id", "revision_no"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_previous_revision_id_previ_fkey";
+            columns: [
+              "owner_id",
+              "hand_id",
+              "previous_revision_id",
+              "previous_revision_no",
+            ];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "hand_id", "id", "revision_no"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_namespace_tournament_id_fkey";
+            columns: ["owner_id", "namespace", "tournament_id"];
+            isOneToOne: false;
+            referencedRelation: "tournaments";
+            referencedColumns: ["owner_id", "namespace", "id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "revision_hero_seat_fk";
+            columns: ["owner_id", "id", "hero_seat"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "revision_hero_seat_fk";
+            columns: ["owner_id", "id", "hero_seat"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      hand_seats_exact: {
+        Row: {
+          capacity: number;
+          dealt_in: boolean | null;
+          ending_stack: string | null;
+          id: string;
+          owner_id: string;
+          player_id: string | null;
+          position: string | null;
+          position_version: string | null;
+          revision_id: string;
+          seat_index: number;
+          starting_stack: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          capacity?: number | null;
+          dealt_in?: boolean | null;
+          ending_stack?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          player_id?: string | null;
+          position?: string | null;
+          position_version?: string | null;
+          revision_id?: string | null;
+          seat_index?: number | null;
+          starting_stack?: never;
+        };
+        Update: {
+          capacity?: number | null;
+          dealt_in?: boolean | null;
+          ending_stack?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          player_id?: string | null;
+          position?: string | null;
+          position_version?: string | null;
+          revision_id?: string | null;
+          seat_index?: number | null;
+          starting_stack?: never;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_seats_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_player_id_fkey";
+            columns: ["owner_id", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_revision_id_capacity_fkey";
+            columns: ["owner_id", "revision_id", "capacity"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id", "capacity"];
+          },
+          {
+            foreignKeyName: "hand_seats_owner_id_revision_id_capacity_fkey";
+            columns: ["owner_id", "revision_id", "capacity"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id", "capacity"];
+          },
+        ];
+      };
+      metric_evidence_exact: {
+        Row: {
+          calculation_version_id: string;
+          eligibility: string;
+          event_sequence: number | null;
+          exact_amount: string | null;
+          exclusion_reason: string | null;
+          id: string;
+          metric_key: string;
+          opportunity_key: string;
+          outcome: boolean | null;
+          owner_id: string;
+          player_id: string;
+          revision_id: string;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          calculation_version_id?: string | null;
+          eligibility?: string | null;
+          event_sequence?: number | null;
+          exact_amount?: never;
+          exclusion_reason?: string | null;
+          id?: string | null;
+          metric_key?: string | null;
+          opportunity_key?: string | null;
+          outcome?: boolean | null;
+          owner_id?: string | null;
+          player_id?: string | null;
+          revision_id?: string | null;
+          seat_index?: number | null;
+        };
+        Update: {
+          calculation_version_id?: string | null;
+          eligibility?: string | null;
+          event_sequence?: number | null;
+          exact_amount?: never;
+          exclusion_reason?: string | null;
+          id?: string | null;
+          metric_key?: string | null;
+          opportunity_key?: string | null;
+          outcome?: boolean | null;
+          owner_id?: string | null;
+          player_id?: string | null;
+          revision_id?: string | null;
+          seat_index?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "metric_evidence_owner_id_calculation_version_id_fkey";
+            columns: ["owner_id", "calculation_version_id"];
+            isOneToOne: false;
+            referencedRelation: "calculation_versions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_event_sequence_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_event_sequence_fkey";
+            columns: ["owner_id", "revision_id", "event_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events_exact";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_seat_index_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat_index", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+          {
+            foreignKeyName: "metric_evidence_owner_id_revision_id_seat_index_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat_index", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+        ];
+      };
+      pot_awards_exact: {
+        Row: {
+          amount: string | null;
+          id: string;
+          owner_id: string;
+          pot_id: string;
+          revision_id: string;
+          runout: number;
+          seat_index: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          pot_id?: string | null;
+          revision_id?: string | null;
+          runout?: number | null;
+          seat_index?: number | null;
+        };
+        Update: {
+          amount?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          pot_id?: string | null;
+          revision_id?: string | null;
+          runout?: number | null;
+          seat_index?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pot_awards_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_pot_id_fkey";
+            columns: ["owner_id", "revision_id", "pot_id"];
+            isOneToOne: false;
+            referencedRelation: "pots_exact";
+            referencedColumns: ["owner_id", "revision_id", "id"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+          {
+            foreignKeyName: "pot_awards_owner_id_revision_id_seat_index_fkey";
+            columns: ["owner_id", "revision_id", "seat_index"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: ["owner_id", "revision_id", "seat_index"];
+          },
+        ];
+      };
+      pots_exact: {
+        Row: {
+          attribution: string;
+          derivation_version: string | null;
+          eligibility_known: boolean;
+          fees: string | null;
+          gross: string | null;
+          id: string;
+          owner_id: string;
+          pot_index: number;
+          rake: string | null;
+          revision_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attribution?: string | null;
+          derivation_version?: string | null;
+          eligibility_known?: boolean | null;
+          fees?: never;
+          gross?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          pot_index?: number | null;
+          rake?: never;
+          revision_id?: string | null;
+        };
+        Update: {
+          attribution?: string | null;
+          derivation_version?: string | null;
+          eligibility_known?: boolean | null;
+          fees?: never;
+          gross?: never;
+          id?: string | null;
+          owner_id?: string | null;
+          pot_index?: number | null;
+          rake?: never;
+          revision_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pots_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "pots_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "pots_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+      tournament_entries_exact: {
+        Row: {
+          bounties: string | null;
+          buy_in: string | null;
+          currency: string | null;
+          entry_number: number;
+          fees: string | null;
+          finish: number | null;
+          id: string;
+          minor_scale: number | null;
+          owner_id: string;
+          paid_finish: boolean | null;
+          payouts: string | null;
+          player_id: string;
+          refunds: string | null;
+          source_record_id: string | null;
+          tournament_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bounties?: never;
+          buy_in?: never;
+          currency?: string | null;
+          entry_number?: number | null;
+          fees?: never;
+          finish?: number | null;
+          id?: string | null;
+          minor_scale?: number | null;
+          owner_id?: string | null;
+          paid_finish?: boolean | null;
+          payouts?: never;
+          player_id?: string | null;
+          refunds?: never;
+          source_record_id?: string | null;
+          tournament_id?: string | null;
+        };
+        Update: {
+          bounties?: never;
+          buy_in?: never;
+          currency?: string | null;
+          entry_number?: number | null;
+          fees?: never;
+          finish?: number | null;
+          id?: string | null;
+          minor_scale?: number | null;
+          owner_id?: string | null;
+          paid_finish?: boolean | null;
+          payouts?: never;
+          player_id?: string | null;
+          refunds?: never;
+          source_record_id?: string | null;
+          tournament_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tournament_entries_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_player_id_fkey";
+            columns: ["owner_id", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "player_identities";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: false;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "tournament_entries_owner_id_tournament_id_fkey";
+            columns: ["owner_id", "tournament_id"];
+            isOneToOne: false;
+            referencedRelation: "tournaments";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      poker_card_visibility: "known" | "unknown" | "withheld";
+      poker_event_kind:
+        | "post"
+        | "check"
+        | "fold"
+        | "call"
+        | "bet"
+        | "raise"
+        | "all_in"
+        | "return"
+        | "deal"
+        | "show"
+        | "muck";
+      poker_forced_bet:
+        | "small_blind"
+        | "big_blind"
+        | "ante"
+        | "straddle"
+        | "dead_blind"
+        | "other";
+      poker_hand_status: "complete" | "partial" | "incomplete";
+      poker_mode: "cash" | "tournament";
+      poker_street:
+        "preflop" | "flop" | "turn" | "river" | "showdown" | "settlement";
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<
+  keyof Database,
+  "public"
+>];
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R;
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I;
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U;
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never;
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never;
+
+export const Constants = {
+  public: {
+    Enums: {
+      poker_card_visibility: ["known", "unknown", "withheld"],
+      poker_event_kind: [
+        "post",
+        "check",
+        "fold",
+        "call",
+        "bet",
+        "raise",
+        "all_in",
+        "return",
+        "deal",
+        "show",
+        "muck",
+      ],
+      poker_forced_bet: [
+        "small_blind",
+        "big_blind",
+        "ante",
+        "straddle",
+        "dead_blind",
+        "other",
+      ],
+      poker_hand_status: ["complete", "partial", "incomplete"],
+      poker_mode: ["cash", "tournament"],
+      poker_street: [
+        "preflop",
+        "flop",
+        "turn",
+        "river",
+        "showdown",
+        "settlement",
+      ],
+    },
+  },
+} as const;
