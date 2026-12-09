@@ -25,10 +25,24 @@ export default defineConfig({
         "**/navigation.spec.ts",
         "**/overview.spec.ts",
         "**/hand-imports.spec.ts",
+        "**/live-poker.spec.ts",
       ],
       dependencies: ["auth setup"],
       use: { storageState: "playwright/.auth/user.json" },
     },
+    ...(process.env.POKERIQ_WEBKIT === "1"
+      ? [
+          {
+            name: "live-webkit",
+            testMatch: "**/live-poker.spec.ts",
+            dependencies: ["auth setup"],
+            use: {
+              ...devices["iPhone 15"],
+              storageState: "playwright/.auth/user.json",
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: "npm start -- --hostname 127.0.0.1 --port 3100",

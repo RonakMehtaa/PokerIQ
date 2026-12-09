@@ -1,5 +1,11 @@
 export const sections = [
   {
+    slug: "live-poker",
+    label: "Live Poker",
+    description: "Log completed live hands.",
+    empty: "No live session",
+  },
+  {
     slug: "sessions",
     label: "Sessions",
     description: "Review completed cash and tournament sessions.",

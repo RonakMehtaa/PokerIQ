@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileBarChart2,
   LayoutGrid,
+  NotebookPen,
   ScanSearch,
   Settings,
   Upload,
@@ -16,6 +17,7 @@ import type { overview, sections } from "./sections";
 
 export const sectionIcons = {
   "": LayoutGrid,
+  "live-poker": NotebookPen,
   sessions: CalendarDays,
   "hand-history": ClipboardList,
   players: Users,

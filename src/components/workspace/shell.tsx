@@ -18,7 +18,7 @@ import { getSection, overview, sectionHref } from "./sections";
 import { toggleTheme } from "./theme";
 
 const groups = [
-  { label: "General", slugs: ["sessions", "hand-history"] },
+  { label: "General", slugs: ["live-poker", "sessions", "hand-history"] },
   {
     label: "Analytics",
     slugs: ["players", "statistics", "reports", "leak-analysis"],
@@ -187,6 +187,12 @@ export function WorkspaceShell({
           >
             <Menu size={17} aria-hidden="true" />
           </button>
+          <Link
+            href="/live-poker"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-xs font-semibold text-primary md:hidden"
+          >
+            Live Poker
+          </Link>
           <button
             type="button"
             aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}

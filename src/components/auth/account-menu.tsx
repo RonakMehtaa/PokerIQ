@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronDown, CircleUserRound, LogOut, Settings } from "lucide-react";
+import { ChevronDown, CircleUserRound, Settings } from "lucide-react";
+import { DraftSignOut } from "./draft-sign-out";
 import { signOut } from "@/application/auth/actions";
 
 const item =
@@ -29,9 +30,7 @@ export function AccountMenu({ email }: { email: string | null }) {
           <Settings size={15} aria-hidden="true" /> Account settings
         </Link>
         <form action={signOut}>
-          <button className={item} type="submit">
-            <LogOut size={15} aria-hidden="true" /> Sign out
-          </button>
+          <DraftSignOut className={item} />
         </form>
       </div>
     </details>

@@ -49,3 +49,9 @@ The browser issues bounded processing requests with up to 12 records per request
 File SHA-256 is owner-scoped. Native hand IDs deduplicate within an owner and source namespace, with exact record fingerprints used when an ID is unavailable. Matching record bytes are duplicates. A native ID with different record bytes retains the active revision and adds a source record and conflict diagnostic. Exact byte differences such as changed line endings can therefore produce reviewable conflicts. A canonical partial is imported with a partial status. Records lacking required canonical metadata remain in provenance with diagnostics. The original settlement metadata retains unallocated awards even when the ledger cannot assign them to pots.
 
 Private Storage and database quotas still apply. Uploaded originals use Supabase Storage, and the browser sends each file separately below Vercel’s default per-request limit. [Vercel Functions limits](https://vercel.com/docs/functions/limitations)
+
+## Live quick logging
+
+Open **Live Poker** from the sidebar or mobile header. Start or resume one live cash or tournament session and record completed hands. The logger uses the session's current table size, stakes and ante. Blind and table changes apply to subsequent hands. Edits retain the original hand time and defaults. The details section holds optional stack and net amounts, notes and tags. **Save & next** resets the hand form. **Save incomplete** marks the entry as a partial live note.
+
+An unfinished draft is stored locally under the signed-in account and session on this browser. Refresh or temporary navigation preserves it. A save with an interrupted response can be retried with the same key. Sign-out clears locally stored drafts. Drafts stay on this device and saving requires connectivity. Use the live workspace for completed-hand capture only, subject to venue rules.
