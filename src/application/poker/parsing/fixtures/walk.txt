@@ -1,0 +1,13 @@
+PokerIQ/1	walk	NLHE	cash	CAD	2
+TABLE	Harbour	2	1
+TIME	2026-01-14T20:00:00Z
+STAKES	0.50	1.00	?
+SEAT	1	One	100	yes	99.50
+SEAT	2	Two	100	yes	100.50
+POST	One	small_blind	0.50	no
+POST	Two	big_blind	1.00	no
+ACT	One	fold
+RETURN	Two	0.50
+POT	0	1.00	0	0	2
+AWARD	Two	0	0	1
+RESULT	1	0	0

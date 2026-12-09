@@ -1,0 +1,25 @@
+PokerIQ/1	reopen	NLHE	tournament	SYN-R
+TABLE	Chestnut	6	1
+TIME	2026-01-14T20:00:00Z
+STAKES	50	100	?
+SEAT	1	A	1000	yes	700
+SEAT	2	B	350	yes	1350
+SEAT	3	C	500	yes	0
+SEAT	4	D	1000	yes	800
+POST	B	small_blind	50	no
+POST	C	big_blind	100	no
+ACT	D	raise	300	300	no
+ACT	A	call	300	?	no
+ACT	B	raise	300	350	yes
+ACT	C	raise	400	500	yes
+ACT	D	raise	400	700	no
+ACT	A	fold
+RETURN	D	200
+DEAL	flop	0	2c 3c 4c
+DEAL	turn	0	5d
+DEAL	river	0	6d
+POT	0	1350	0	0	2,3,4
+POT	1	300	0	0	3,4
+AWARD	B	0	0	1350
+AWARD	D	1	0	300
+RESULT	1650	0	0

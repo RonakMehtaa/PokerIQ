@@ -1,0 +1,15 @@
+PokerIQ/1	four-bet	NLHE	cash	USD	2
+TABLE	Aspen	2	1
+TIME	2026-01-14T20:00:00Z
+STAKES	0.50	1.00	?
+SEAT	1	One	100	yes
+SEAT	2	Two	100	yes
+POST	One	small_blind	0.50	no
+POST	Two	big_blind	1.00	no
+ACT	One	raise	2.50	3.00	no
+ACT	Two	raise	6.00	7.00	no
+ACT	One	raise	13.00	16.00	no
+ACT	Two	fold
+RETURN	One	9.00
+AWARD	One	0	0	14.00
+RESULT	14.00	0	0

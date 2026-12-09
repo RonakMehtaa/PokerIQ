@@ -1,0 +1,313 @@
+import { Draft } from "./draft";
+import { rejected, type HandHistoryAdapter } from "./types";
+
+const forcedBets = {
+  "small blind": "small_blind",
+  "big blind": "big_blind",
+  "the ante": "ante",
+  ante: "ante",
+  straddle: "straddle",
+  "dead blind": "dead_blind",
+} as const;
+const runoutNumbers = { FIRST: 1, SECOND: 2, THIRD: 3 } as const;
+const streetNames = { FLOP: "flop", TURN: "turn", RIVER: "river" } as const;
+const cards = (value: string) => value.trim().split(/ +/);
+
+export const pokerCraftAdapter: HandHistoryAdapter = {
+  name: "pokercraft-nlhe",
+  version: "1.0.0",
+  identifies: (line) => /^Poker Hand #/.test(line),
+  parse(record) {
+    const [header, ...lines] = record.lines;
+    const match = /^Poker Hand #([\w-]+): (.*)$/.exec(header.text);
+    if (!match)
+      return rejected(
+        "invalid",
+        "invalid_header",
+        "Expected a PokerCraft hand identifier.",
+      );
+    const [, id, description] = match;
+    if (!/\bHold'em No Limit\b/.test(description))
+      return rejected(
+        "unsupported",
+        "unsupported_variant",
+        "Expected a PokerCraft No-Limit Hold’em hand.",
+      );
+    const meta =
+      /^(?:(Tournament #[\w-]+), .*?\s)?Hold'em No Limit \(([^()]*)\) - (.+)$/.exec(
+        description,
+      );
+    if (!meta)
+      return rejected(
+        "invalid",
+        "invalid_header",
+        "The stakes, tournament or timestamp header is malformed.",
+      );
+    const [, tournament, level, timestamp] = meta;
+    const stakes =
+      /^(?:Level [\w-]+ - )?(\S+)\s*\/\s*(\S+?)(?:\s+ante\s+(\S+))?(?:\s+([A-Z]{3}))?$/.exec(
+        level,
+      );
+    if (!stakes)
+      return rejected(
+        "invalid",
+        "invalid_stakes",
+        "Expected small and big blinds in the header.",
+      );
+    const [, sb, bb, ante, currency] = stakes;
+    const draft = new Draft(record, "pokercraft", id);
+    if (tournament) {
+      draft.tournamentId = tournament.slice("Tournament #".length);
+      draft.unit = { kind: "chips", tournamentId: draft.tournamentId };
+    } else {
+      const symbols: Readonly<Record<string, string>> = {
+        $: "USD",
+        "€": "EUR",
+        "£": "GBP",
+      };
+      const code = currency ?? symbols[sb[0]] ?? symbols[bb[0]];
+      if (code) draft.unit = { kind: "currency", currency: code, scale: 2 };
+      else
+        draft.issue(
+          header,
+          "unknown_currency",
+          "Cash stakes have no supported currency marker.",
+          "warning",
+        );
+    }
+    if (draft.unit) {
+      draft.smallBlind = draft.amount(sb, header);
+      draft.bigBlind = draft.amount(bb, header);
+      draft.ante = draft.amount(ante, header);
+    }
+    draft.time(timestamp, header);
+
+    for (const line of lines) {
+      const text = line.text.trim();
+      if (!text) continue;
+      const table =
+        /^Table '(.+)' (\d{1,2})-max(?: Seat #(\d{1,2}) is the button)?$/.exec(
+          text,
+        );
+      const seatLine =
+        /^Seat (\d{1,2}): (.+) \(([^()]*) in chips\)(?: (is sitting out|sitting out))?$/.exec(
+          text,
+        );
+      const hero = /^Dealt to (.+?) \[([^\]]+)\]$/.exec(text);
+      const board =
+        /^\*\*\* (?:(FIRST|SECOND|THIRD) )?(FLOP|TURN|RIVER) \*\*\* \[([^\]]*)\](?: \[([^\]]*)\])?$/.exec(
+          text,
+        );
+      const returned = /^Uncalled bet \(([^()]+)\) returned to (.+)$/.exec(
+        text,
+      );
+      const collect =
+        /^(.+?) collected (\S+) from (?:(main pot|side pot(?:-\d{1,2})?)|pot)(?: \((FIRST|SECOND|THIRD)\))?$/.exec(
+          text,
+        );
+      const total =
+        /^Total pot (\S+)(?: \| Rake (\S+))?(?: \| Fees? (\S+))?$/.exec(text);
+      const summaryBoard =
+        /^(?:(FIRST|SECOND|THIRD) )?Board \[([^\]]+)\]$/.exec(text);
+      if (table) {
+        if (draft.capacity !== null)
+          draft.issue(
+            line,
+            "duplicate_table",
+            "Table metadata occurs more than once.",
+          );
+        draft.table = table[1];
+        draft.capacity = Number(table[2]);
+        draft.button = table[3] ? Number(table[3]) : null;
+      } else if (seatLine && !draft.summary) {
+        draft.seat(
+          Number(seatLine[1]),
+          seatLine[2],
+          draft.unit ? draft.amount(seatLine[3], line) : null,
+          seatLine[4] ? false : null,
+          line,
+        );
+      } else if (hero) {
+        const seat = draft.actor(hero[1], line);
+        if (seat !== null) {
+          if (draft.hero !== null && draft.hero !== seat)
+            draft.issue(
+              line,
+              "conflicting_hero",
+              "Conflicting hero identities.",
+            );
+          draft.hero = seat;
+          draft.hole(seat, cards(hero[2]), line, null);
+        }
+      } else if (board) {
+        const [, runout, street, first, second] = board;
+        draft.deal(
+          streetNames[street as keyof typeof streetNames],
+          runoutNumbers[runout as keyof typeof runoutNumbers] ?? 0,
+          cards(second ?? first),
+          second === undefined ? [] : cards(first),
+          line,
+        );
+      } else if (text === "*** HOLE CARDS ***") {
+        if (draft.street !== "preflop")
+          draft.issue(
+            line,
+            "invalid_street_order",
+            "Hole-card section starts after preflop.",
+          );
+      } else if (/^\*\*\* (?:SHOW DOWN|SHOWDOWN) \*\*\*$/.test(text)) {
+        draft.street = "showdown";
+      } else if (text === "*** SUMMARY ***") {
+        if (draft.summary)
+          draft.issue(
+            line,
+            "duplicate_summary",
+            "Summary appears more than once.",
+          );
+        draft.summary = true;
+      } else if (returned) {
+        const seat = draft.actor(returned[2], line);
+        if (seat !== null)
+          draft.event(
+            { kind: "return", seat, amount: draft.amount(returned[1], line) },
+            line,
+          );
+      } else if (collect) {
+        const [, name, amount, pot, runout] = collect;
+        const seat = draft.actor(name, line);
+        const index = !pot
+          ? null
+          : pot === "main pot"
+            ? 0
+            : Number(pot.split("-")[1] ?? 1);
+        if (seat !== null)
+          draft.award(
+            seat,
+            index,
+            runoutNumbers[runout as keyof typeof runoutNumbers] ?? 0,
+            draft.amount(amount, line),
+            line,
+          );
+      } else if (total) {
+        if (draft.settlement.total !== null)
+          draft.issue(
+            line,
+            "duplicate_total",
+            "Gross pot appears more than once.",
+          );
+        draft.settlement.total = draft.amount(total[1], line);
+        draft.settlement.rake = draft.amount(total[2], line);
+        draft.settlement.fees = draft.amount(total[3], line);
+      } else if (summaryBoard && draft.summary) {
+        draft.summaryBoard(
+          cards(summaryBoard[2]),
+          line,
+          runoutNumbers[summaryBoard[1] as keyof typeof runoutNumbers] ?? 0,
+        );
+      } else if (
+        draft.summary &&
+        /^Seat \d{1,2}: .+ (?:folded|mucked|showed|collected|won|lost|did not bet|sat out)/.test(
+          text,
+        )
+      ) {
+        // Repeated summaries stay in the raw record without adding actions or payouts.
+      } else {
+        parseAction(draft, line, text);
+      }
+      if (
+        draft.summary &&
+        (board || returned || hero || /^\*\*\* SHOW/.test(text))
+      )
+        draft.issue(
+          line,
+          "invalid_action_phase",
+          "A betting or card observation occurs after the summary.",
+        );
+    }
+    return draft.finish();
+  },
+};
+
+function parseAction(
+  draft: Draft,
+  line: Parameters<Draft["gap"]>[0],
+  text: string,
+) {
+  const action = /^(.+?): (.+)$/.exec(text);
+  if (!action) {
+    draft.gap(
+      line,
+      "Unsupported PokerCraft line; any affected replay prefix ends here.",
+    );
+    return;
+  }
+  const [, name, description] = action;
+  const allIn = / and is all-in$/.test(description);
+  const verb = description.replace(/ and is all-in$/, "");
+  const post =
+    /^posts (small blind|big blind|the ante|ante|straddle|dead blind) (\S+)$/.exec(
+      verb,
+    );
+  const raise = /^raises (\S+) to (\S+)$/.exec(verb);
+  const pay = /^(calls|bets|is all-in for) (\S+)$/.exec(verb);
+  const show = /^shows \[([^\]]+)\](?: \(.+\))?$/.exec(verb);
+  const muck = /^(?:mucks(?: hand)?|doesn't show hand)$/.test(verb);
+  if (
+    !post &&
+    !raise &&
+    !pay &&
+    verb !== "checks" &&
+    verb !== "folds" &&
+    !show &&
+    !muck
+  ) {
+    draft.gap(
+      line,
+      "Unsupported PokerCraft action; the affected replay prefix ends here.",
+    );
+    return;
+  }
+  if (draft.summary)
+    draft.issue(
+      line,
+      "invalid_action_phase",
+      "An action occurs after the summary.",
+    );
+  const seat = draft.actor(name, line);
+  if (seat === null) return;
+  if (post)
+    draft.post(
+      seat,
+      forcedBets[post[1] as keyof typeof forcedBets],
+      draft.amount(post[2], line),
+      allIn ? true : null,
+      line,
+    );
+  else if (raise)
+    draft.wager(
+      seat,
+      "raise",
+      null,
+      draft.amount(raise[2], line),
+      allIn ? true : null,
+      line,
+      draft.amount(raise[1], line),
+    );
+  else if (pay)
+    draft.wager(
+      seat,
+      pay[1] === "calls" ? "call" : pay[1] === "bets" ? "bet" : "all_in",
+      draft.amount(pay[2], line),
+      null,
+      allIn || pay[1] === "is all-in for" ? true : null,
+      line,
+    );
+  else if (verb === "checks" || verb === "folds")
+    draft.event({ kind: verb === "checks" ? "check" : "fold", seat }, line);
+  else {
+    draft.street = "showdown";
+    const sequence = draft.events.length;
+    draft.event({ kind: show ? "show" : "muck", seat }, line);
+    if (show) draft.hole(seat, cards(show[1]), line, sequence);
+  }
+}

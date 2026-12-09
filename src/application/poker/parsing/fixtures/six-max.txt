@@ -1,0 +1,27 @@
+Poker Hand #SYN-six: Hold'em No Limit ($0.50/$1.00) - 2026/01/14 19:00:00 -0500
+Table 'Érable' 6-max Seat #1 is the button
+Seat 1: Cedar ($100.00 in chips)
+Seat 2: Maple ($100.00 in chips)
+Seat 3: Birch ($100.00 in chips)
+Seat 4: Ash ($100.00 in chips)
+Seat 5: Willow ($100.00 in chips)
+Seat 6: Fir ($100.00 in chips)
+Maple: posts small blind $0.50
+Birch: posts big blind $1.00
+*** HOLE CARDS ***
+Dealt to Cedar [As Qs]
+Ash: folds
+Willow: folds
+Fir: folds
+Cedar: raises $2.00 to $3.00
+Maple: folds
+Birch: calls $2.00
+*** FLOP *** [2h 7c Jd]
+Birch: checks
+Cedar: bets $4.00
+Birch: folds
+Uncalled bet ($4.00) returned to Cedar
+Cedar collected $6.20 from pot
+*** SUMMARY ***
+Total pot $6.50 | Rake $0.25 | Fees $0.05
+Board [2h 7c Jd]

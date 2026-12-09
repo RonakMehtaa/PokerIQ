@@ -177,8 +177,7 @@ export function validateHand(hand: Hand): ValidationIssue[] {
   }
 
   const cardSlots = new Set<string>();
-  const commonCards = new Set<Card>();
-  const runoutCards = new Map<number, Set<Card>>();
+  const knownCards = new Set<Card>();
   for (const [i, observation] of hand.cards.entries()) {
     const path = `cards.${i}`;
     const holder =
@@ -219,29 +218,15 @@ export function validateHand(hand: Hand): ValidationIssue[] {
         "Known cards need a valid value and other observations must keep it null.",
       );
     if (isCard(observation.card)) {
-      const runout = observation.location === "board" ? observation.runout : 0;
-      const group =
-        runout === 0
-          ? commonCards
-          : (runoutCards.get(runout) ?? new Set<Card>());
-      if (group.has(observation.card))
+      if (knownCards.has(observation.card))
         fail(
           path,
           "duplicate_card",
-          "A card is repeated in the same deal or runout.",
+          "A known card appears more than once in the same deck.",
         );
-      group.add(observation.card);
-      if (runout !== 0) runoutCards.set(runout, group);
+      knownCards.add(observation.card);
     }
     source(path + ".source", observation.source);
-  }
-  for (const [runout, cards] of runoutCards) {
-    if ([...cards].some((card) => commonCards.has(card)))
-      fail(
-        "cards",
-        "duplicate_card",
-        `Runout ${runout} repeats an observed hole card or shared board card.`,
-      );
   }
   for (const card of hand.cards) {
     if (

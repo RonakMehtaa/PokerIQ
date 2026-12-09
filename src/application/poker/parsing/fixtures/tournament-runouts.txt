@@ -1,0 +1,31 @@
+Poker Hand #SYN-tour: Tournament #SYN-7, Winter Cards Hold'em No Limit (Level 2 - 50/100 ante 10) - 2026/01/14 20:00:00 UTC
+Table 'Sleet' 6-max Seat #1 is the button
+Seat 1: Alder (1000 in chips)
+Seat 2: Elm (300 in chips)
+Seat 3: Oak (1000 in chips)
+Seat 4: Pine (1000 in chips) is sitting out
+Alder: posts the ante 10
+Elm: posts the ante 10
+Oak: posts the ante 10
+Elm: posts small blind 50
+Oak: posts big blind 100
+Alder: raises 150 to 250
+Elm: raises 40 to 290 and is all-in
+Oak: calls 190
+Alder: calls 40
+*** FLOP *** [2h 7c Jd]
+Oak: bets 700 and is all-in
+Alder: calls 700 and is all-in
+*** FIRST TURN *** [2h 7c Jd] [3c]
+*** FIRST RIVER *** [2h 7c Jd 3c] [4c]
+*** SECOND TURN *** [2h 7c Jd] [5d]
+*** SECOND RIVER *** [2h 7c Jd 5d] [6d]
+*** SHOW DOWN ***
+Alder: shows [Ac Ah]
+Oak: shows [Kd Kh]
+Elm collected 450 from main pot (FIRST)
+Elm collected 450 from main pot (SECOND)
+Alder collected 700 from side pot (FIRST)
+Oak collected 700 from side pot (SECOND)
+*** SUMMARY ***
+Total pot 2300 | Rake 0 | Fees 0
