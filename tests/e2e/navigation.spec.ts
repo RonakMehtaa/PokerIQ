@@ -23,12 +23,12 @@ test("desktop sidebar opens every section and marks the current page", async ({
   await expect(
     page.getByRole("heading", { name: "Overview", level: 1 }),
   ).toBeVisible();
+  await expect(page.getByText("Synthetic data", { exact: true })).toBeVisible();
+  await page
+    .getByText("View cumulative profit / loss data", { exact: true })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "Preview with synthetic data" }),
-  ).toBeVisible();
-  await page.getByText("View example data").click();
-  await expect(
-    page.getByRole("table", { name: "Example cumulative cash results" }),
+    page.getByRole("table", { name: "Cumulative profit / loss data" }),
   ).toBeVisible();
 
   for (const [name, path] of destinations) {

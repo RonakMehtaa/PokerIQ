@@ -1,5 +1,12 @@
 import type { NextConfig } from "next";
 
-const config: NextConfig = { devIndicators: false };
+const root = process.cwd();
+const config: NextConfig = {
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  devIndicators: false,
+  outputFileTracingRoot: root,
+  turbopack: { root },
+};
 
 export default config;
