@@ -1,0 +1,32 @@
+import {
+  BarChart3,
+  Calculator,
+  CalendarDays,
+  Clapperboard,
+  ClipboardList,
+  FileBarChart2,
+  LayoutGrid,
+  ScanSearch,
+  Settings,
+  Upload,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { overview, sections } from "./sections";
+
+export const sectionIcons = {
+  "": LayoutGrid,
+  sessions: CalendarDays,
+  "hand-history": ClipboardList,
+  players: Users,
+  statistics: BarChart3,
+  reports: FileBarChart2,
+  "hand-replayer": Clapperboard,
+  calculators: Calculator,
+  "leak-analysis": ScanSearch,
+  "import-data": Upload,
+  settings: Settings,
+} satisfies Record<
+  typeof overview.slug | (typeof sections)[number]["slug"],
+  LucideIcon
+>;
