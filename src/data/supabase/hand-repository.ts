@@ -58,6 +58,10 @@ export class SupabaseHandRepository
   }
 
   async findActiveHand(handId: string) {
+    return this.findRevision(handId);
+  }
+
+  async findRevision(handId: string, revisionId?: string) {
     const result = await this.client
       .from("hands")
       .select()
@@ -67,14 +71,17 @@ export class SupabaseHandRepository
       throw new Error("Canonical hand storage could not be read.");
     const hand = result.data;
     if (!hand?.active_revision_id) return null;
-    const id = hand.active_revision_id;
-    const revision = rows<Tables<"hand_revisions_exact">>(
-      await this.client
-        .from("hand_revisions_exact")
-        .select()
-        .eq("id", id)
-        .single(),
-    );
+    const id = revisionId ?? hand.active_revision_id;
+    const requestedRevision = await this.client
+      .from("hand_revisions_exact")
+      .select()
+      .eq("id", id)
+      .eq("hand_id", handId)
+      .maybeSingle();
+    if (requestedRevision.error)
+      throw new Error("Canonical revision could not be read.");
+    if (!requestedRevision.data) return null;
+    const revision: Tables<"hand_revisions_exact"> = requestedRevision.data;
     const [
       source,
       seats,

@@ -55,3 +55,11 @@ Private Storage and database quotas still apply. Uploaded originals use Supabase
 Open **Live Poker** from the sidebar or mobile header. Start or resume one live cash or tournament session and record completed hands. The logger uses the session's current table size, stakes and ante. Blind and table changes apply to subsequent hands. Edits retain the original hand time and defaults. The details section holds optional stack and net amounts, notes and tags. **Save & next** resets the hand form. **Save incomplete** marks the entry as a partial live note.
 
 An unfinished draft is stored locally under the signed-in account and session on this browser. Refresh or temporary navigation preserves it. A save with an interrupted response can be retried with the same key. Sign-out clears locally stored drafts. Drafts stay on this device and saving requires connectivity. Use the live workspace for completed-hand capture only, subject to venue rules.
+
+## Hand library and detailed reconstruction
+
+**Hand History** opens the unified library. Search and filters are reflected in the URL. The library requests 24 results at a time, with date, game, origin, stakes, currency, session, tournament, position, card shape, net, completion and tag filters. Date bounds use UTC. Stake filters use integer minor units or chips. Session and tournament pickers show up to 100 available options. Some imported rows have an unknown list net because an exact result requires replay of raise-to amounts. The detail view can show a reconciled ledger result when evidence supports it.
+
+The detailed builder uses observed seats, cards, streets and awards. It accepts incomplete reconstructions and previews defensible ledger state. Occupied seats and known actions should be entered explicitly for a complete reconstruction. Draft recovery is local to the account, browser and current revision. Changes made to a previously opened revision are rejected when another edit supersedes it.
+
+To review a conflict, open its source comparison from the hand detail. Keep the active revision, leave the conflict unresolved, or accept a complete alternative verified against its original parser version and content hash. Notes and tags, including **Review later**, can be edited separately.

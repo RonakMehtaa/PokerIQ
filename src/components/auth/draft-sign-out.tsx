@@ -10,7 +10,10 @@ export function DraftSignOut({ className }: { className: string }) {
         try {
           for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);
-            if (key?.startsWith("pokeriq:live:v1:"))
+            if (
+              key?.startsWith("pokeriq:live:v1:") ||
+              key?.startsWith("pokeriq:builder:v1:")
+            )
               localStorage.removeItem(key);
           }
         } catch {

@@ -123,7 +123,24 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
   await expect(page.getByRole("status")).toContainText("2 recorded");
   const hands = page
     .getByRole("heading", { name: "Recent hands" })
-    .locator("..");
+    .locator("../..");
   await expect(hands).toContainText("100/200");
   await expect(hands).toContainText("200/400");
+  await page.getByRole("link", { name: "View all hands" }).click();
+  await expect(page.getByText("2 hands", { exact: true })).toBeVisible();
+  await page
+    .locator('a[href^="/hand-history/"]')
+    .filter({ hasText: /UTC/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Expand hand" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Detailed hand builder" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Hero seat")).not.toHaveValue("0");
+  await page.getByRole("button", { name: "Save reconstruction" }).click();
+  await expect(
+    page.getByRole("link", { name: "Revision 2", exact: true }),
+  ).toBeVisible();
 });

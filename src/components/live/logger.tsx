@@ -30,7 +30,7 @@ const actionLabel = (action: string) =>
 const textCard = (card: Card) =>
   card[0] + suitSymbols[card[1] as keyof typeof suitSymbols];
 
-function CardPicker({
+export function CardPicker({
   title,
   cards,
   known,

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import {
   displayMinor,
@@ -67,9 +68,15 @@ function restoreDraft(key: string): DraftState | null {
   }
 }
 
-export function LiveWorkspace({ owner }: { owner: string }) {
+export function LiveWorkspace({
+  owner,
+  initialSession = null,
+}: {
+  owner: string;
+  initialSession?: string | null;
+}) {
   const [sessions, setSessions] = useState<LiveSession[] | null>(null);
-  const [view, setView] = useState<string | null>(null);
+  const [view, setView] = useState<string | null>(initialSession);
   const [starting, setStarting] = useState(false);
   const [recent, setRecent] = useState<Recent>(emptyRecent);
   const [error, setError] = useState("");
@@ -656,7 +663,15 @@ function SessionPanel({
         )}
       </Card>
       <Card className="space-y-2 p-3 sm:p-4">
-        <h2 className="font-semibold">Recent hands</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Recent hands</h2>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm text-primary underline"
+            href={"/hand-history?session=" + session.id}
+          >
+            View all hands
+          </Link>
+        </div>
         {recent.hands.length === 0 && (
           <p className="text-sm text-muted-foreground">
             No recorded hands yet.

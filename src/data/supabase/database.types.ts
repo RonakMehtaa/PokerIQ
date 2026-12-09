@@ -125,6 +125,80 @@ export type Database = {
           },
         ];
       };
+      hand_conflict_resolutions: {
+        Row: {
+          decided_at: string;
+          decision: string;
+          hand_id: string;
+          id: string;
+          owner_id: string;
+          revision_id: string;
+          source_record_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          decided_at?: string;
+          decision: string;
+          hand_id: string;
+          id?: string;
+          owner_id?: string;
+          revision_id: string;
+          source_record_id: string;
+        };
+        Update: {
+          decided_at?: string;
+          decision?: string;
+          hand_id?: string;
+          id?: string;
+          owner_id?: string;
+          revision_id?: string;
+          source_record_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "hand_conflict_resolutions_owner_id_source_record_id_fkey";
+            columns: ["owner_id", "source_record_id"];
+            isOneToOne: true;
+            referencedRelation: "source_records";
+            referencedColumns: ["owner_id", "id"];
+          },
+        ];
+      };
       hand_events: {
         Row: {
           all_in: boolean | null;
@@ -322,6 +396,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
+            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id", "namespace", "mode"];
           },
           {
             foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
@@ -847,6 +928,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "live_hand_observations_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
           },
           {
             foreignKeyName: "live_hand_observations_owner_id_hand_id_fkey";
@@ -1506,11 +1594,18 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "session_hand_memberships_owner_id_hand_id_namespace_mode_fkey";
-            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            foreignKeyName: "session_hand_memberships_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "session_hand_memberships_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
             isOneToOne: false;
             referencedRelation: "hands";
-            referencedColumns: ["owner_id", "id", "namespace", "mode"];
+            referencedColumns: ["owner_id", "id"];
           },
           {
             foreignKeyName: "session_hand_memberships_owner_id_session_id_hero_player_i_fkey";
@@ -1728,6 +1823,13 @@ export type Database = {
             foreignKeyName: "source_records_owner_id_hand_id_fkey";
             columns: ["owner_id", "hand_id"];
             isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "source_records_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
             referencedRelation: "hands";
             referencedColumns: ["owner_id", "id"];
           },
@@ -1867,6 +1969,7 @@ export type Database = {
           id: string;
           owner_id: string;
           player_id: string | null;
+          tags: string[];
         };
         ComputedFields: never;
         Insert: {
@@ -1876,6 +1979,7 @@ export type Database = {
           id?: string;
           owner_id?: string;
           player_id?: string | null;
+          tags?: string[];
         };
         Update: {
           body?: string;
@@ -1884,6 +1988,7 @@ export type Database = {
           id?: string;
           owner_id?: string;
           player_id?: string | null;
+          tags?: string[];
         };
         Relationships: [
           {
@@ -1892,6 +1997,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_notes_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
           },
           {
             foreignKeyName: "user_notes_owner_id_hand_id_fkey";
@@ -2060,6 +2172,54 @@ export type Database = {
           },
         ];
       };
+      hand_library: {
+        Row: {
+          big: string | null;
+          board: string[] | null;
+          board_runouts: number | null;
+          capacity: number;
+          card_shape: string | null;
+          coverage: string | null;
+          currency: string | null;
+          hero_cards: string[] | null;
+          id: string;
+          minor_scale: number | null;
+          mode: Database["public"]["Enums"]["poker_mode"];
+          namespace: string;
+          native_hand_id: string | null;
+          net: string | null;
+          net_kind: string | null;
+          net_order: number | null;
+          note: string | null;
+          occurred_at: string | null;
+          origin: string;
+          owner_id: string;
+          position: string | null;
+          result: string | null;
+          revision_id: string;
+          revision_no: number;
+          search_text: string | null;
+          session_id: string | null;
+          session_name: string | null;
+          small: string | null;
+          stakes: string | null;
+          starting_hand: string | null;
+          status: Database["public"]["Enums"]["poker_hand_status"];
+          tags: string[] | null;
+          tournament: string | null;
+          tournament_id: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "hands_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       hand_revisions_exact: {
         Row: {
           ante: string | null;
@@ -2156,6 +2316,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
+            columns: ["owner_id", "hand_id", "namespace", "mode"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id", "namespace", "mode"];
           },
           {
             foreignKeyName: "hand_revisions_owner_id_hand_id_namespace_mode_fkey";
@@ -2618,6 +2785,10 @@ export type Database = {
       };
     };
     Functions: {
+      delete_hand_library_hand: {
+        Args: { p_expected: string; p_hand: string };
+        Returns: undefined;
+      };
       persist_hand_import_record: {
         Args: {
           p_evidence?: Json;
@@ -2648,6 +2819,17 @@ export type Database = {
         Returns: string;
       };
       refresh_hand_import: { Args: { p_batch: string }; Returns: undefined };
+      resolve_hand_library_conflict: {
+        Args: {
+          p_decision: string;
+          p_evidence?: Json;
+          p_expected: string;
+          p_players?: Json;
+          p_source: string;
+          p_tournament?: string;
+        };
+        Returns: string;
+      };
       save_live_hand: {
         Args: {
           p_evidence: Json;
@@ -2658,6 +2840,14 @@ export type Database = {
           p_version: number;
         };
         Returns: string;
+      };
+      set_hand_library_note: {
+        Args: { p_body: string; p_hand: string; p_tags: string[] };
+        Returns: undefined;
+      };
+      set_hand_library_session: {
+        Args: { p_hand: string; p_session?: string };
+        Returns: undefined;
       };
       start_hand_import: {
         Args: { p_files: Json; p_id: string };

@@ -245,13 +245,11 @@ export class SupabaseImportRepository implements ImportRepository {
     const path = this.owner + "/" + file.sha256 + ".txt";
     // Immutable object keys let parallel uploads converge. The authenticated
     // download is the verifier even when another request won the upload race.
-    await this.client.storage
-      .from(bucket)
-      .upload(path, Buffer.from(bytes), {
-        contentType: "text/plain",
-        upsert: false,
-        cacheControl: "0",
-      });
+    await this.client.storage.from(bucket).upload(path, Buffer.from(bytes), {
+      contentType: "text/plain",
+      upsert: false,
+      cacheControl: "0",
+    });
     await this.stored({
       storage_path: path,
       byte_size: bytes.length,
@@ -317,48 +315,12 @@ export class SupabaseImportRepository implements ImportRepository {
       if (result.error) throw readError();
       return;
     }
-    const tokens = new Map(
-      record.players.map((player) => [player.id, randomUUID()]),
+    const { hand, players, positions, tournament } = prepareImportedHand(
+      record,
+      canonical,
+      sourceId,
+      randomUUID(),
     );
-    const positions = derivePositions(canonical);
-    const reference = (location: SourceLocation): SourceLocation => ({
-      ...location,
-      sourceRecordId: sourceId,
-    });
-    const tournament =
-      canonical.unit.kind === "chips" ? canonical.unit.tournamentId : null;
-    const hand: Hand = {
-      ...canonical,
-      id: randomUUID(),
-      unit:
-        canonical.unit.kind === "chips"
-          ? { kind: "chips", tournamentId: randomUUID() }
-          : canonical.unit,
-      seats: canonical.seats.map((seat) => ({
-        ...seat,
-        position: positions?.get(seat.index) ?? seat.position,
-        playerId:
-          seat.playerId === null ? null : (tokens.get(seat.playerId) ?? null),
-      })),
-      events: canonical.events.map((event) => ({
-        ...event,
-        source: event.source ? reference(event.source) : undefined,
-      })),
-      cards: canonical.cards.map((card) => ({
-        ...card,
-        source: card.source ? reference(card.source) : undefined,
-      })),
-      provenance: {
-        origin: "import",
-        source: reference(record.source.location),
-      },
-      issues: source.diagnostics,
-    };
-    const players = record.players.map((player) => ({
-      token: tokens.get(player.id),
-      source_key: player.sourceKey,
-      alias: player.alias,
-    }));
     let evidence: ReturnType<typeof encodePublication> | undefined;
     try {
       evidence = encodePublication(
@@ -400,4 +362,55 @@ export class SupabaseImportRepository implements ImportRepository {
     });
     if (result.error) throw readError();
   }
+}
+
+export function prepareImportedHand(
+  record: ParsedRecord,
+  canonical: Hand,
+  sourceId: string,
+  handId: string,
+) {
+  const tokens = new Map(
+    record.players.map((player) => [player.id, randomUUID()]),
+  );
+  const positions = derivePositions(canonical);
+  const reference = (location: SourceLocation): SourceLocation => ({
+    ...location,
+    sourceRecordId: sourceId,
+  });
+  const tournament =
+    canonical.unit.kind === "chips" ? canonical.unit.tournamentId : null;
+  const hand: Hand = {
+    ...canonical,
+    id: handId,
+    unit:
+      canonical.unit.kind === "chips"
+        ? { kind: "chips", tournamentId: randomUUID() }
+        : canonical.unit,
+    seats: canonical.seats.map((seat) => ({
+      ...seat,
+      position: positions?.get(seat.index) ?? seat.position,
+      playerId:
+        seat.playerId === null ? null : (tokens.get(seat.playerId) ?? null),
+    })),
+    events: canonical.events.map((event) => ({
+      ...event,
+      source: event.source ? reference(event.source) : undefined,
+    })),
+    cards: canonical.cards.map((card) => ({
+      ...card,
+      source: card.source ? reference(card.source) : undefined,
+    })),
+    provenance: {
+      origin: "import",
+      source: reference(record.source.location),
+    },
+    issues: record.diagnostics.slice(0, 1000),
+  };
+  const players = record.players.map((player) => ({
+    token: tokens.get(player.id),
+    source_key: player.sourceKey,
+    alias: player.alias,
+  }));
+  return { hand, players, positions, tournament };
 }

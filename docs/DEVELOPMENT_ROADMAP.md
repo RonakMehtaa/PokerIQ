@@ -10,7 +10,7 @@
 | M3.1 | Hand history parser and validation | Versioned synthetic and PokerCraft-format NLHE adapters, bounded record extraction, exact betting replay, and synthetic regression coverage. |
 | M3.2 | Hand history import and persistence | Private originals, per-hand transactional ingestion, duplicate and conflict diagnostics, resumable import workspace, and history. |
 | M3.3 | Live Poker | Mobile session controls, partial hand logging, immutable edits and on-device draft recovery. |
-| Planned M3.4 | Detailed hand builder and library | Reconstruct complete hands and browse recorded or imported hands. |
+| M3.4 | Unified hand library and detailed builder | Browse and filter active hands, reconstruct completed hands, review immutable revisions and resolve import conflicts. |
 | P0 | Application foundation follow-up | Apply RLS to the hand library and private storage policies when those features are introduced. Verify access using separate accounts. |
 | P0 | Hand library | R01–R03. Implement the canonical ledger, synthetic interchange parser, and independently implemented PokerCraft text adapter under the documented assumption. Use synthetic PokerCraft-format fixtures for the adapter. Add manual entry, revision and duplicate workflows, and session membership. Verify partials, conflicts, exact money, conservation, repeat and concurrent ingestion. |
 | P0 | First study release | R04–R10 and the core R12/R13 flows. Ship profile, position, sessions, cash and tournament-chip charts, and event replay. Validate hand-to-report drill-down and synthetic golden fixtures. Include a first archive export and restore before relying on the app for unique user data. |

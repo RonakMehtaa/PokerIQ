@@ -25,6 +25,7 @@ export default defineConfig({
         "**/navigation.spec.ts",
         "**/overview.spec.ts",
         "**/hand-imports.spec.ts",
+        "**/hand-library.spec.ts",
         "**/live-poker.spec.ts",
       ],
       dependencies: ["auth setup"],

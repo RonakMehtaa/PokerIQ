@@ -1,0 +1,65 @@
+import type { Street } from "@/domain/poker/hand";
+export const streets = [
+  "preflop",
+  "flop",
+  "turn",
+  "river",
+  "showdown",
+] as const;
+export const verbs = [
+  "small_blind",
+  "big_blind",
+  "ante",
+  "dead_blind",
+  "straddle",
+  "check",
+  "fold",
+  "call",
+  "bet",
+  "raise",
+  "all_in",
+  "return",
+  "show",
+  "muck",
+] as const;
+export type BuilderAction = {
+  street: Street;
+  seat: number;
+  kind: (typeof verbs)[number];
+  amount: string;
+  target: string;
+  allIn: boolean;
+};
+export type BuilderSeat = {
+  index: number;
+  alias: string;
+  start: string;
+  end: string;
+  cards: (string | null)[];
+};
+export type BuilderPot = {
+  gross: string;
+  rake: string;
+  fees: string;
+  eligible: number[] | null;
+  awards: { seat: number; runout: number; amount: string }[];
+};
+export type BuilderDraft = {
+  mode: "cash" | "tournament";
+  currency: string;
+  scale: number;
+  tournament: string;
+  occurred: string;
+  capacity: number;
+  button: number;
+  hero: number;
+  small: string;
+  big: string;
+  ante: string;
+  seats: BuilderSeat[];
+  board: (string | null)[];
+  runouts?: (string | null)[][];
+  actions: BuilderAction[];
+  pots: BuilderPot[];
+  complete: boolean;
+};
