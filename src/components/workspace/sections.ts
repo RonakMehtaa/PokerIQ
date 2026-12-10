@@ -45,7 +45,7 @@ export const sections = [
     slug: "calculators",
     label: "Calculators",
     description: "Study equity, pot odds, and tournament prize equity.",
-    empty: "Calculators are pending",
+    empty: "Hold’em equity calculator",
   },
   {
     slug: "leak-analysis",

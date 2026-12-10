@@ -113,3 +113,8 @@ Extraction measures pre-parsed hand families across all identified seats. SQL us
 ## Financial reporting
 
 M6 uses the existing `core-nlhe-1` net, BB/100, reported net and playing-frequency evidence, and the `advanced-nlhe-1` showdown observation. The [financial reporting guide](FINANCIAL_REPORTS.md) defines session accounting, sample selection, cumulative series and drawdown. M6 introduces no new hand evidence version.
+
+
+## Showdown equity calculator
+
+PokerIQ M8.1's `nlhe-equity-1` calculates expected fractional pot share alongside separate win, tie, and loss probabilities. The [equity guide](EQUITY.md) defines legal weighted assignments, exact workloads, sampling and uncertainty.

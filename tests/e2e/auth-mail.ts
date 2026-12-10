@@ -53,8 +53,9 @@ export async function registerTestUser(
   await page.goto("/register");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("New password").fill(initialPassword);
-  await page.getByLabel("Confirm password").fill(initialPassword);
-  await page.getByRole("button", { name: "Create account" }).click();
+  const confirmation = page.getByLabel("Confirm password");
+  await confirmation.fill(initialPassword);
+  await confirmation.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Check your email" }),
   ).toBeVisible();

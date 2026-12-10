@@ -127,3 +127,8 @@ Overview presents account activity, separate session and hand profitability, and
 ## Hand replayer
 
 Open Hand Replayer to review completed hands. The hand library and historical reports open filtered playback queues. Whole-hand notes and tags stay with the hand. Street and action observations and completion status follow the selected revision. See the [replayer guide](docs/HAND_REPLAYER.md) for controls, evidence limits and backups.
+
+
+## Hold’em equity calculator
+
+Open Calculators for an explicit known-card or weighted-range scenario. From Hand Replayer, open a historical checkpoint with its recorded board and the selected hole-card visibility. Calculations run locally in a cancellable browser worker. See the [equity guide](docs/EQUITY.md) for input syntax, exact and simulation limits, and verification.

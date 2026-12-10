@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Select, Tap, primary } from "@/components/live/controls";
-import { CardPicker } from "@/components/live/logger";
+import { CardPicker } from "@/components/ui/card-picker";
 import { Card } from "@/components/ui/card";
 import { isCard } from "@/domain/poker/validate";
 import {

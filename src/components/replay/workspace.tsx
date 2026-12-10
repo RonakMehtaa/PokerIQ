@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   buildReplay,
@@ -229,6 +230,35 @@ export function ReplayWorkspace({ input, anchor, names, ...study }: Props) {
                 />
                 Four-color deck
               </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {state.boards
+                .filter(
+                  (board) =>
+                    board.runout === 0 ||
+                    board.cards.some((card) => card.state !== "hidden"),
+                )
+                .map((board) => (
+                  <Link
+                    key={board.runout}
+                    prefetch={false}
+                    className={control}
+                    href={
+                      "/calculators?" +
+                      new URLSearchParams({
+                        hand: input.hand.id,
+                        revision: study.revision,
+                        step: String(step),
+                        visibility: full ? "full" : "recorded",
+                        runout: String(board.runout),
+                      })
+                    }
+                  >
+                    {board.runout === 0
+                      ? "Open equity calculator"
+                      : `Calculate equity · Runout ${board.runout}`}
+                  </Link>
+                ))}
             </div>
             {full && (
               <p className="text-xs text-muted-foreground">
