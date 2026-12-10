@@ -3205,6 +3205,77 @@ export type Database = {
         Args: { p_filters: Json; p_version: string };
         Returns: Json;
       };
+      study_hands: {
+        Args: { p_filters: Json; p_offset: number; p_subject: string };
+        Returns: {
+          coverage: string;
+          hand_id: string;
+          mode: string;
+          native_id: string;
+          occurred_at: string;
+          position: string;
+          revision_id: string;
+          seat_index: number;
+          starting: string;
+        }[];
+      };
+      study_players: {
+        Args: {
+          p_filters: Json;
+          p_offset: number;
+          p_query: string;
+          p_role: string;
+          p_sort: string;
+        };
+        Returns: {
+          alias: string;
+          coverage: string[];
+          eligible: string;
+          first_seen: string;
+          hero: boolean;
+          id: string;
+          last_seen: string;
+          modes: string[];
+          namespace: string;
+          pending: string;
+          recorded: string;
+          source_key: string;
+          sources: string[];
+        }[];
+      };
+      study_population: {
+        Args: { p_filters: Json; p_subjects: string[] };
+        Returns: {
+          advanced_id: string;
+          advanced_state: string;
+          big_blind: number;
+          card_coverage: string;
+          core_id: string;
+          core_state: string;
+          coverage: string;
+          hand_id: string;
+          mode: string;
+          occurred_at: string;
+          owner_id: string;
+          player_id: string;
+          position: string;
+          revision_id: string;
+          seat_index: number;
+          source_kind: string;
+          starting: string;
+          subject: string;
+          unit: string;
+        }[];
+      };
+      study_report: {
+        Args: {
+          p_dimension: string;
+          p_filters: Json;
+          p_keys: string[];
+          p_subjects: string[];
+        };
+        Returns: Json;
+      };
       update_live_session: {
         Args: {
           p_end: boolean;

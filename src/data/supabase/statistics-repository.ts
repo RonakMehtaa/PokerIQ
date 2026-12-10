@@ -1,3 +1,7 @@
+import type {
+  Dimension,
+  StudyInput,
+} from "@/application/poker/statistics/study";
 import type { PokerClient } from "./hand-repository";
 import { jsonEvidence, SupabaseHandRepository } from "./hand-repository";
 import type { Json } from "./database.types";
@@ -114,6 +118,62 @@ function check<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
 }
 export class StatisticsRepository {
   constructor(private readonly db: PokerClient) {}
+  async study(
+    filters: StatsFilters,
+    dimension: Dimension,
+    subjects: string[],
+    keys: readonly StatisticsMetric[],
+  ) {
+    return check(
+      await this.db.rpc("study_report", {
+        p_dimension: dimension,
+        p_filters: jsonEvidence(filters),
+        p_subjects: subjects,
+        p_keys: [...keys],
+      }),
+    ) as unknown as StudyInput;
+  }
+  async directory(
+    filters: StatsFilters,
+    search: string,
+    role: string,
+    sort: string,
+    offset: number,
+  ) {
+    return check(
+      await this.db.rpc("study_players", {
+        p_filters: jsonEvidence(filters),
+        p_query: search,
+        p_role: role,
+        p_sort: sort,
+        p_offset: offset,
+      }),
+    );
+  }
+  async studyHands(filters: StatsFilters, player: string, offset: number) {
+    return check(
+      await this.db.rpc("study_hands", {
+        p_filters: jsonEvidence(filters),
+        p_subject: player,
+        p_offset: offset,
+      }),
+    );
+  }
+  async studyIdentities(ids: string[]) {
+    if (!ids.length) return [];
+    const [identities, heroes] = await Promise.all([
+      this.db
+        .from("player_identities")
+        .select("id,alias,source_key,namespace")
+        .in("id", ids),
+      this.db.from("hero_mappings").select("player_id").in("player_id", ids),
+    ]);
+    const heroIds = new Set(check(heroes).map((hero) => hero.player_id));
+    return check(identities).map((player) => ({
+      ...player,
+      hero: heroIds.has(player.id),
+    }));
+  }
   async report(filters: StatsFilters, advanced = false) {
     const version = advanced ? advancedVersion : coreVersion;
     const data = check(

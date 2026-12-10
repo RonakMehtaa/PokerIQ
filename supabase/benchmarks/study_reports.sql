@@ -1,0 +1,90 @@
+\set ON_ERROR_STOP on
+do $$begin
+  if inet_server_addr() is not null then raise exception 'Use the isolated local Supabase socket'; end if;
+end$$;
+begin;
+insert into auth.users(id,email) values('98000000-0000-4000-8000-000000000001','study-bench@example.test');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
+create temp table actors as select i,gen_random_uuid() id from generate_series(1,3) i;
+insert into public.player_identities(id,namespace,source_key,alias)
+  select id,'manual','study:'||i,'Synthetic player '||i from actors;
+create temp table sample as select i,gen_random_uuid() hand,gen_random_uuid() rev from generate_series(1,10000) i;
+insert into public.hands(id,namespace,idempotency_key,mode)
+  select hand,'manual','study:'||i,'cash' from sample;
+insert into public.hand_revisions(id,hand_id,namespace,mode,revision_no,status,origin,capacity,occurred_at,hero_seat,currency,minor_scale,small_blind,big_blind)
+  select rev,hand,'manual','cash',1,'complete','manual',6,'2026-01-01'::timestamptz+make_interval(hours=>i),1,
+    case when i%2=0 then 'CAD' else 'USD' end,2,50,100 from sample;
+insert into public.hand_seats(revision_id,capacity,seat_index,player_id,dealt_in,position)
+  select s.rev,6,a.i,a.id,true,(array['UTG','HJ','CO','BTN','SB','BB'])[(s.i+a.i)%6+1]
+  from sample s cross join actors a;
+update public.hand_revisions set sealed=true where id in(select rev from sample);
+update public.hands h set active_revision_id=s.rev from sample s where h.id=s.hand;
+create temp table classes as
+with ranks as (select r,i from unnest(string_to_array('A,K,Q,J,T,9,8,7,6,5,4,3,2',',')) with ordinality t(r,i))
+select row_number() over(order by a.i,b.i) i,
+  case when a.i=b.i then a.r||b.r when a.i<b.i then a.r||b.r||'s' else b.r||a.r||'o' end class
+from ranks a cross join ranks b;
+create temp table payload as
+select s.i,jsonb_agg(jsonb_build_object('player',a.id,'seat',a.i,'metric',m,'reason',null,'sequences','[]'::jsonb,'coverage','complete_manual',
+  'qualified',true,'numerator',case when m in ('net','bb100','average_net') then (s.i%31)-15 when m='hands' then 1 else (s.i+a.i)%2 end,
+  'denominator',1,'opportunities',1,'position',(array['UTG','HJ','CO','BTN','SB','BB'])[(s.i+a.i)%6+1])) core
+from sample s cross join actors a cross join unnest(array['hands','vpip','pfr','three_bet','four_bet','af','afq','net','bb100','average_net','wins','losses']) m
+group by s.i;
+create temp table more as
+select s.i,jsonb_agg(jsonb_build_object('player',a.id,'seat',a.i,'metric',m,'reason',null,'sequences','[]'::jsonb,'coverage','complete_manual',
+  'qualified',m<>'advanced_context','numerator',(s.i+a.i)%2,'denominator',1,'opportunities',1,
+  'position',(array['UTG','HJ','CO','BTN','SB','BB'])[(s.i+a.i)%6+1],
+  'context',case when m='advanced_context' then jsonb_build_object('starting',c.class,'tableSize',3,'cardCoverage','known','pot','single_raised')
+    when m in ('cbet_flop','position_afq') then jsonb_build_object('street','flop','relative',case when s.i%2=0 then 'ip' else 'oop' end)
+    else '{}' end)) advanced
+from sample s cross join actors a join classes c on c.i=(s.i+a.i)%169+1
+cross join unnest(array['advanced_context','rfi','cold_call','steal_attempt','wtsd','cbet_flop','position_afq']) m
+group by s.i;
+-- Seed version rows and evidence in bulk. The measured operations are read queries.
+insert into public.calculation_versions(calculation_key,version,metadata) values
+  ('core_statistics','core-nlhe-1','{}'),('core_statistics','advanced-nlhe-1','{}');
+insert into public.metric_revision_runs(revision_id,calculation_version_id,status)
+  select s.rev,v.id,'ready' from sample s cross join public.calculation_versions v;
+insert into public.metric_evidence(revision_id,seat_index,player_id,calculation_version_id,metric_key,opportunity_key,
+  eligibility,numerator,denominator,opportunities,supporting_sequences,coverage,evidence_position,evidence_context)
+select s.rev,e.seat,e.player,v.id,e.metric,'player-hand',case when e.qualified then 'eligible' else 'ineligible' end,
+  e.numerator,e.denominator,e.opportunities,e.sequences,e.coverage,e.position,coalesce(e.context,'{}')
+from sample s join payload p using(i) join more m using(i)
+cross join public.calculation_versions v
+cross join lateral jsonb_to_recordset(case when v.version='core-nlhe-1' then p.core else m.advanced end)
+   as e(seat smallint,player uuid,metric text,qualified boolean,numerator numeric(40,0),denominator bigint,
+     opportunities bigint,sequences integer[],coverage text,position text,context jsonb);
+reset role;
+analyze public.hands;
+analyze public.hand_revisions;
+analyze public.hand_seats;
+analyze public.metric_revision_runs;
+analyze public.metric_evidence;
+set local role authenticated;
+\timing on
+\echo Hero profile and both versions
+select jsonb_array_length(public.study_report('{"sample":"descriptive"}','player',array['hero'],
+  array['hands','vpip','pfr','three_bet','four_bet','af','afq','net','bb100','average_net','wins','losses','rfi','cold_call','steal_attempt','wtsd','cbet_flop','position_afq'])->'rows');
+\echo Preflop positions across both units
+select jsonb_array_length(public.study_report('{"sample":"descriptive"}','position',array['hero'],
+  array['hands','vpip','pfr','three_bet','rfi','cold_call','steal_attempt','net','bb100'])->'rows');
+\echo Relative position
+select jsonb_array_length(public.study_report('{"sample":"descriptive"}','relative',array['hero'],
+  array['position_afq','cbet_flop'])->'rows');
+\echo All starting classes in one query
+select jsonb_array_length(public.study_report('{"sample":"descriptive"}','starting',array['hero'],
+  array['hands','vpip','pfr','rfi','three_bet','net','bb100','wtsd'])->'rows');
+\echo Filtered starting classes
+select jsonb_array_length(public.study_report('{"sample":"descriptive","currency":"CAD","position":"BTN","tableSize":"3"}','starting',array['hero'],
+  array['hands','vpip','pfr','rfi','three_bet','net','bb100','wtsd'])->'rows');
+\echo Compare hero and two sampled players
+select jsonb_array_length(public.study_report('{"sample":"descriptive"}','player',
+  array['hero',(select id::text from actors where i=2),(select id::text from actors where i=3)],
+  array['hands','vpip','pfr','three_bet','four_bet','af','afq','rfi','cold_call','steal_attempt','wtsd','cbet_flop'])->'rows');
+\echo Search the player directory
+select count(*) from public.study_players('{"sample":"descriptive"}','Synthetic','','hands',0);
+\echo Page through known AQs hands
+select count(*) from public.study_hands('{"starting":"AQs"}','hero',0);
+\timing off
+rollback;

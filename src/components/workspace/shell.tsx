@@ -68,7 +68,9 @@ function Navigation({
             {items.map((section) => {
               const href = sectionHref(section);
               const Icon = sectionIcons[section.slug];
-              const active = pathname === href;
+              const active =
+                pathname === href ||
+                (href !== "/" && pathname.startsWith(href + "/"));
 
               return (
                 <Link
@@ -147,7 +149,17 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const [compact, setCompact] = useState(false);
-  const current = pathname === "/" ? overview : getSection(pathname.slice(1));
+  const current =
+    pathname === "/" ? overview : getSection(pathname.split("/")[1]);
+  const studyBreadcrumbs: Record<string, string> = {
+    "/players/compare": "Player comparison",
+    "/players/hands": "Supporting hands",
+    "/reports/positions": "Positional report",
+    "/reports/starting-hands": "Starting-hand matrix",
+  };
+  const heading =
+    studyBreadcrumbs[pathname] ??
+    (pathname.startsWith("/players/") ? "Player profile" : current?.label);
   const closeMobileMenu = () => dialog.current?.close();
   const PanelIcon = compact ? PanelLeftOpen : PanelLeftClose;
 
@@ -211,7 +223,7 @@ export function WorkspaceShell({
               aria-hidden="true"
             />
             <span className="truncate font-medium">
-              {current?.label ?? "Page not found"}
+              {heading ?? "Page not found"}
             </span>
           </div>
           <button

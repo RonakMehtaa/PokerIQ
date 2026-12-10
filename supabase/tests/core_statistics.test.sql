@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(46);
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');
@@ -73,7 +73,7 @@ select jsonb_agg(jsonb_build_object(
   'metric',m,'qualified',q,'reason',reason,'numerator',n,'denominator',d,'opportunities',d,
   'opportunityKey',k,'context',context,'sequences',seq
 )) from (values
-  ('advanced_context',false,null,0,0,'player-hand','{"tableSize":2,"starting":"AKs","flopCohort":"heads_up"}'::jsonb,'[]'::jsonb),
+  ('advanced_context',false,null,0,0,'player-hand','{"tableSize":2,"starting":"AKs","cardCoverage":"known","flopCohort":"heads_up"}'::jsonb,'[]'::jsonb),
   ('call_cbet',true,null,1,1,'flop:oop','{"street":"flop","relative":"oop"}'::jsonb,'[12]'::jsonb),
   ('call_cbet',true,null,0,1,'turn:ip','{"street":"turn","relative":"ip"}'::jsonb,'[16]'::jsonb),
   ('rfi',true,null,1,1,'preflop:unknown','{"street":"preflop","relative":"unknown"}'::jsonb,'[]'::jsonb),
@@ -95,8 +95,26 @@ select is((select outcome from public.statistics_drill('advanced-nlhe-1','{}','w
 select is((select j->>'d' from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{}')->'tallies') j where j->>'metric'='rfi'),'0','Selective live decisions stay out of advanced representative rates');
 select is((select j->>'d' from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{"sample":"descriptive"}')->'tallies') j where j->>'metric'='rfi'),'1','Descriptive advanced rates include observed selective decisions');
 select is((public.statistics_totals('core-nlhe-1','{}')->>'pending'),'1','Advanced backfill leaves the edited core version pending');
+-- M5 reads the same active revision and raw tallies for every grouping.
+select is(public.study_report('{}','starting',array['hero'],array['call_cbet'])->'status'->>'known','1','Starting matrix counts only known classes');
+select is(public.study_report('{}','starting',array['hero'],array['call_cbet'])->'status'->>'core_pending','1','A currently uncalculated revision stays provisional');
+select is((select (e->>'n')||'/'||(e->>'d') from jsonb_array_elements(
+  public.study_report('{}','starting',array['hero'],array['call_cbet'])->'rows') r,
+  jsonb_array_elements(r->'sample'->'tallies') e where r->>'cohort'='AKs'),'1/2','One class combines raw opportunities before division');
+select is((select (e->>'n')||'/'||(e->>'d') from jsonb_array_elements(
+  public.study_report('{}','relative',array['hero'],array['call_cbet'])->'rows') r,
+  jsonb_array_elements(r->'sample'->'tallies') e where r->>'cohort'='oop'),'1/1','Relative position separates the faced decisions');
+select is((select (e->>'n')||'/'||(e->>'d') from jsonb_array_elements(
+  public.study_report('{}','starting',array['hero'],array['rfi'])->'rows') r,
+  jsonb_array_elements(r->'sample'->'tallies') e where r->>'cohort'='AKs'),'0/0','Selective evidence stays out of representative rates');
+select is((select (e->>'n')||'/'||(e->>'d') from jsonb_array_elements(
+  public.study_report('{"sample":"descriptive"}','starting',array['hero'],array['rfi'])->'rows') r,
+  jsonb_array_elements(r->'sample'->'tallies') e where r->>'cohort'='AKs'),'1/1','Recorded-sample selector includes supported selective evidence');
+select is((select count(*) from public.study_hands('{"tableSize":"2","starting":"AKs","position":"BB"}','hero',0)),1::bigint,'Supporting hands match class, table size and position together');
+select is((select recorded from public.study_players('{}','hero','','hands',0)),'1','Directory searches the alias and counts active hands');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select is((public.statistics_totals('core-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot query these hands');
+select is(public.study_report('{}','starting',array['all'],array['hands'])->'rows','[]'::jsonb,'Other owners cannot access grouped study rows');
 select is((public.statistics_totals('advanced-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot read advanced evidence or context');
 select throws_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','advanced-nlhe-1','[]')$$,'42501',null,'Other owners cannot write advanced evidence');
 select throws_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000001','core-nlhe-1','[]')$$,'42501',null,'Other owners cannot modify evidence');
@@ -105,5 +123,6 @@ select public.delete_hand_library_hand('72000000-0000-4000-8000-000000000001','7
 select is((select count(*) from public.metric_evidence),0::bigint,'Deleting a hand cascades evidence');
 select is((public.statistics_totals('core-nlhe-1','{}')->>'recorded'),'0','Deleted hands stop contributing');
 select is((select count(*) from public.statistics_drill('advanced-nlhe-1','{}','call_cbet','denominator',0)),0::bigint,'Deleted advanced evidence is unavailable in drill-down');
+select is(public.study_report('{}','starting',array['hero'],array['hands'])->'rows','[]'::jsonb,'Deleted hands disappear from grouped study');
 select * from finish();
 rollback;
