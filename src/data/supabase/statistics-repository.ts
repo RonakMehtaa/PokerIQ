@@ -1,4 +1,10 @@
 import type {
+  HandReport,
+  SessionDetail,
+  SessionReport,
+  SessionRow,
+} from "@/application/poker/finance/report";
+import type {
   Dimension,
   StudyInput,
 } from "@/application/poker/statistics/study";
@@ -118,6 +124,61 @@ function check<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
 }
 export class StatisticsRepository {
   constructor(private readonly db: PokerClient) {}
+  async sessionFinance(
+    filters: StatsFilters,
+    group: string,
+    period: string,
+    offset = 0,
+  ) {
+    return check(
+      await this.db.rpc("finance_session_report", {
+        p_filters: jsonEvidence(filters),
+        p_group: group,
+        p_period: period,
+        p_offset: offset,
+      }),
+    ) as unknown as SessionReport;
+  }
+  async handFinance(
+    filters: StatsFilters,
+    group: string,
+    period: string,
+    measure: string,
+  ) {
+    return check(
+      await this.db.rpc("finance_hand_report", {
+        p_filters: jsonEvidence(filters),
+        p_group: group,
+        p_period: period,
+        p_measure: measure,
+      }),
+    ) as unknown as HandReport;
+  }
+  async financeHandRows(filters: StatsFilters, offset: number, limit: number) {
+    return check(
+      await this.db.rpc("finance_hand_rows", {
+        p_filters: jsonEvidence(filters),
+        p_offset: offset,
+        p_limit: limit,
+      }),
+    );
+  }
+  async exportFinancialSessions(filters: StatsFilters) {
+    return check(
+      await this.db.rpc("finance_session_export", {
+        p_filters: jsonEvidence(filters),
+      }),
+    ) as unknown as SessionRow[];
+  }
+  async sessionDetail(id: string, zone: string, offset: number) {
+    const result = await this.db.rpc("finance_session_detail", {
+      p_id: id,
+      p_zone: zone,
+      p_offset: offset,
+    });
+    if (result.error) throw new Error("Session report could not be read.");
+    return result.data as unknown as SessionDetail | null;
+  }
   async study(
     filters: StatsFilters,
     dimension: Dimension,

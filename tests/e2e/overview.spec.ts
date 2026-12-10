@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("all four filters update the dashboard and preserve an internally consistent session", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/demo");
   await expect(
     page.getByRole("region", { name: "Total hands", exact: true }),
   ).toContainText("1,");
@@ -64,7 +64,7 @@ test("every chart renders at desktop and mobile widths without page overflow", a
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/demo");
     await expect(
       page.locator(".recharts-surface").filter({ visible: true }),
     ).toHaveCount(4);

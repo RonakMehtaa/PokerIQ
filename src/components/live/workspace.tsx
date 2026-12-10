@@ -548,6 +548,9 @@ function StartPanel({
           breakSeconds: 0,
           cashOut: "",
           expenses: "",
+          tips: "",
+          rewards: "",
+          entries: [],
           fees: "",
           payout: "",
           bounties: "",
@@ -615,6 +618,7 @@ function SessionPanel({
   const [settings, setSettings] = useState(s);
   const [result, setResult] = useState(s);
   const [additional, setAdditional] = useState("");
+  const [checkpoint, setCheckpoint] = useState("");
   const money = finances(session);
   const format = (value: bigint | null) =>
     value === null
@@ -625,7 +629,7 @@ function SessionPanel({
       <Field
         label={label}
         numeric={numeric}
-        value={String(result[key])}
+        value={String(result[key] ?? "")}
         onChange={(e) => setResult({ ...result, [key]: e.target.value })}
       />
     );
@@ -754,6 +758,20 @@ function SessionPanel({
                   Add
                 </Tap>
               </div>
+              <div className="flex items-end gap-2">
+                <Field
+                  numeric
+                  label="Stack checkpoint"
+                  value={checkpoint}
+                  onChange={(e) => setCheckpoint(e.target.value)}
+                />
+                <Tap
+                  disabled={busy || !checkpoint}
+                  onClick={() => control("checkpoint", undefined, checkpoint)}
+                >
+                  Record stack
+                </Tap>
+              </div>
               <Setup
                 value={settings}
                 change={setSettings}
@@ -782,6 +800,8 @@ function SessionPanel({
                 <>
                   {resultField("cashOut", "Cash-out")}
                   {resultField("expenses", "Expenses")}
+                  {resultField("tips", "Tips")}
+                  {resultField("rewards", "Rewards or rakeback")}
                 </>
               ) : (
                 <>

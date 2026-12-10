@@ -106,10 +106,14 @@ describe("live poker evidence", () => {
       { action: "end", values: { cashOut: "500.50", expenses: "10.10" } },
       new Date(end),
     );
-    expect(finances({ ...session, settings: ended, ended: end })).toEqual({
-      invested: 40030n,
-      net: 9010n,
-    });
+    expect(finances({ ...session, settings: ended, ended: end })).toMatchObject(
+      {
+        invested: 40030n,
+        before: 10020n,
+        expenses: 1010n,
+        net: 9010n,
+      },
+    );
     expect(
       playingSeconds(
         { ...session, settings: ended, ended: end },

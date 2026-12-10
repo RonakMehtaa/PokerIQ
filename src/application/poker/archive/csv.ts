@@ -90,6 +90,8 @@ export function* csvRows(
         ),
         ["cash_out", settings.cashOut],
         ["expense", settings.expenses],
+        ["tip", settings.tips ?? ""],
+        ["reward", settings.rewards ?? ""],
         ["fee", settings.fees],
         ["payout", settings.payout],
         ["bounty", settings.bounties],

@@ -1,4 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { registerTestUser, testEmail } from "./auth-mail";
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeEach(async ({ page, request }) => {
+  await registerTestUser(page, request, testEmail());
+});
 
 test("logs, recovers, retries and edits a cash hand on mobile", async ({
   page,

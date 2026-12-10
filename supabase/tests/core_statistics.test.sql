@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(53);
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');
@@ -53,6 +53,8 @@ select is((select j->>'blind' from jsonb_array_elements(public.statistics_totals
 select is((select outcome from public.statistics_drill('core-nlhe-1','{}','vpip','exclusions',0)),'no_voluntary_decision','Drill-down returns the source exclusion');
 select is((public.statistics_totals('core-nlhe-1','{"position":"BTN"}')->>'selected'),'0','Position filter excludes the entire player-hand');
 select is((public.statistics_totals('core-nlhe-next','{}')->>'pending'),'1','A different calculation version invalidates the current report');
+select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,unclassified}','50','Without advanced evidence, reconciled net is unclassified');
+select is(public.finance_hand_report('{}','source','item','money')#>>'{series,-1,cumulative}','50','Hand chart endpoint matches reconciled net');
 select pg_temp.stats_walk('76000000-0000-4000-8000-000000000002','76000000-0000-4000-8000-000000000001',2);
 select is((public.statistics_totals('core-nlhe-1','{}')->'tallies'),'[]'::jsonb,'Prior revision never contributes to current aggregates');
 select is((select count(*) from public.metric_evidence),7::bigint,'Previous revision evidence is retained');
@@ -77,6 +79,7 @@ select jsonb_agg(jsonb_build_object(
   ('call_cbet',true,null,1,1,'flop:oop','{"street":"flop","relative":"oop"}'::jsonb,'[12]'::jsonb),
   ('call_cbet',true,null,0,1,'turn:ip','{"street":"turn","relative":"ip"}'::jsonb,'[16]'::jsonb),
   ('rfi',true,null,1,1,'preflop:unknown','{"street":"preflop","relative":"unknown"}'::jsonb,'[]'::jsonb),
+  ('showdowns',true,null,0,1,'player-hand','{}'::jsonb,'[16]'::jsonb),
   ('wtsd',false,'showdown_unknown',0,0,'player-hand','{}'::jsonb,'[]'::jsonb)
 ) as t(m,q,reason,n,d,k,context,seq)
 $$;
@@ -112,7 +115,15 @@ select is((select (e->>'n')||'/'||(e->>'d') from jsonb_array_elements(
   jsonb_array_elements(r->'sample'->'tallies') e where r->>'cohort'='AKs'),'1/1','Recorded-sample selector includes supported selective evidence');
 select is((select count(*) from public.study_hands('{"tableSize":"2","starting":"AKs","position":"BB"}','hero',0)),1::bigint,'Supporting hands match class, table size and position together');
 select is((select recorded from public.study_players('{}','hero','','hands',0)),'1','Directory searches the alias and counts active hands');
+select is(public.finance_hand_report('{}','source','item','money')#>>'{progress,pending}','1','Financial reports reflect the edited revision pending backfill');
+select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','core-nlhe-1',pg_temp.walk_evidence());
+select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,net}','50','Recalculating the active revision restores its own net');
+select is((select (t->>'net')::numeric=coalesce((t->>'showdown')::numeric,0)+
+    coalesce((t->>'non_showdown')::numeric,0)+coalesce((t->>'unclassified')::numeric,0)
+    and (t->>'non_showdown')::numeric=50 from (select public.finance_hand_report('{}','source','day','money')->'totals' t) report),
+  true,'Showdown categories reconcile to known net and use observed non-showdown evidence');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,net}',null,'Other owners cannot read hand financial data');
 select is((public.statistics_totals('core-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot query these hands');
 select is(public.study_report('{}','starting',array['all'],array['hands'])->'rows','[]'::jsonb,'Other owners cannot access grouped study rows');
 select is((public.statistics_totals('advanced-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot read advanced evidence or context');
@@ -124,5 +135,6 @@ select is((select count(*) from public.metric_evidence),0::bigint,'Deleting a ha
 select is((public.statistics_totals('core-nlhe-1','{}')->>'recorded'),'0','Deleted hands stop contributing');
 select is((select count(*) from public.statistics_drill('advanced-nlhe-1','{}','call_cbet','denominator',0)),0::bigint,'Deleted advanced evidence is unavailable in drill-down');
 select is(public.study_report('{}','starting',array['hero'],array['hands'])->'rows','[]'::jsonb,'Deleted hands disappear from grouped study');
+select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,net}',null,'Deleted hands disappear from financial reports');
 select * from finish();
 rollback;

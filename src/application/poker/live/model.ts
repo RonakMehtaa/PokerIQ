@@ -46,6 +46,10 @@ export type LiveDraft = {
   tags: string[];
   coverage: "selective_live_hand" | "partial_live_note";
 };
+export type LiveEntry =
+  | { kind: "buy-in" | "stack"; at: string; amount: string }
+  | { kind: "levels"; at: string; small: string; big: string };
+
 export type LiveSettings = {
   venue: string;
   currency: string;
@@ -63,6 +67,9 @@ export type LiveSettings = {
   breakSeconds: number;
   cashOut: string;
   expenses: string;
+  tips?: string;
+  rewards?: string;
+  entries?: LiveEntry[];
   fees: string;
   payout: string;
   bounties: string;
@@ -114,6 +121,8 @@ export const emptySettings: LiveSettings = {
   breakSeconds: 0,
   cashOut: "",
   expenses: "",
+  tips: "",
+  rewards: "",
   fees: "",
   payout: "",
   bounties: "",
@@ -177,18 +186,25 @@ export function finances(session: LiveSession) {
     session.mode === "cash" ? s.cashOut : s.payout,
     s.scale,
   );
-  const adjustments =
-    session.mode === "cash"
-      ? -(minor(s.expenses, s.scale) ?? 0n)
-      : (minor(s.bounties, s.scale) ?? 0n) +
-        (minor(s.refunds, s.scale) ?? 0n) -
-        (minor(s.fees, s.scale) ?? 0n);
+  const cash = session.mode === "cash";
+  const expenses = cash ? minor(s.expenses, s.scale) : null;
+  const tips = cash ? minor(s.tips ?? "", s.scale) : null;
+  const rewards = cash ? minor(s.rewards ?? "", s.scale) : null;
+  const adjustments = cash
+    ? (rewards ?? 0n) - (expenses ?? 0n) - (tips ?? 0n)
+    : (minor(s.bounties, s.scale) ?? 0n) +
+      (minor(s.refunds, s.scale) ?? 0n) -
+      (minor(s.fees, s.scale) ?? 0n);
+  const before =
+    invested === null || returns === null ? null : returns - invested;
   return {
     invested,
-    net:
-      invested === null || returns === null
-        ? null
-        : returns - invested + adjustments,
+    returns,
+    before,
+    expenses,
+    tips,
+    rewards,
+    net: before === null ? null : before + adjustments,
   };
 }
 

@@ -102,11 +102,12 @@ export function updateSettings(
   previous: LiveSession,
   command: Record<string, unknown>,
   now: Date,
-) {
+): LiveSettings {
   const s = previous.settings;
   const action = pick(command.action, [
     "levels",
     "buy-in",
+    "checkpoint",
     "break",
     "end",
     "review",
@@ -117,7 +118,7 @@ export function updateSettings(
     bad("End the session before reviewing results.");
   if (action === "levels") {
     const input = object(command.values);
-    return readSettings(
+    const updated = readSettings(
       {
         capacity: input.capacity,
         small: input.small,
@@ -128,13 +129,46 @@ export function updateSettings(
       previous.mode,
       s,
     );
+    return {
+      ...updated,
+      entries: [
+        ...(s.entries ?? []).slice(-119),
+        {
+          kind: "levels",
+          at: now.toISOString(),
+          small: updated.small,
+          big: updated.big,
+        },
+      ],
+    };
+  }
+  if (action === "checkpoint") {
+    const value = amount(
+      command.amount,
+      previous.mode === "cash" ? s.scale : 0,
+      true,
+    );
+    return {
+      ...s,
+      entries: [
+        ...(s.entries ?? []).slice(-119),
+        { kind: "stack", at: now.toISOString(), amount: value },
+      ],
+    };
   }
   if (action === "buy-in") {
     if (s.additional.length >= 100)
       bad("This session has reached its buy-in limit.");
     const next = amount(command.amount, s.scale, true);
     if (minor(next, s.scale) === 0n) bad("Enter an amount greater than zero.");
-    return { ...s, additional: [...s.additional, next] };
+    return {
+      ...s,
+      additional: [...s.additional, next],
+      entries: [
+        ...(s.entries ?? []).slice(-119),
+        { kind: "buy-in", at: now.toISOString(), amount: next },
+      ],
+    };
   }
   const seconds = s.breakStarted
     ? Math.max(
@@ -163,6 +197,8 @@ export function updateSettings(
     breakSeconds: s.breakSeconds + seconds,
     cashOut: amount(input.cashOut ?? s.cashOut, s.scale),
     expenses: amount(input.expenses ?? s.expenses, s.scale),
+    tips: amount(input.tips ?? s.tips ?? "", s.scale),
+    rewards: amount(input.rewards ?? s.rewards ?? "", s.scale),
     fees: amount(input.fees ?? s.fees, s.scale),
     payout: amount(input.payout ?? s.payout, s.scale),
     bounties: amount(input.bounties ?? s.bounties, s.scale),

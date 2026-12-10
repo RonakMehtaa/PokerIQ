@@ -1,3 +1,9 @@
+import { cookies } from "next/headers";
+import {
+  reportZone,
+  reportZoneCookie,
+} from "@/application/poker/finance/filters";
+import { saveReportZone } from "@/application/poker/finance/preferences";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireIdentity } from "@/application/auth/session";
@@ -14,6 +20,7 @@ export default async function SettingsPage({
 }) {
   const identity = await requireIdentity();
   const { status } = await searchParams;
+  const timezone = reportZone((await cookies()).get(reportZoneCookie)?.value);
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
@@ -36,6 +43,31 @@ export default async function SettingsPage({
         >
           Request a password reset
         </Link>
+      </Card>
+      <Card className="mt-5 max-w-lg space-y-2 p-5">
+        <h2 className="text-sm font-semibold">Reporting timezone</h2>
+        <p className="text-xs text-muted-foreground">
+          Calendar dates and reporting presets use this device’s selected
+          timezone.
+        </p>
+        <form
+          action={saveReportZone}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <label className="grid gap-1 text-sm">
+            Timezone
+            <input
+              name="zone"
+              maxLength={64}
+              defaultValue={timezone}
+              placeholder="America/Toronto"
+              className="min-h-10 rounded border border-border bg-background px-2"
+            />
+          </label>
+          <button className={buttonVariants("outline", "min-h-10")}>
+            Save timezone
+          </button>
+        </form>
       </Card>
       <DataManagement />
     </>

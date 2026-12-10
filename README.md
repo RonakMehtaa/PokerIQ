@@ -1,8 +1,8 @@
 # PokerIQ
 
-PokerIQ is a planned web app for reviewing completed No-Limit Texas Hold’em cash games and tournaments. The first release is planned to support private, post-session uploads of the account holder’s own PokerCraft hand-history exports under a [working assumption](docs/PLATFORM_COMPLIANCE.md). It also supports synthetic histories and manually recorded completed live-poker hands. Reports will show how each statistic was calculated, how many opportunities it had, and which hands contributed.
+PokerIQ is a web app for reviewing completed No-Limit Texas Hold’em cash games and tournaments. It supports private, post-session uploads of the account holder’s own PokerCraft hand-history exports under a [working assumption](docs/PLATFORM_COMPLIANCE.md). It also supports synthetic histories and manually recorded completed live-poker hands. Reports show how statistics were calculated, how many opportunities contributed, and which hands support them.
 
-M1.1 provides a responsive analytics workspace with a synthetic Overview dashboard and placeholder routes for the rest of the product. The product specification and engineering research are linked below. Offline study means post-session use. The synthetic workspace is available in production.
+The workspace includes a real account dashboard, hand Library, live logging, post-session study and portable archives. The labeled demo at `/demo` uses synthetic data.
 
 | Document | Contents |
 | --- | --- |
@@ -42,9 +42,9 @@ Open [localhost:3000](http://localhost:3000). To change the workspace name, copy
 
 Install the browser once with `npx playwright install chromium`. Run `npm run build` before the browser suite. Playwright starts a dedicated production server on port 3100 and tests against the local Supabase stack.
 
-## M1.1 dashboard
+## Synthetic demo
 
-Overview uses an original synthetic sample ending December 6, 2026. Cash/tournament, date, stakes and format controls update the same summary, charts and sessions table. Date presets are relative to the sample end date. Rates are precomputed fixture values. Session totals and chart series are assembled in the application layer.
+The demo uses an original synthetic sample ending December 6, 2026. Cash/tournament, date, stakes and format controls update the same summary, charts and sessions table. Date presets are relative to the sample end date. Rates are precomputed fixture values. Session totals and chart series are assembled in the application layer.
 
 Use the sidebar control to collapse desktop navigation, or open the drawer on a smaller screen. The theme control switches between dark and light and saves the choice in the browser.
 
@@ -53,7 +53,7 @@ Use the sidebar control to collapse desktop navigation, or open the drawer on a 
 - [Production app](https://pokeriq-jet.vercel.app)
 - [Vercel project dashboard](https://vercel.com/ronak-mehtas-projects-36e56a6a/pokeriq)
 
-The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The dashboard uses synthetic data. Production supplies Auth configuration through Vercel environment variables. The workspace uses owner-scoped profiles, canonical poker tables, and private Storage for uploaded originals.
+The Vercel Hobby project builds the Next.js application from the root of [RonakMehtaa/PokerIQ](https://github.com/RonakMehtaa/PokerIQ), using Node.js 22.x, `npm ci`, and `npm run build`. Vercel manages the Next.js output and selects the Node.js patch version. Local development and GitHub Actions use the version in `.nvmrc`. The authenticated dashboard uses stored account activity. A labeled synthetic dashboard remains available at `/demo`. Production supplies Auth configuration through Vercel environment variables. The workspace uses owner-scoped profiles, canonical poker tables, and private Storage for uploaded originals.
 
 Vercel’s GitHub integration automatically builds pushes to `main` as Production. When a build succeeds, Vercel updates the production domain. Pushes to other branches and eligible pull requests produce Preview deployments, which use Vercel Authentication under Standard Protection. GitHub Actions independently runs lint, type checking, Vitest, the production build, and Chromium tests. [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github) · [Deployment protection](https://vercel.com/docs/deployment-protection)
 
@@ -104,7 +104,7 @@ Supabase’s default hosted email sender is limited to organization team address
 - `src/app` contains Next.js routes and page composition.
 - `src/components` contains workspace UI and shadcn/ui primitives.
 - `src/domain` is reserved for independently testable poker rules.
-- `src/application` is reserved for use cases and ports, including the current synthetic Overview data and view model.
+- `src/application` is reserved for use cases and ports, including finance reporting and the synthetic demo view model.
 - `src/data` is reserved for persistence adapters.
 - `src/lib` contains shared UI and public environment utilities.
 - `tests/e2e` contains production-mode browser checks.
@@ -117,3 +117,8 @@ Open **Import Data** from the workspace sidebar. Select up to four UTF-8 `.txt` 
 The import summary shows accepted and partial hands, duplicates, conflicts, rejections, and unsupported records. Use **Details** in import history for diagnostics and authenticated downloads of originals. Use **Resume** to continue a saved checkpoint. If an upload was interrupted before verification, select the original file again.
 
 The [import design and limits](docs/HAND_HISTORY.md#transactional-import) describe Storage, recovery, and duplicate behavior. See [platform compliance](docs/PLATFORM_COMPLIANCE.md) for the supported source workflow.
+
+
+## Financial reports
+
+Overview presents account activity, separate session and hand profitability, and a monthly activity calendar. Sessions has a searchable history, owner-scoped detail, and comparison. Reports → Profitability groups live and online results, displays historical session drawdown, and links to filtered CSV exports. Set a reporting timezone in Settings. See the [financial reporting guide](docs/FINANCIAL_REPORTS.md) for accounting, coverage, and limits.

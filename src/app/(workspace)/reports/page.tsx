@@ -14,6 +14,12 @@ export default async function Reports({
     <div className="mx-auto max-w-7xl space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
       <StudyNav path="/reports" query={query} />
+      <Link
+        href={studyUrl("/reports/profitability", query)}
+        className="inline-block text-sm font-semibold text-primary underline"
+      >
+        Profitability and financial reports
+      </Link>
       <div className="grid gap-3 sm:grid-cols-2">
         <Card className="space-y-1 p-4">
           <Link

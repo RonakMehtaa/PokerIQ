@@ -3057,6 +3057,80 @@ export type Database = {
         Args: { p_expected: string; p_hand: string };
         Returns: undefined;
       };
+      finance_bounds: { Args: { p_filters: Json }; Returns: Json };
+      finance_curve: { Args: { p_rows: Json }; Returns: Json };
+      finance_hand_report: {
+        Args: {
+          p_filters: Json;
+          p_group: string;
+          p_measure: string;
+          p_period: string;
+        };
+        Returns: Json;
+      };
+      finance_hand_rows: {
+        Args: { p_filters: Json; p_limit: number; p_offset: number };
+        Returns: {
+          coverage: string;
+          id: string;
+          native_id: string;
+          net: string;
+          occurred_at: string;
+          reported: string;
+          revision_id: string;
+          source: string;
+          state: string;
+          unit: string;
+        }[];
+      };
+      finance_minor: {
+        Args: { p_scale: number; p_value: string };
+        Returns: number;
+      };
+      finance_session_detail: {
+        Args: { p_id: string; p_offset: number; p_zone: string };
+        Returns: Json;
+      };
+      finance_session_export: { Args: { p_filters: Json }; Returns: Json };
+      finance_session_report: {
+        Args: {
+          p_filters: Json;
+          p_group: string;
+          p_offset: number;
+          p_period: string;
+        };
+        Returns: Json;
+      };
+      finance_sessions: {
+        Args: { p_filters: Json };
+        Returns: {
+          before: number;
+          bounties: number;
+          coverage: string[];
+          day: string;
+          eligible: number;
+          ended_at: string;
+          expenses: number;
+          fees: number;
+          id: string;
+          invested: number;
+          label: string;
+          mode: string;
+          net: number;
+          recorded: number;
+          refunds: number;
+          returned: number;
+          rewards: number;
+          sec: number;
+          settings: Json;
+          source: string;
+          stake: string;
+          started_at: string;
+          status: string;
+          tips: number;
+          unit: string;
+        }[];
+      };
       persist_core_statistics: {
         Args: {
           p_issue?: string;

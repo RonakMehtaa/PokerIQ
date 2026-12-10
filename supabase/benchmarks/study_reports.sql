@@ -62,6 +62,14 @@ analyze public.hand_seats;
 analyze public.metric_revision_runs;
 analyze public.metric_evidence;
 set local role authenticated;
+select public.start_live_session('96300000-0000-4000-8000-000000000001','cash','{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}');
+select public.update_live_session('96300000-0000-4000-8000-000000000001',0,gen_random_uuid(),'{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}',true);
+insert into public.sessions(namespace,mode,hero_player_id,label,started_at,ended_at,currency,minor_scale)
+select s.namespace,s.mode,s.hero_player_id,'Bench',now()-make_interval(days=>i,hours=>4),now()-make_interval(days=>i),'CAD',2
+from public.sessions s cross join generate_series(1,99) i;
+insert into public.live_session_details(session_id,hero_player_id,mode,settings)
+select s.id,s.hero_player_id,s.mode,'{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}'
+from public.sessions s where s.id<>'96300000-0000-4000-8000-000000000001';
 \timing on
 \echo Hero profile and both versions
 select jsonb_array_length(public.study_report('{"sample":"descriptive"}','player',array['hero'],
@@ -86,5 +94,15 @@ select jsonb_array_length(public.study_report('{"sample":"descriptive"}','player
 select count(*) from public.study_players('{"sample":"descriptive"}','Synthetic','','hands',0);
 \echo Page through known AQs hands
 select count(*) from public.study_hands('{"starting":"AQs"}','hero',0);
+\echo Overview hand report, 10000 hero hands across two currencies
+select jsonb_array_length(public.finance_hand_report('{"sample":"descriptive","mode":"cash"}','source','item','money')->'series');
+\echo Grouped hand report and BB series
+select jsonb_array_length(public.finance_hand_report('{"sample":"descriptive","unit":"CAD:2"}','table','week','bb')->'series');
+\echo Session report and calendar, 100 ledgers
+select public.finance_session_report('{"calendar":"2026-12"}','venue','day',0)#>>'{totals,net}';
+\echo Session detail
+select public.finance_session_detail('96300000-0000-4000-8000-000000000001','UTC',0)#>>'{session,net}';
+\echo Financial hand drill-down
+select count(*) from public.finance_hand_rows('{"sample":"descriptive","unit":"CAD:2","reconciled":"true"}',0,25);
 \timing off
 rollback;
