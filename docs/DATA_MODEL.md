@@ -60,3 +60,9 @@ The invoker view reads active revisions under the existing owner policies. It re
 Session membership is explicit. A revision and its session must agree on game mode, denomination and tournament identity. A compatible hero requires an explicit hero mapping, with the established live-session hero allowed for a quick note that omitted the hero seat. A new active revision revalidates any current assignment. Removing an assignment does not alter the live session's financial records.
 
 Confirmed hand deletion is permanent for the hand, revisions, note and derived records. Source artifacts and source record diagnostics remain available through import history, with the deleted hand association cleared. A file can contain evidence for other hands and remains private under its existing policies.
+
+## Core metric revisions
+
+Core statistics store one evidence row per metric and identified player in a sealed revision. A calculation-version row fixes the definition, and an owner-scoped revision run records ready or failed status. Evidence rows carry exact integer numerator and denominator inputs, opportunity counts, supporting action sequences, derived position and sample coverage. A single invoker RPC saves one evidence set and marks its revision ready atomically. Successful retries do not duplicate evidence. An edit exposes the new active revision as pending, and deleting a hand removes its evidence.
+
+The Statistics page requests up to eight missing or failed revisions at a time and can resume after closing the browser. Only the active revision at the requested version contributes. Statistics are calculated on demand, with filtered pending and failed counts shown alongside available results. A finalized active-session holdout prevents quick logs from appearing in the study query during play. Player selection requires an owner-scoped player identity and the hero view requires a recorded hero seat.

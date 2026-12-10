@@ -27,6 +27,7 @@ export default defineConfig({
         "**/hand-imports.spec.ts",
         "**/hand-library.spec.ts",
         "**/live-poker.spec.ts",
+        "**/statistics.spec.ts",
       ],
       dependencies: ["auth setup"],
       use: { storageState: "playwright/.auth/user.json" },
