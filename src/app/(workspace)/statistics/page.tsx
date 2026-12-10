@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { statistics } from "@/application/poker/statistics/http";
 import {
+  analyticalDimensions,
   drillParam,
   statsFilters,
 } from "@/application/poker/statistics/filters";
@@ -10,12 +11,15 @@ import {
   exclusionLabel,
   formatMetric,
 } from "@/application/poker/statistics/format";
+import { coreVersion, financeMetrics } from "@/domain/poker/statistics/model";
 import {
-  coreVersion,
-  definitions,
-  financeMetrics,
-} from "@/domain/poker/statistics/model";
-import type { MetricResult } from "@/domain/poker/statistics/aggregate";
+  advancedGroups,
+  advancedVersion,
+} from "@/domain/poker/statistics/advanced-model";
+import {
+  statisticsDefinitions as definitions,
+  type MetricResult,
+} from "@/domain/poker/statistics/aggregate";
 import { positions } from "@/domain/poker/hand";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,6 +28,35 @@ import { Recalculate } from "@/components/statistics/recalculate";
 export const metadata = { title: "Statistics" };
 const field =
   "min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 text-base";
+const dimensionLabels = {
+  tableSize: "Dealt-in players",
+  pot: "Preflop pot",
+  flopCohort: "Flop cohort",
+  flopPlayers: "Players seeing flop",
+  flopPosition: "First flop decision position (all metrics)",
+  relative: "Action position (advanced)",
+  aggressor: "Final preflop aggressor",
+  depth: "Effective stack (BB)",
+  street: "Action street (advanced)",
+  stealPosition: "Steal opener position (advanced)",
+  cardCoverage: "Known hole cards",
+};
+const valueLabels: Record<string, string> = {
+  ip: "In position",
+  oop: "Out of position",
+  BTN_SB: "Heads-up BTN/SB",
+  under20: "<20",
+  "20to39": "20–39",
+  "40to79": "40–79",
+  "80to119": "80–119",
+  "120plus": "120+",
+  single_raised: "Single-raised",
+  three_bet: "3-bet",
+  four_bet_plus: "4-bet or higher",
+  heads_up: "Heads-up",
+  multiway: "Multiway",
+  no_flop: "No flop",
+};
 const mainOrder = [
   "hands",
   "vpip",
@@ -61,12 +94,14 @@ export default async function StatisticsPage({
     ),
   );
   const repo = await statistics();
-  const [{ sample, results }, options, drill, sessions] = await Promise.all([
-    repo.report(filters),
-    repo.options(),
-    metric ? repo.drill(drillFilters, metric, bucket, (page - 1) * 24) : [],
-    repo.sessionResults(filters),
-  ]);
+  const [{ sample, results }, advanced, options, drill, sessions] =
+    await Promise.all([
+      repo.report(filters),
+      repo.report(filters, true),
+      repo.options(),
+      metric ? repo.drill(drillFilters, metric, bucket, (page - 1) * 24) : [],
+      repo.sessionResults(filters),
+    ]);
   const query = Object.entries(raw).filter(
     (pair): pair is [string, string] =>
       typeof pair[1] === "string" &&
@@ -74,7 +109,8 @@ export default async function StatisticsPage({
   );
   function url(next: Record<string, string> = {}) {
     return (
-      "/statistics?" + new URLSearchParams([...query, ...Object.entries(next)])
+      "/statistics?" +
+      new URLSearchParams({ ...Object.fromEntries(query), ...next })
     );
   }
   function select(
@@ -135,7 +171,7 @@ export default async function StatisticsPage({
           <p className="font-semibold tabular-nums">{formatMetric(r)}</p>
           <p className="break-words text-xs text-muted-foreground">
             {def.kind === "bb100"
-              ? `${r.denominator} eligible hands`
+              ? `${r.numerator} net minor units · ${r.denominator} eligible hands`
               : `${r.numerator} / ${r.denominator}`}{" "}
             · {r.opportunities.toString()} {r.opportunityUnit} opportunities
           </p>
@@ -154,6 +190,11 @@ export default async function StatisticsPage({
               <li>All selected evidence considered.</li>
             )}
           </ul>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {Object.entries(r.coverage)
+              .map(([kind, count]) => `${coverageLabel[kind]} ${count}`)
+              .join(" · ") || "Coverage unavailable"}
+          </p>
           <div className="mt-1 flex flex-wrap gap-2 text-sm">
             {(["numerator", "denominator", "exclusions"] as const).map(
               (type) => (
@@ -180,7 +221,8 @@ export default async function StatisticsPage({
       <header>
         <h1 className="text-2xl font-semibold sm:text-3xl">Statistics</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Post-session study from your persisted hands · {coreVersion}
+          Post-session study from your persisted hands · {coreVersion} ·{" "}
+          {advancedVersion}
         </p>
       </header>
       <form className="space-y-3 rounded-lg border border-border bg-card p-3">
@@ -244,7 +286,7 @@ export default async function StatisticsPage({
             )}
             {select(
               "capacity",
-              "Table size",
+              "Table capacity",
               Array.from(
                 { length: 9 },
                 (_, i) => [String(i + 2), `${i + 2} seats`] as const,
@@ -258,6 +300,34 @@ export default async function StatisticsPage({
               "Imported sample",
             )}
           </div>
+        </details>
+        <details
+          open={
+            Boolean(
+              filters.starting ||
+              Object.keys(analyticalDimensions).some((key) => filters[key]),
+            ) || undefined
+          }
+        >
+          <summary className="cursor-pointer py-2 text-sm font-medium">
+            Advanced dimensions
+          </summary>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {Object.entries(analyticalDimensions).map(([key, values]) => (
+              <div key={key}>
+                {select(
+                  key,
+                  dimensionLabels[key as keyof typeof dimensionLabels],
+                  values.map((value) => [value, valueLabels[value] ?? value]),
+                )}
+              </div>
+            ))}
+            {input("starting", "Starting hand class (e.g. AKs)")}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Hand dimensions apply to both calculation versions. Action filters
+            scope advanced evidence to matching decisions.
+          </p>
         </details>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -301,6 +371,15 @@ export default async function StatisticsPage({
           </ul>
         )}
         <Recalculate />
+        <p className="text-sm text-muted-foreground">
+          Advanced metrics · {advanced.sample.pending} pending ·{" "}
+          {advanced.sample.failed} failed
+          {Number(advanced.sample.pending) + Number(advanced.sample.failed) > 0
+            ? " · Provisional"
+            : ""}
+          .
+        </p>
+        <Recalculate advanced />
       </Card>
       {metric && (
         <Card className="space-y-2 p-3">
@@ -410,6 +489,58 @@ export default async function StatisticsPage({
           </section>
         ))}
       </Card>
+      {Object.entries(advancedGroups).map(([title, keys]) => (
+        <Card key={title}>
+          <details open={keys.some((key) => key === metric) || undefined}>
+            <summary className="cursor-pointer p-3 font-semibold">
+              {title}
+            </summary>
+            {title === "Positional breakdown" && (
+              <div className="space-y-2 p-3 text-sm">
+                <p className="text-muted-foreground">
+                  Choose a preflop position to scope every metric. Filter by
+                  action position to study postflop aggression or continuation
+                  bets.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {[...positions, "unknown"].map((position) => (
+                    <Link
+                      key={position}
+                      href={url({ position })}
+                      className="text-primary underline"
+                    >
+                      {position}
+                    </Link>
+                  ))}
+                </div>
+                {filters.position &&
+                  [...results, ...advanced.results]
+                    .filter((r) =>
+                      [
+                        "vpip",
+                        "pfr",
+                        "rfi",
+                        "three_bet",
+                        "four_bet",
+                        "cold_call",
+                        "steal_attempt",
+                        "sb_fold_steal",
+                        "bb_fold_steal",
+                        "cbet_flop",
+                        "wtsd",
+                        "net",
+                        "bb100",
+                      ].includes(r.metric),
+                    )
+                    .map(metricRow)}
+              </div>
+            )}
+            {advanced.results
+              .filter((result) => keys.some((key) => key === result.metric))
+              .map(metricRow)}
+          </details>
+        </Card>
+      ))}
       <Card className="space-y-2 p-3">
         <h2 className="font-semibold">Finalized cash sessions</h2>
         <p className="text-sm text-muted-foreground">

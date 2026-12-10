@@ -1058,6 +1058,7 @@ export type Database = {
           denominator: number;
           eligibility: string;
           event_sequence: number | null;
+          evidence_context: NonNullable<Json>;
           evidence_position: string | null;
           exact_amount: number | null;
           exclusion_reason: string | null;
@@ -1080,6 +1081,7 @@ export type Database = {
           denominator?: number;
           eligibility: string;
           event_sequence?: number | null;
+          evidence_context?: NonNullable<Json>;
           evidence_position?: string | null;
           exact_amount?: number | null;
           exclusion_reason?: string | null;
@@ -1101,6 +1103,7 @@ export type Database = {
           denominator?: number;
           eligibility?: string;
           event_sequence?: number | null;
+          evidence_context?: NonNullable<Json>;
           evidence_position?: string | null;
           exact_amount?: number | null;
           exclusion_reason?: string | null;
@@ -3060,6 +3063,23 @@ export type Database = {
         }[];
       };
       statistics_population: {
+        Args: { p_filters: Json; p_version: string };
+        Returns: {
+          big_blind: number;
+          coverage: string;
+          currency: string;
+          hand_id: string;
+          minor_scale: number;
+          owner_id: string;
+          player_id: string;
+          revision_id: string;
+          seat_index: number;
+          state: string;
+          tournament_id: string;
+          version_id: string;
+        }[];
+      };
+      statistics_scoped_population: {
         Args: { p_filters: Json; p_version: string };
         Returns: {
           big_blind: number;

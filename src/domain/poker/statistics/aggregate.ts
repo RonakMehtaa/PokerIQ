@@ -1,7 +1,7 @@
 import {
   addFraction,
   coreVersion,
-  definitions,
+  definitions as coreDefinitions,
   fraction,
   metricKeys,
   type Coverage,
@@ -10,8 +10,15 @@ import {
   type Metric,
 } from "./model";
 
+import { advancedDefinitions, type AdvancedMetric } from "./advanced-model";
+export type StatisticsMetric = Metric | AdvancedMetric;
+export const statisticsDefinitions = {
+  ...coreDefinitions,
+  ...advancedDefinitions,
+};
+
 export type Tally = {
-  metric: Metric;
+  metric: StatisticsMetric;
   unit: string | null;
   reason: string | null;
   coverage: Coverage;
@@ -32,7 +39,7 @@ export type ReportInput = {
   tallies: Tally[];
 };
 export type MetricResult = {
-  metric: Metric;
+  metric: StatisticsMetric;
   version: string;
   unit: string | null;
   selected: bigint;
@@ -49,12 +56,13 @@ export type MetricResult = {
 };
 
 function merge(
-  metric: Metric,
+  metric: StatisticsMetric,
   unit: string | null,
   rows: Tally[],
   sample: { selected: string; pending: string; failed: string },
+  version: string,
 ): MetricResult {
-  const definition = definitions[metric];
+  const definition = statisticsDefinitions[metric];
   let qualified = 0n,
     numerator = 0n,
     denominator = 0n,
@@ -94,7 +102,7 @@ function merge(
           : fraction(numerator, denominator);
   return {
     metric,
-    version: coreVersion,
+    version,
     unit,
     selected: BigInt(sample.selected),
     qualified,
@@ -110,7 +118,11 @@ function merge(
   };
 }
 
-export function aggregateReport(input: ReportInput): MetricResult[] {
+export function aggregateReport(
+  input: ReportInput,
+  keys: readonly StatisticsMetric[] = metricKeys,
+  version = coreVersion,
+): MetricResult[] {
   const grouped = new Map<string, Tally[]>();
   for (const tally of input.tallies) {
     const key = tally.metric + "/" + (tally.unit ?? "");
@@ -118,28 +130,31 @@ export function aggregateReport(input: ReportInput): MetricResult[] {
     group.push(tally);
     grouped.set(key, group);
   }
-  return metricKeys.flatMap((metric) => {
-    if (!definitions[metric].financial)
-      return [merge(metric, null, grouped.get(metric + "/") ?? [], input)];
+  return keys.flatMap((metric) => {
+    if (!statisticsDefinitions[metric].financial)
+      return [
+        merge(metric, null, grouped.get(metric + "/") ?? [], input, version),
+      ];
     return input.units.map((sample) =>
       merge(
         metric,
         sample.unit,
         grouped.get(metric + "/" + sample.unit) ?? [],
         sample,
+        version,
       ),
     );
   });
 }
 
 export function tallyEvidence(
-  row: Evidence,
+  row: Omit<Evidence, "metric"> & { metric: StatisticsMetric },
   unit: string,
   blind: bigint | null,
 ): Tally {
   return {
     metric: row.metric,
-    unit: definitions[row.metric].financial ? unit : null,
+    unit: statisticsDefinitions[row.metric].financial ? unit : null,
     reason: row.reason,
     coverage: row.coverage,
     blind: row.metric === "bb100" ? (blind?.toString() ?? null) : null,

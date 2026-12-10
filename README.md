@@ -67,6 +67,12 @@ Open **Deployments** in the Vercel project dashboard, find the previous healthy 
 
 Expected recurring infrastructure cost is **$0** on Hobby for this personal, non-commercial deployment. Production and preview builds share the team’s usage limits, including deployment and build quotas. Hobby may temporarily restrict usage when a quota is exhausted. Git-triggered deploy eligibility is also subject to Hobby’s commit-author rules. [Hobby plan](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits) · [Git deployment eligibility](https://vercel.com/docs/git)
 
+## Statistics
+
+Open **Statistics** after importing completed hands or finishing a live session. **Calculate next batch** updates the core metrics and **Calculate advanced batch** processes the independent advanced version. Both can resume without reimporting hands. Pending and failed revisions are visible next to available values.
+
+Use **Advanced dimensions** to filter by pot type, dealt-in count, flop cohort, position, initiative, effective stack or starting-hand class. The **Evidence and exclusions** links open matching hands and show supporting action numbers. Select **Descriptive** to study known observations from selected live hands. The default frequency sample excludes selective logging. See the [statistic definitions](docs/STAT_DEFINITIONS.md#m42-advanced-evidence-v1).
+
 ## Authentication and Supabase
 
 Production uses the [PokerIQ Supabase project](https://supabase.com/dashboard/project/liupdsxnpwchapfgheee) on the Free plan in Canada Central. The app uses a Supabase publishable key and Supabase SSR cookies. The request proxy refreshes sessions and the workspace layout independently verifies the signed user on the server. The initial migration provisions one read-only profile per Auth user. Row-level security allows each account to read only its own profile.

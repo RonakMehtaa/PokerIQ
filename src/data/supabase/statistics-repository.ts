@@ -6,13 +6,18 @@ import {
   coverageKinds,
   type Coverage,
   type RevisionInput,
-  type Metric,
   fraction,
 } from "@/domain/poker/statistics/model";
 import {
   aggregateReport,
   type ReportInput,
+  type StatisticsMetric,
 } from "@/domain/poker/statistics/aggregate";
+import {
+  advancedVersion,
+  advancedKeys,
+} from "@/domain/poker/statistics/advanced-model";
+import { extractAdvancedEvidence } from "@/domain/poker/statistics/advanced-evidence";
 import { extractEvidence } from "@/domain/poker/statistics/evidence";
 import type { StatsFilters } from "@/application/poker/statistics/filters";
 import type { Hand } from "@/domain/poker/hand";
@@ -109,24 +114,35 @@ function check<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
 }
 export class StatisticsRepository {
   constructor(private readonly db: PokerClient) {}
-  async report(filters: StatsFilters) {
+  async report(filters: StatsFilters, advanced = false) {
+    const version = advanced ? advancedVersion : coreVersion;
     const data = check(
       await this.db.rpc("statistics_totals", {
-        p_version: coreVersion,
+        p_version: version,
         p_filters: jsonEvidence(filters),
       }),
     ) as unknown as ReportInput;
-    return { sample: data, results: aggregateReport(data) };
+    return {
+      sample: data,
+      results: aggregateReport(
+        data,
+        advanced ? advancedKeys : undefined,
+        version,
+      ),
+    };
   }
   async drill(
     filters: StatsFilters,
-    metric: Metric,
+    metric: StatisticsMetric,
     bucket: string,
     offset: number,
   ) {
+    const version = advancedKeys.some((key) => key === metric)
+      ? advancedVersion
+      : coreVersion;
     return check(
       await this.db.rpc("statistics_drill", {
-        p_version: coreVersion,
+        p_version: version,
         p_filters: jsonEvidence(filters),
         p_metric: metric,
         p_bucket: bucket,
@@ -208,10 +224,11 @@ export class StatisticsRepository {
       ];
     });
   }
-  async advance(limit = 8) {
+  async advance(limit = 8, advanced = false) {
+    const version = advanced ? advancedVersion : coreVersion;
     const candidates = check(
       await this.db.rpc("statistics_pending", {
-        p_version: coreVersion,
+        p_version: version,
         p_limit: limit,
       }),
     );
@@ -228,7 +245,7 @@ export class StatisticsRepository {
         candidates.slice(i, i + 3).map(async (candidate) => {
           const args = {
             p_revision: candidate.revision_id,
-            p_version: coreVersion,
+            p_version: version,
           };
           try {
             const hand = await reader.findRevision(
@@ -245,7 +262,9 @@ export class StatisticsRepository {
               candidate.observed_metadata,
               candidate.observation,
             );
-            const rows = extractEvidence(input);
+            const rows = advanced
+              ? extractAdvancedEvidence(input)
+              : extractEvidence(input);
             const result = await this.db.rpc("persist_core_statistics", {
               ...args,
               p_rows: jsonEvidence(rows),

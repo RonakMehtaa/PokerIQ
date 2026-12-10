@@ -14,7 +14,7 @@ import {
 
 const voluntary = new Set(["fold", "check", "call", "bet", "raise", "all_in"]);
 const forcedExceptions = new Set(["straddle", "dead_blind", "other"]);
-type Decision = ActionContext & {
+export type Decision = ActionContext & {
   seat: number;
   kind: "call" | "aggressive" | "check" | "fold";
   increase: boolean;
@@ -55,7 +55,7 @@ function counted(
 }
 const sum = (values: bigint[]) => values.reduce((a, b) => a + b, 0n);
 
-function classify(actions: ActionContext[]) {
+export function classify(actions: ActionContext[]) {
   let level = 1;
   let opener: number | null = null;
   let thirdPrice: bigint | null = null;
@@ -104,7 +104,7 @@ function classify(actions: ActionContext[]) {
   return { decisions, opener, tookThird };
 }
 
-export function extractEvidence(input: RevisionInput): Evidence[] {
+export function validatedStatistics(input: RevisionInput) {
   const { hand } = input;
   const position = derivePositions(hand);
   const validation = validateHand(hand);
@@ -123,6 +123,12 @@ export function extractEvidence(input: RevisionInput): Evidence[] {
     validation.some((i) => i.severity === "error") ||
     (hand.status === "complete" &&
       replay.issues.some((i) => i.severity === "error"));
+  return { hand, position, replay, structurallyInvalid };
+}
+
+export function extractEvidence(input: RevisionInput): Evidence[] {
+  const { hand, position, replay, structurallyInvalid } =
+    validatedStatistics(input);
   const coverage = structurallyInvalid ? "invalid" : input.coverage;
   const { decisions, opener, tookThird } = classify(replay.actions);
   const closedPreflop =

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(36);
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');
@@ -17,6 +17,10 @@ begin
     '2026-01-14T20:00:00Z',2,'CAD',2,50,100,'74000000-0000-4000-8000-000000000001');
   insert into public.hand_seats(revision_id,capacity,seat_index,player_id,dealt_in,position)
     values(rev,2,2,'73000000-0000-4000-8000-000000000001',true,'BB');
+  if version=2 then
+    insert into public.hand_events(revision_id,sequence,street,kind,seat_index,contributed)
+      values(rev,12,'flop','call',2,200),(rev,16,'turn','fold',2,null);
+  end if;
   update public.hand_revisions set sealed=true where id=rev;
   update public.hands set active_revision_id=rev where id='72000000-0000-4000-8000-000000000001';
 end;
@@ -61,12 +65,45 @@ select is((select j->>'reason' from jsonb_array_elements(public.statistics_total
  'non_representative_sample','Selective VPIP stays out of the representative denominator');
 select is((select j->>'d' from jsonb_array_elements(public.statistics_totals('selective-test','{"sample":"descriptive"}')->'tallies') j),
  '1','Explicit descriptive sampling includes supported selective evidence');
+-- An independent synthetic SQL golden covers split positional groups and exclusion handling.
+create function pg_temp.advanced_rows() returns jsonb language sql as $$
+select jsonb_agg(jsonb_build_object(
+  'seat',2,'player','73000000-0000-4000-8000-000000000001',
+  'coverage',case when m='rfi' then 'selective_live_hand' else 'complete_import' end,'position','BB',
+  'metric',m,'qualified',q,'reason',reason,'numerator',n,'denominator',d,'opportunities',d,
+  'opportunityKey',k,'context',context,'sequences',seq
+)) from (values
+  ('advanced_context',false,null,0,0,'player-hand','{"tableSize":2,"starting":"AKs","flopCohort":"heads_up"}'::jsonb,'[]'::jsonb),
+  ('call_cbet',true,null,1,1,'flop:oop','{"street":"flop","relative":"oop"}'::jsonb,'[12]'::jsonb),
+  ('call_cbet',true,null,0,1,'turn:ip','{"street":"turn","relative":"ip"}'::jsonb,'[16]'::jsonb),
+  ('rfi',true,null,1,1,'preflop:unknown','{"street":"preflop","relative":"unknown"}'::jsonb,'[]'::jsonb),
+  ('wtsd',false,'showdown_unknown',0,0,'player-hand','{}'::jsonb,'[]'::jsonb)
+) as t(m,q,reason,n,d,k,context,seq)
+$$;
+select is((public.statistics_totals('advanced-nlhe-1','{}')->>'pending'),'1','Advanced status is independent of other calculations');
+select is((public.statistics_totals('advanced-nlhe-1','{"starting":"AKs"}')->>'pending'),'1','Unclassified pending revisions remain visible with a context filter');
+select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','advanced-nlhe-1','[]','interrupted');
+select is((public.statistics_totals('advanced-nlhe-1','{"starting":"AKs"}')->>'failed'),'1','Unclassified failures remain visible with a context filter');
+select lives_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','advanced-nlhe-1',pg_temp.advanced_rows())$$,'Advanced evidence persists after a failure');
+select lives_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','advanced-nlhe-1',pg_temp.advanced_rows())$$,'Advanced repeat is idempotent');
+select is((select count(*) from public.metric_evidence where metric_key='call_cbet'),2::bigint,'Grouped action rows are written once');
+select is((select (j->>'n') || '/' || (j->>'d') || '/' || (j->>'qualified') from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{}')->'tallies') j where j->>'metric'='call_cbet'),'1/2/1','SQL sums two decisions and one distinct player-hand');
+select is((select (j->>'n') || '/' || (j->>'d') from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{"relative":"oop","street":"flop","position":"BB","starting":"AKs"}')->'tallies') j where j->>'metric'='call_cbet'),'1/1','Dimension filters restrict both numerator and denominator');
+select is((public.statistics_totals('advanced-nlhe-1','{"starting":"AA"}')->>'selected'),'0','Card class filters the full population');
+select is((select supporting_sequences from public.statistics_drill('advanced-nlhe-1','{"relative":"ip"}','call_cbet','denominator',0)),array[16],'Drill-down follows the same decision-position filter');
+select is((select outcome from public.statistics_drill('advanced-nlhe-1','{}','wtsd','exclusions',0)),'showdown_unknown','Drill-down exposes the advanced exclusion');
+select is((select j->>'d' from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{}')->'tallies') j where j->>'metric'='rfi'),'0','Selective live decisions stay out of advanced representative rates');
+select is((select j->>'d' from jsonb_array_elements(public.statistics_totals('advanced-nlhe-1','{"sample":"descriptive"}')->'tallies') j where j->>'metric'='rfi'),'1','Descriptive advanced rates include observed selective decisions');
+select is((public.statistics_totals('core-nlhe-1','{}')->>'pending'),'1','Advanced backfill leaves the edited core version pending');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select is((public.statistics_totals('core-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot query these hands');
+select is((public.statistics_totals('advanced-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot read advanced evidence or context');
+select throws_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000002','advanced-nlhe-1','[]')$$,'42501',null,'Other owners cannot write advanced evidence');
 select throws_ok($$select public.persist_core_statistics('76000000-0000-4000-8000-000000000001','core-nlhe-1','[]')$$,'42501',null,'Other owners cannot modify evidence');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 select public.delete_hand_library_hand('72000000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000002');
 select is((select count(*) from public.metric_evidence),0::bigint,'Deleting a hand cascades evidence');
 select is((public.statistics_totals('core-nlhe-1','{}')->>'recorded'),'0','Deleted hands stop contributing');
+select is((select count(*) from public.statistics_drill('advanced-nlhe-1','{}','call_cbet','denominator',0)),0::bigint,'Deleted advanced evidence is unavailable in drill-down');
 select * from finish();
 rollback;

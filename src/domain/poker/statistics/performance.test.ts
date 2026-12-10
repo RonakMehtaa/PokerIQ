@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { parseHistory } from "@/application/poker/parsing";
+import { extractAdvancedEvidence } from "./advanced-evidence";
 import { extractEvidence } from "./evidence";
 import type { RevisionInput } from "./model";
 
-test.skipIf(process.env.POKERIQ_STATS_BENCHMARK !== "1")(
-  "measures extraction on 10k and 100k synthetic revisions",
+const advanced = process.env.POKERIQ_STATS_ADVANCED_BENCHMARK === "1";
+const extract = advanced ? extractAdvancedEvidence : extractEvidence;
+test.skipIf(!advanced && process.env.POKERIQ_STATS_BENCHMARK !== "1")(
+  "measures extraction on the synthetic benchmark dataset",
   () => {
     const inputs: RevisionInput[] = [
       "walk",
@@ -29,16 +32,16 @@ test.skipIf(process.env.POKERIQ_STATS_BENCHMARK !== "1")(
         settlement: parsed.settlement ?? undefined,
       };
     });
-    for (let i = 0; i < 1000; i++) extractEvidence(inputs[i % inputs.length]);
-    for (const count of [10000, 100000]) {
+    for (let i = 0; i < 1000; i++) extract(inputs[i % inputs.length]);
+    for (const count of advanced ? [10000] : [10000, 100000]) {
       let evidence = 0;
       const start = performance.now();
       for (let i = 0; i < count; i++)
-        evidence += extractEvidence(inputs[i % inputs.length]).length;
+        evidence += extract(inputs[i % inputs.length]).length;
       const elapsed = (performance.now() - start) / 1000;
       expect(evidence).toBeGreaterThan(count);
-      console.log(
-        `Extraction ${count} hands · ${elapsed.toFixed(3)} s · ${Math.round(count / elapsed)} hands/s · ${evidence} evidence rows`,
+      process.stdout.write(
+        `Extraction ${count} hands · ${elapsed.toFixed(3)} s · ${Math.round(count / elapsed)} hands/s · ${evidence} evidence rows\n`,
       );
     }
   },

@@ -1,5 +1,8 @@
-import { definitions, type Fraction } from "@/domain/poker/statistics/model";
-import type { MetricResult } from "@/domain/poker/statistics/aggregate";
+import { type Fraction } from "@/domain/poker/statistics/model";
+import {
+  statisticsDefinitions,
+  type MetricResult,
+} from "@/domain/poker/statistics/aggregate";
 
 export function decimal(
   value: Fraction | null,
@@ -21,7 +24,7 @@ export function decimal(
   return (rounded === 0n ? "" : sign) + number;
 }
 export function formatMetric(result: MetricResult) {
-  const def = definitions[result.metric];
+  const def = statisticsDefinitions[result.metric];
   const monetary =
     def.financial &&
     !["bb100", "wins", "losses", "break_even"].includes(result.metric);
@@ -53,6 +56,15 @@ export const coverageLabel: Record<string, string> = {
   invalid: "Invalid evidence",
 };
 export const exclusionLabel: Record<string, string> = {
+  action_prefix_unknown: "Action prefix incomplete",
+  street_unknown: "Street participation unknown",
+  showdown_unknown: "Showdown participation unknown",
+  settlement_unknown: "Pot awards incomplete",
+  did_not_see_flop: "Did not see the flop",
+  did_not_showdown: "Did not reach showdown",
+  no_qualifying_opportunity: "No qualifying opportunity",
+  no_four_bet: "No full 4-bet",
+  position_unknown: "Position unknown",
   awaiting_calculation: "Awaiting calculation",
   calculation_failed: "Calculation failed",
   non_representative_sample: "Non-representative sample",

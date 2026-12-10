@@ -73,6 +73,32 @@ test("calculates persisted evidence from a completed hand and drills into a coun
   await expect(
     page.getByRole("heading", { name: "Hand " + native }),
   ).toBeVisible();
+  await page.goBack();
+  await page.getByRole("link", { name: "Close drill-down" }).click();
+  await page.getByRole("button", { name: "Calculate advanced batch" }).click();
+  await expect(
+    page.getByText("Advanced metrics · 0 pending · 0 failed."),
+  ).toBeVisible({ timeout: 20000 });
+  await page.getByText("Continuation bets", { exact: true }).click();
+  const cbet = metric("Continuation bet · flop");
+  await expect(cbet).toContainText("1 / 1");
+  await cbet.getByText("Evidence and exclusions").click();
+  await cbet.getByRole("link", { name: "numerator", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Continuation bet · flop · numerator" }),
+  ).toBeVisible();
+  await expect(page.getByText("actions 11")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText("Advanced dimensions", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Action position (advanced)", exact: true })
+    .selectOption("oop");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await page.getByText("Continuation bets", { exact: true }).click();
+  await expect(cbet).toContainText("Unavailable");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
   const anonymous = await browser.newContext({
     storageState: { cookies: [], origins: [] },
   });

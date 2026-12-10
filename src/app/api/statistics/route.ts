@@ -9,7 +9,12 @@ export async function POST(request: Request) {
       request.method,
       request.headers.get("origin"),
     );
-    return responseJson(await repo.advance());
+    return responseJson(
+      await repo.advance(
+        8,
+        new URL(request.url).searchParams.get("version") === "advanced",
+      ),
+    );
   } catch (error) {
     if (error instanceof ImportError)
       return responseJson({ message: error.message }, error.status);

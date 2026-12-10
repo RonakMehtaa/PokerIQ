@@ -1,11 +1,31 @@
 import { positions } from "@/domain/poker/hand";
-import {
-  coverageKinds,
-  metricKeys,
-  type Metric,
-} from "@/domain/poker/statistics/model";
+import { coverageKinds, metricKeys } from "@/domain/poker/statistics/model";
+import { advancedKeys } from "@/domain/poker/statistics/advanced-model";
+import type { StatisticsMetric } from "@/domain/poker/statistics/aggregate";
+import { startingHand } from "@/domain/poker/statistics/starting-hand";
+import type { Card } from "@/domain/poker/hand";
 import { isUuid } from "@/application/poker/imports/model";
 
+export const analyticalDimensions = {
+  tableSize: ["2", "3", "4", "5", "6", "7", "8", "9", "10", "unknown"],
+  pot: [
+    "limped",
+    "unraised",
+    "single_raised",
+    "three_bet",
+    "four_bet_plus",
+    "unknown",
+  ],
+  flopCohort: ["heads_up", "multiway", "no_flop", "unknown"],
+  flopPlayers: ["0", "2", "3", "4", "5", "6", "7", "8", "9", "10", "unknown"],
+  flopPosition: ["ip", "oop", "first", "middle", "last", "unknown"],
+  relative: ["ip", "oop", "first", "middle", "last", "unknown"],
+  aggressor: ["yes", "no", "none", "unknown"],
+  depth: ["under20", "20to39", "40to79", "80to119", "120plus", "unknown"],
+  street: ["preflop", "flop", "turn", "river"],
+  stealPosition: ["CO", "BTN", "SB", "BTN_SB"],
+  cardCoverage: ["known", "partial", "unknown"],
+} as const;
 export type StatsFilters = Record<string, string>;
 function date(value: string) {
   if (!/^\d{4}-\d\d-\d\d$/.test(value)) return null;
@@ -24,6 +44,7 @@ export function statsFilters(
   if (through !== null)
     result.through = new Date(through + 86_400_000).toISOString();
   for (const [key, options] of Object.entries({
+    ...analyticalDimensions,
     mode: ["cash", "tournament"],
     source: ["import", "live", "manual"],
     sample: ["descriptive"],
@@ -34,6 +55,18 @@ export function statsFilters(
     const value = input[key];
     if (typeof value === "string" && options.some((v) => v === value))
       result[key] = value;
+  }
+  if (typeof input.starting === "string") {
+    const value = input.starting.trim();
+    if (value.toLowerCase() === "unknown") result.starting = "unknown";
+    else if (/^[2-9TJQKA]{2}[so]?$/i.test(value)) {
+      const [a, b] = value.toUpperCase();
+      const first = (a + "s") as Card;
+      const second = (b +
+        (value.toLowerCase().endsWith("s") ? "s" : "h")) as Card;
+      const normalized = startingHand(first, second).className;
+      if (normalized?.length === value.length) result.starting = normalized;
+    }
   }
   if (input.player === "all" || isUuid(input.player))
     result.player = input.player;
@@ -48,6 +81,6 @@ export function statsFilters(
       result[field] = input[field];
   return result;
 }
-export function drillParam(value: unknown): Metric | null {
-  return metricKeys.find((key) => key === value) ?? null;
+export function drillParam(value: unknown): StatisticsMetric | null {
+  return [...metricKeys, ...advancedKeys].find((key) => key === value) ?? null;
 }

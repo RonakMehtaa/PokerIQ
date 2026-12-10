@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 
-export function Recalculate() {
+export function Recalculate({ advanced = false }: { advanced?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -13,7 +13,10 @@ export function Recalculate() {
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/statistics", { method: "POST" });
+      const response = await fetch(
+        advanced ? "/api/statistics?version=advanced" : "/api/statistics",
+        { method: "POST" },
+      );
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.message ?? "Recalculation was interrupted.");
@@ -35,7 +38,11 @@ export function Recalculate() {
         className={buttonVariants("default", "min-h-11 disabled:opacity-60")}
         onClick={() => void run()}
       >
-        {busy ? "Calculating…" : "Calculate next batch"}
+        {busy
+          ? "Calculating…"
+          : advanced
+            ? "Calculate advanced batch"
+            : "Calculate next batch"}
       </button>
       {message && (
         <p role="status" className="text-sm text-muted-foreground">

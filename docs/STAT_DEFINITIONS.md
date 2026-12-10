@@ -61,3 +61,50 @@ A misleading or incomplete street contributes only when evidence establishes bot
 Run the local Stats page after importing a synthetic history, then select **Calculate next batch**. Backfill runs at most eight candidates per request with a request deadline. Previously committed revisions remain available after interruption. The page separates unavailable values from provisional results that still have pending or failed evidence. Manually reconstructed samples enter the descriptive view because their selection procedure is unknown.
 
 The local Apple Silicon run extracted 10,000 hands in 1.591 s and 100,000 in 14.938 s after warm-up. Extraction used six pre-parsed original fixture families. PostgreSQL persisted 270,000 rows across 10,000 revisions in 10.933 s using the evidence RPC in one local transaction. The query over 10,001 player-hands, including one pending revision, took 864 ms. A currency/date filter over 1,092 hands took 116 ms, and one incremental persistence call took 3.3 ms. These timings exclude remote HTTP latency. The database benchmark rolls back all data, and the 100,000-hand measurement covers extraction only.
+
+## M4.2 advanced evidence v1
+
+Each preflop rate counts at most one opportunity per identified player-hand. Postflop rates count the first qualifying decision per player per street unless specified otherwise. Missing betting prefixes, unsupported forced-action rules, and unidentifiable actors are exclusions. A later observation cannot repair an earlier gap. A documented short raise is a raise response, but only full increases advance betting levels.
+
+| Metric | Numerator and eligible denominator |
+| --- | --- |
+| RFI | Increase the price on the first legal raise decision before any voluntary money enters. |
+| Open limp | Call the full price at the first unopened voluntary decision with chips owed. Folds and raises in that spot count as misses. |
+| Limp-call, limp-fold, limp-raise | The named response to the first increase faced after a voluntary full-price call before any increase, including overlimps. A short all-in call is a call. |
+| Cold call | Call on the first decision facing a still-current full raise, with no prior voluntary contribution. Forced bets do not disqualify the actor. |
+| Squeeze | Make a full re-raise on the first legal decision facing the initial full open after at least one other player called it. Any intervening price increase ends this window. |
+| Fold to 4-bet | Fold on the first decision directly facing the price of the fourth full betting level. |
+| Attempt to steal | Increase the price on the first unopened legal raise decision from CO, BTN, SB, or heads-up BTN/SB. |
+| Successful steal | All opponents fold preflop to that uncontested steal price. Only attempts with observed outcomes enter the denominator. Any call or subsequent wager increase is a failure. |
+| SB/BB fold, call or re-raise versus steal | The named response on each blind's first decision directly facing the original steal price. Fold and call need no legal raise option. The re-raise rate requires that option. |
+| Flop, turn and river continuation bets | See the existing continuing-line definition above. An eligible check is a miss. A delayed turn c-bet can start a continuing river line. |
+| Delayed turn continuation bet | The final preflop aggressor checked an eligible unopened flop decision and the flop checked through. The turn denominator requires that player's legal unopened decision. |
+| Fold, call or raise versus a c-bet | The named response at the first directly faced c-bet decision per street. Any intervening increase ends that price's cohort. Combined responses sum these street decisions. |
+| Donk by street | Bet before the previous street's closing aggressor has acted, while that aggressor can act and the pot is unopened. The denominator also includes qualifying checks. |
+| Check-raise by street | Raise on the first eligible response to a bet after checking that street. The denominator requires legal raise rights. |
+| Fold to check-raise | Fold on the first decision directly facing a check-raise. Count at most one such response per player per street. |
+| Fold, call or raise facing a bet | The named response at the first observed decision facing a positive wager per street. The raise denominator requires legal raise rights. |
+| Turn and river probe | Bet before the prior initiative holder acts after a street they had a legal chance to open checked through. The denominator also includes qualifying checks. |
+| Double and triple barrel | Open the turn or river on a legal unopened decision after opening the previous consecutive street or streets and remaining the closing aggressor of each. The original preflop role is irrelevant. |
+| WTSD, W$SD and WWSF | Use the existing definitions above. A known positive observed payout can qualify a win independently of net profit. A payout miss needs reconciled settlement. |
+| Street, showdown, and award counts | One per player-hand when seeing a street, contesting showdown, or winning with or without showdown is established. An observed muck does not require private cards. |
+
+Pot types use the count of full preflop increases after a defensible preflop close. Zero full increases is limped or unraised only when no short increase changes the classification. The flop cohort counts remaining contenders at the first flop deal, including all-ins. Actual dealt-in count and maximum table capacity are separate dimensions. At a decision, order non-folded, non-all-in actors clockwise from the button. Two actors are IP or OOP. Three or more are first, middle, or last. Keep missing context unknown.
+
+Effective depth is the smaller of a player's starting stack and the largest opponent starting stack. Require the full dealt-in roster and its starting stacks. Divide by the actual big blind using exact comparisons against 20, 40, 80 and 120. Starting-hand class requires both distinct hole cards with known ranks and suits. Store one context per identified player-hand and compact decision groups by street and relative position. The original sampling cohort survives edits, and active live sessions stay outside the study sample.
+
+### M4.2 benchmark
+
+Run extraction with `POKERIQ_STATS_ADVANCED_BENCHMARK=1 npm test -- src/domain/poker/statistics/performance.test.ts`. The local SQL harness accepts `-v advanced=1` when invoked through the Supabase Docker container's psql. It rolls back all benchmark rows.
+
+| 10,000-hand workload | Documented M4.1 baseline | M4.2 advanced version |
+| --- | ---: | ---: |
+| Extract six synthetic hand families | 1.591 s | 1.987 s, 2,565,057 rows across all seats |
+| Persist 10,000 revisions, one player per revision | 10.933 s, 270,000 rows | 30.420 s, 570,000 rows |
+| Aggregate the selected player-hands | 864 ms | 2,389 ms |
+| Aggregate by preflop and action position | — | 2,093 ms |
+| Filter by currency and date | 116 ms | 231 ms |
+| Add starting class, pot type, street, and relative-position filters | — | 305 ms |
+| Persist one incremental revision | 3.3 ms | 9.0 ms |
+
+Extraction measures pre-parsed hand families across all identified seats. SQL uses one synthetic player per revision and measures PostgreSQL execution after collecting planner statistics. Persistence timing excludes the `ANALYZE` step. Timings exclude remote request latency and do not measure an all-player 10,000-hand database query.
