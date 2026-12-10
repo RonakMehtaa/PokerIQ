@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/application/poker/imports/model";
@@ -96,6 +97,17 @@ export default async function Profile({
           className="text-sm text-primary underline"
         >
           Browse supporting hands
+        </Link>
+        <Link
+          href={replayUrl(query, {
+            ...scope,
+            queue: "study",
+            origin: "player",
+            page: undefined,
+          })}
+          className="inline-flex min-h-11 items-center text-sm text-primary underline"
+        >
+          Replay historical hands
         </Link>
         {identity && !identity.hero && (
           <Link

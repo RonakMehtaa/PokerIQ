@@ -52,6 +52,8 @@ function* units(archive: Archive): Generator<Unit> {
   const byHand = {
     hand_revisions: grouped(data, "hand_revisions", "hand_id"),
     user_notes: grouped(data, "user_notes", "hand_id"),
+    hand_study_notes: grouped(data, "hand_study_notes", "hand_id"),
+    hand_study_reviews: grouped(data, "hand_study_reviews", "hand_id"),
     live_hand_observations: grouped(data, "live_hand_observations", "hand_id"),
     session_hand_memberships: grouped(
       data,
@@ -82,6 +84,8 @@ function* units(archive: Archive): Generator<Unit> {
         byHand.session_hand_memberships.get(row.id) ?? [],
       live_hand_observations: byHand.live_hand_observations.get(row.id) ?? [],
       user_notes: byHand.user_notes.get(row.id) ?? [],
+      hand_study_notes: byHand.hand_study_notes.get(row.id) ?? [],
+      hand_study_reviews: byHand.hand_study_reviews.get(row.id) ?? [],
       linked_sources: byHand.linked_sources.get(row.id)?.map((r) => r.id) ?? [],
     };
     for (const { type, byId } of byRevision)

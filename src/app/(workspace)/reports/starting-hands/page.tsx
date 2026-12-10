@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { statistics } from "@/application/poker/statistics/http";
 import { formatMetric } from "@/application/poker/statistics/format";
@@ -251,6 +252,17 @@ export default async function StartingHands({
                 href={studyUrl("/players/hands", query, scope)}
               >
                 Browse class hands
+              </Link>
+              <Link
+                className="inline-flex min-h-11 items-center text-sm text-primary underline"
+                href={replayUrl(query, {
+                  ...scope,
+                  queue: "study",
+                  origin: "heatmap",
+                  page: undefined,
+                })}
+              >
+                Replay class hands
               </Link>
               {detail.metrics
                 .filter(

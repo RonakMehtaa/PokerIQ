@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { finance } from "@/application/poker/finance/http";
@@ -202,7 +203,17 @@ export default async function Session({
         </Card>
       </div>
       <section className="space-y-2">
-        <h2 className="font-semibold">Hand review</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Hand review</h2>
+          {s.ended_at && (
+            <Link
+              href={replayUrl({}, { queue: "session", session: id })}
+              className="inline-flex min-h-11 items-center text-sm text-primary underline"
+            >
+              Review recorded hands
+            </Link>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           {summary.wins} winning · {summary.losses} losing recorded hands ·
           Largest pot {money(summary.largestPot, handUnit)} · Largest win{" "}

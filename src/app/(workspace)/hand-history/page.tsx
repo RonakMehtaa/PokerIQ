@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import { HandActions } from "@/components/library/hand-actions";
 import Link from "next/link";
 import { library } from "@/application/poker/library/http";
@@ -81,6 +82,12 @@ export default async function HandLibraryPage({
             hand.
           </p>
         </div>
+        <Link
+          className={buttonVariants("outline", "min-h-11")}
+          href={replayUrl(f, { queue: "library", page: undefined })}
+        >
+          Review matching hands
+        </Link>
         <Link
           href="/hand-history/build"
           className={buttonVariants("default", "min-h-11")}

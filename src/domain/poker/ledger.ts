@@ -25,6 +25,7 @@ export type LedgerSnapshot = {
   players: ReadonlyMap<number, Readonly<PlayerState>> | null;
   remainingSeats: readonly number[] | null;
   activeSeats: readonly number[] | null;
+  nextActor: number | null;
 };
 export type ActionContext = {
   event: Event;
@@ -38,6 +39,7 @@ export type ActionContext = {
 export type PotLayer = { gross: bigint; eligibleSeats: number[] };
 export type Ledger = {
   actions: ActionContext[];
+  initial: LedgerSnapshot;
   final: LedgerSnapshot;
   pots: PotLayer[] | null;
   net: ReadonlyMap<number, bigint> | null;
@@ -95,7 +97,7 @@ export function reduceHand(
   let currentBet = 0n;
   let minimum = hand.bigBlind;
   let pot = 0n;
-  let trusted = true;
+  let trusted = options.uncertainFrom !== 0;
   let standard = true;
   let preflopAggressor: number | null = null;
   let preflopKnown = true;
@@ -106,8 +108,12 @@ export function reduceHand(
   const live = () => remaining().filter(([, p]) => !p.allIn);
   const knownParticipants = () =>
     [...players.values()].every((p) => p.playing !== null);
+  let smallPost: number | null = null;
+  let bigPost: number | null = null;
+  let lastActor: number | null = null;
   const snapshot = (): LedgerSnapshot => ({
     street,
+    nextActor: nextActor(),
     pot: trusted ? pot : null,
     currentBet: trusted ? currentBet : null,
     minimumFullRaise: trusted && standard ? minimum : null,
@@ -137,9 +143,6 @@ export function reduceHand(
     );
   }
 
-  let smallPost: number | null = null;
-  let bigPost: number | null = null;
-  let lastActor: number | null = null;
   let lastSequence = -1;
   const loneCallLevel = (seat: number) =>
     remaining().reduce(
@@ -153,6 +156,28 @@ export function reduceHand(
   function pending(seat: number, p: PlayerState) {
     return owed(seat, p) > 0n || (live().length > 1 && p.actedAt === null);
   }
+  function nextActor() {
+    if (
+      !trusted ||
+      !standard ||
+      !knownParticipants() ||
+      streets.indexOf(street) > 3 ||
+      remaining().length < 2 ||
+      (street === "preflop" && (smallPost === null || bigPost === null))
+    )
+      return null;
+    const anchor =
+      lastActor ?? (street === "preflop" ? bigPost : hand.buttonSeat);
+    if (anchor === null) return null;
+    const pendingSeats = live()
+      .filter(([seat, p]) => pending(seat, p))
+      .map(([seat]) => seat)
+      .sort((a, b) => a - b);
+    return (
+      pendingSeats.find((seat) => seat > anchor) ?? pendingSeats[0] ?? null
+    );
+  }
+  const initial = snapshot();
   function checkClosed(path: string) {
     if (streets.indexOf(street) > 3) return;
     if (
@@ -278,22 +303,20 @@ export function reduceHand(
         );
 
       if (action && trusted) {
-        const anchor: number | null =
-          lastActor ?? (street === "preflop" ? bigPost : hand.buttonSeat);
-        if (standard && knownParticipants() && anchor !== null) {
-          const order = live()
-            .filter(([s, p]) => pending(s, p))
-            .map(([s]) => s);
-          const next: number =
-            order.filter((s) => s > anchor).sort((a, b) => a - b)[0] ??
-            Math.min(...order);
-          if (next !== seat)
-            fail(
-              path,
-              "out_of_turn",
-              "The action skips or repeats a seat in the standard betting order.",
-            );
-        }
+        const next = nextActor();
+        if (
+          next !== seat &&
+          (next !== null ||
+            (standard &&
+              knownParticipants() &&
+              (lastActor ??
+                (street === "preflop" ? bigPost : hand.buttonSeat)) !== null))
+        )
+          fail(
+            path,
+            "out_of_turn",
+            "The action skips or repeats a seat in the standard betting order.",
+          );
         const due = owed(seat, player);
         toCall = player.remaining === null ? due : min(due, player.remaining);
         if (standard && minimum !== null && knownParticipants()) {
@@ -521,6 +544,7 @@ export function reduceHand(
       : null;
   return {
     actions,
+    initial,
     final,
     pots,
     net: null,

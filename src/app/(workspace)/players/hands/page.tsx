@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -119,6 +120,12 @@ export default async function StudyHands({
           </p>
         )}
       </header>
+      <Link
+        href={replayUrl(query, { queue: "study", page: undefined })}
+        className="inline-flex min-h-11 items-center text-sm text-primary underline"
+      >
+        Replay supporting hands
+      </Link>
       <SampleNote query={query} />
       {metric && (
         <nav

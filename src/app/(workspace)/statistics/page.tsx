@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { statistics } from "@/application/poker/statistics/http";
 import {
@@ -387,6 +388,18 @@ export default async function StatisticsPage({
             <h2 className="font-semibold">
               {definitions[metric].title} · {bucket}
             </h2>
+            <Link
+              href={replayUrl(raw, {
+                queue: "stats",
+                metric,
+                bucket,
+                unit: typeof raw.unit === "string" ? raw.unit : undefined,
+                page: undefined,
+              })}
+              className="min-h-11 text-sm text-primary underline"
+            >
+              Replay supporting hands
+            </Link>
             <Link href={url()} className="text-sm text-primary">
               Close drill-down
             </Link>

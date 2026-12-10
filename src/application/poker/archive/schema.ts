@@ -424,6 +424,26 @@ export const schema = {
     },
     keys: ["hand_id", "player_id", "body", "tags", "created_at"],
   },
+  hand_study_notes: {
+    columns: [
+      "id",
+      "hand_id",
+      "revision_id",
+      "street",
+      "event_sequence",
+      "body",
+      "updated_at",
+    ],
+    money: [],
+    references: { hand_id: "hands", revision_id: "hand_revisions" },
+    keys: ["revision_id", "street", "event_sequence"],
+  },
+  hand_study_reviews: {
+    columns: ["id", "hand_id", "revision_id", "reviewed_at"],
+    money: [],
+    references: { hand_id: "hands", revision_id: "hand_revisions" },
+    keys: ["revision_id"],
+  },
   saved_report_definitions: {
     columns: ["id", "name", "definition_version", "definition", "created_at"],
     money: [],

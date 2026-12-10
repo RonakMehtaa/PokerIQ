@@ -47,3 +47,6 @@ The original synthetic workload used complete heads-up hands with two known card
 | Peak Node process memory during the combined benchmark | 554 MiB |
 
 The first restore created 10,000 hands and two player records. The second reported 10,002 duplicates with 10,000 hands still present. The slowest measured restore chunk took about one second. Timings exclude hosted transfer latency and production load. The benchmark scripts use the local database socket and roll back all synthetic data.
+
+
+Archives written from M7 include revision-linked replay annotations and review status when restoring a new hand graph. Earlier M4.3 archives still restore. Existing duplicate hands retain the destination graph and its stored annotations.

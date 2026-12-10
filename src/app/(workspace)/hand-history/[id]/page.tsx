@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { library } from "@/application/poker/library/http";
@@ -102,6 +103,12 @@ export default async function HandDetail({
           className={buttonVariants("outline", "min-h-11")}
         >
           Hand Library
+        </Link>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm text-primary underline"
+          href={replayUrl({}, { hand: id, revision })}
+        >
+          Replay hand
         </Link>
         {row.session_id && (
           <Link

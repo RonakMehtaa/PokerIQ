@@ -122,3 +122,8 @@ The [import design and limits](docs/HAND_HISTORY.md#transactional-import) descri
 ## Financial reports
 
 Overview presents account activity, separate session and hand profitability, and a monthly activity calendar. Sessions has a searchable history, owner-scoped detail, and comparison. Reports → Profitability groups live and online results, displays historical session drawdown, and links to filtered CSV exports. Set a reporting timezone in Settings. See the [financial reporting guide](docs/FINANCIAL_REPORTS.md) for accounting, coverage, and limits.
+
+
+## Hand replayer
+
+Open Hand Replayer to review completed hands. The hand library and historical reports open filtered playback queues. Whole-hand notes and tags stay with the hand. Street and action observations and completion status follow the selected revision. See the [replayer guide](docs/HAND_REPLAYER.md) for controls, evidence limits and backups.

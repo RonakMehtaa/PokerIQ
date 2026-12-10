@@ -1,3 +1,4 @@
+import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { statistics } from "@/application/poker/statistics/http";
 import {
@@ -271,6 +272,17 @@ export default async function Positions({
                       href={studyUrl("/players/hands", query, scope)}
                     >
                       {positionNames[key]}
+                    </Link>
+                    <Link
+                      className="block text-xs text-primary underline"
+                      href={replayUrl(query, {
+                        ...scope,
+                        queue: "study",
+                        origin: "positions",
+                        page: undefined,
+                      })}
+                    >
+                      Replay matching hands
                     </Link>
                   </td>
                   <td className="tabular-nums">{group.recorded.toString()}</td>

@@ -67,9 +67,9 @@ export class LibraryRepository {
   ) {
     this.reader = new SupabaseHandRepository(db);
   }
-  async list(f: Filters) {
+  async list(f: Filters, replay?: { offset: number; limit: number }) {
     let query = this.db
-      .from("hand_library")
+      .from(replay ? "replay_library" : "hand_library")
       .select(
         "id,revision_id,native_hand_id,namespace,mode,origin,status,occurred_at,capacity,currency,tournament,small,big,minor_scale,position,hero_cards,board,board_runouts,session_name,tags,net,net_kind,coverage",
         { count: "exact" },
@@ -113,6 +113,18 @@ export class LibraryRepository {
       );
     if (f.shape && ["pair", "suited", "offsuit"].includes(f.shape))
       query = query.eq("card_shape", f.shape);
+    if (replay) {
+      if (f.reviewState === "reviewed")
+        query = query.not("reviewed_at", "is", null);
+      if (f.reviewState === "unreviewed") query = query.is("reviewed_at", null);
+      if (
+        ["preflop", "flop", "turn", "river", "showdown"].includes(
+          f.street ?? "",
+        )
+      )
+        query = query.contains("observed_streets", [f.street!]);
+      if (f.result === "known") query = query.not("net", "is", null);
+    }
     if (f.result && ["profit", "loss", "even"].includes(f.result))
       query = query.eq("result", f.result);
     if (f.tag) query = query.contains("tags", [f.tag.slice(0, 32)]);
@@ -132,10 +144,11 @@ export class LibraryRepository {
         });
     if (f.sort === "capacity")
       query = query.order("capacity", { ascending: false });
+    const offset = replay?.offset ?? (page - 1) * pageSize;
     const result = await query
       .order("occurred_at", { ascending: f.sort === "old", nullsFirst: false })
       .order("id")
-      .range((page - 1) * pageSize, page * pageSize - 1);
+      .range(offset, offset + (replay?.limit ?? pageSize) - 1);
     return { rows: checked(result), total: result.count ?? 0, page };
   }
   async options() {

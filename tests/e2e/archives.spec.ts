@@ -240,6 +240,23 @@ test("downloads a mobile backup and restores an isolated account without duplica
       note: "Archive round-trip note",
       tags: ["Review later"],
     });
+    const cashHistory = await original.request.get(
+      "/api/live-poker?session=" + cash.id,
+    );
+    const cashRevision = (await cashHistory.json()).hands[0].revision;
+    await post(original.request, "/api/hand-study", {
+      action: "observation",
+      hand: liveHand,
+      revision: cashRevision,
+      street: "preflop",
+      note: "Private archive study annotation",
+    });
+    await post(original.request, "/api/hand-study", {
+      action: "review",
+      hand: liveHand,
+      revision: cashRevision,
+      reviewed: true,
+    });
     await original.goto("/settings");
     await original.getByRole("button", { name: "Prepare backup" }).click();
     await expect(
@@ -256,6 +273,8 @@ test("downloads a mobile backup and restores an isolated account without duplica
     const bytes = readFileSync((await saved.path())!);
     const archive = await readArchive(bytes);
     expect(archive.manifest.categories.hands).toBe(4);
+    expect(archive.manifest.categories.hand_study_notes).toBe(1);
+    expect(archive.manifest.categories.hand_study_reviews).toBe(1);
     expect(archive.manifest.categories.hand_revisions).toBe(5);
     expect(archive.manifest.artifacts).toHaveLength(3);
     expect(archive.data.live_hand_observations[0].coverage).toBe(
@@ -333,6 +352,9 @@ test("downloads a mobile backup and restores an isolated account without duplica
         })
         .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
     expect(revisions(targetArchive.data)).toEqual(revisions(archive.data));
+    expect(targetArchive.data.hand_study_notes[0].body).toBe(
+      "Private archive study annotation",
+    );
     expect(targetArchive.data.live_hand_observations[0].coverage).toBe(
       "selective_live_hand",
     );
