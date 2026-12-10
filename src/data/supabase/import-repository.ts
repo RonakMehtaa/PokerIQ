@@ -211,7 +211,7 @@ export class SupabaseImportRepository implements ImportRepository {
     const lookup = await this.client
       .from("source_artifacts")
       .select(
-        "id,file_name,original_bytes,storage_path,content_sha256,byte_size",
+        "id,file_name,original_bytes,storage_path,content_sha256,byte_size,archive_metadata_only",
       )
       .eq("id", id)
       .maybeSingle();
@@ -223,6 +223,12 @@ export class SupabaseImportRepository implements ImportRepository {
         "This source file was not found.",
       );
     const row = lookup.data;
+    if (row.archive_metadata_only)
+      throw new ImportError(
+        404,
+        "artifact_omitted",
+        "This original was omitted from the restored backup.",
+      );
     return {
       id: row.id,
       name: row.file_name ?? "hand-history.txt",
@@ -234,10 +240,20 @@ export class SupabaseImportRepository implements ImportRepository {
   async preserve(file: FileSummary, bytes: Uint8Array) {
     const lookup = await this.client
       .from("source_artifacts")
-      .select("original_bytes,storage_path,content_sha256,byte_size")
+      .select(
+        "original_bytes,storage_path,content_sha256,byte_size,archive_metadata_only",
+      )
       .eq("content_sha256", file.sha256)
       .maybeSingle();
     if (lookup.error) throw readError();
+    if (lookup.data?.archive_metadata_only) {
+      const attached = await this.client.rpc("archive_attach_original", {
+        p_hash: file.sha256,
+        p_bytes: Buffer.from(bytes).toString("hex"),
+      });
+      if (attached.error) throw readError();
+      return;
+    }
     if (lookup.data) {
       await this.stored(lookup.data);
       return;

@@ -9,6 +9,60 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      archive_restore_jobs: {
+        Row: {
+          chunk_count: number;
+          created_at: string;
+          fingerprint: string | null;
+          id: string;
+          last_accessed: string;
+          next_chunk: number;
+          owner_id: string;
+          results: NonNullable<Json>;
+          size: number;
+          staged_bytes: number;
+          state: string;
+          summary: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          chunk_count?: number;
+          created_at?: string;
+          fingerprint?: string | null;
+          id?: string;
+          last_accessed?: string;
+          next_chunk?: number;
+          owner_id?: string;
+          results?: NonNullable<Json>;
+          size: number;
+          staged_bytes?: number;
+          state?: string;
+          summary?: NonNullable<Json>;
+        };
+        Update: {
+          chunk_count?: number;
+          created_at?: string;
+          fingerprint?: string | null;
+          id?: string;
+          last_accessed?: string;
+          next_chunk?: number;
+          owner_id?: string;
+          results?: NonNullable<Json>;
+          size?: number;
+          staged_bytes?: number;
+          state?: string;
+          summary?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "archive_restore_jobs_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       calculation_versions: {
         Row: {
           calculation_key: string;
@@ -1810,6 +1864,7 @@ export type Database = {
       };
       source_artifacts: {
         Row: {
+          archive_metadata_only: boolean;
           byte_size: number | null;
           content_sha256: string;
           created_at: string;
@@ -1824,6 +1879,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          archive_metadata_only?: boolean;
           byte_size?: number | null;
           content_sha256: string;
           created_at?: string;
@@ -1837,6 +1893,7 @@ export type Database = {
           storage_path?: string | null;
         };
         Update: {
+          archive_metadata_only?: boolean;
           byte_size?: number | null;
           content_sha256?: string;
           created_at?: string;
@@ -2948,6 +3005,54 @@ export type Database = {
       };
     };
     Functions: {
+      archive_attach_original: {
+        Args: { p_bytes: string; p_hash: string };
+        Returns: undefined;
+      };
+      archive_hand_csv: { Args: Record<PropertyKey, never>; Returns: Json };
+      archive_ready: {
+        Args: {
+          p_count: number;
+          p_fingerprint: string;
+          p_id: string;
+          p_summary: Json;
+        };
+        Returns: undefined;
+      };
+      archive_snapshot: { Args: { p_originals?: boolean }; Returns: Json };
+      archive_stage: {
+        Args: {
+          p_fingerprint: string;
+          p_id: string;
+          p_part: number;
+          p_payload: Json;
+        };
+        Returns: undefined;
+      };
+      archive_start: { Args: { p_size: number }; Returns: string };
+      archive_step: {
+        Args: { p_expected: number; p_id: string };
+        Returns: {
+          chunk_count: number;
+          created_at: string;
+          fingerprint: string | null;
+          id: string;
+          last_accessed: string;
+          next_chunk: number;
+          owner_id: string;
+          results: NonNullable<Json>;
+          size: number;
+          staged_bytes: number;
+          state: string;
+          summary: NonNullable<Json>;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "archive_restore_jobs";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       delete_hand_library_hand: {
         Args: { p_expected: string; p_hand: string };
         Returns: undefined;

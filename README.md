@@ -73,6 +73,10 @@ Open **Statistics** after importing completed hands or finishing a live session.
 
 Use **Advanced dimensions** to filter by pot type, dealt-in count, flop cohort, position, initiative, effective stack or starting-hand class. The **Evidence and exclusions** links open matching hands and show supporting action numbers. Select **Descriptive** to study known observations from selected live hands. The default frequency sample excludes selective logging. See the [statistic definitions](docs/STAT_DEFINITIONS.md#m42-advanced-evidence-v1).
 
+## Backups and recovery
+
+Open **Settings → Data Management** and select **Prepare backup**, then **Download backup**. The archive is an unencrypted ZIP. Store it in a location you trust. Use **Validate archive** and **Confirm restore** to merge it into a compatible PokerIQ account. The [portable archive guide](docs/PORTABLE_ARCHIVE.md) covers recovery, exclusions and limits.
+
 ## Authentication and Supabase
 
 Production uses the [PokerIQ Supabase project](https://supabase.com/dashboard/project/liupdsxnpwchapfgheee) on the Free plan in Canada Central. The app uses a Supabase publishable key and Supabase SSR cookies. The request proxy refreshes sessions and the workspace layout independently verifies the signed user on the server. The initial migration provisions one read-only profile per Auth user. Row-level security allows each account to read only its own profile.

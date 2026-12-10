@@ -16,3 +16,9 @@ Reviewed pinned source checkouts outside PokerIQ. Adopt a simple independent Typ
 - **Independently implement** bounded ICM with remaining-seat memoization and exact arithmetic or explicitly bounded precision. Cross-check simple prize conservation and differential test representative final-table fixtures against PokerKit separately.
 - Benchmark exact flop equity, preflop throughput and browser-worker memory on the expected devices. Compare representative result parity, including ties and wheel straights. Integrate a dependency only after verifying license and transitive assets, pinned version, build targets, bundle cost, deterministic behavior, and release maintenance. Keep the evaluator behind a domain interface to allow replacement.
 - Eight upstream PokerKit analysis and notation unit tests passed on the available Python runtime. The other candidates were reviewed from source. No production dependency or benchmark result is implied.
+
+## Portable archive dependencies
+
+- **yauzl 3.4.0**, MIT. Reads central directory entries lazily and validates uncompressed entry sizes. PokerIQ adds an allowlist, compression-ratio and aggregate limits, and manifest checksums. Its MIT notice and those for the locked transitive dependencies are distributed with the npm packages. [yauzl 3.4.0](https://www.npmjs.com/package/yauzl/v/3.4.0)
+- **yazl 3.3.1**, MIT. Writes standard ZIP files with a Node-readable output stream. The MIT notice is in the npm package. [yazl 3.3.1](https://www.npmjs.com/package/yazl/v/3.3.1)
+- **@types/yauzl 3.4.0** and **@types/yazl 3.3.1**, MIT. Development-only DefinitelyTyped declarations, with notices in their locked npm packages.

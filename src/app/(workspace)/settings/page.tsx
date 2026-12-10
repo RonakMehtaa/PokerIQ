@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireIdentity } from "@/application/auth/session";
 import { buttonVariants } from "@/components/ui/button";
+import { DataManagement } from "@/components/archive/data-management";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -36,6 +37,7 @@ export default async function SettingsPage({
           Request a password reset
         </Link>
       </Card>
+      <DataManagement />
     </>
   );
 }
