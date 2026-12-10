@@ -125,14 +125,26 @@ export class LiveRepository {
   }
   async recent(id: string): Promise<{ hands: RecentHand[]; count: number }> {
     await this.owned(id);
-    const result = await this.db
-      .from("live_recent_hands")
-      .select("*", { count: "exact" })
-      .eq("session_id", id)
-      .order("created_at", { ascending: false })
-      .limit(12);
+    const [result, total] = await Promise.all([
+      this.db
+        .from("live_recent_hands")
+        .select("*")
+        .eq("session_id", id)
+        .order("created_at", { ascending: false })
+        .limit(12),
+      this.db
+        .from("session_hand_memberships")
+        .select("id", { head: true, count: "exact" })
+        .eq("session_id", id),
+    ]);
+    if (total.error)
+      throw new ImportError(
+        503,
+        "live_unavailable",
+        "The session hand count is temporarily unavailable.",
+      );
     return {
-      count: result.count ?? 0,
+      count: total.count ?? 0,
       hands: read(result).flatMap((e) => {
         if (!e.hand_id || !e.revision_id || !e.observation) return [];
         const recorded = e.observation as unknown as {

@@ -52,7 +52,7 @@ Private Storage and database quotas still apply. Uploaded originals use Supabase
 
 ## Live quick logging
 
-Open **Live Poker** from the sidebar or mobile header. Start or resume one live cash or tournament session and record completed hands. The logger uses the session's current table size, stakes and ante. Blind and table changes apply to subsequent hands. Edits retain the original hand time and defaults. The details section holds optional stack and net amounts, notes and tags. **Save & next** resets the hand form. **Save incomplete** marks the entry as a partial live note.
+Open **Live Poker** from the sidebar or mobile header. Start or resume one live cash or tournament session and record completed hands. The logger uses the session's current table size, stakes and ante. Blind and table changes apply to subsequent hands. Edits retain the original hand time and defaults. The details section holds optional stack and net amounts, notes and tags. **Save hand and start next** resets the hand form. **Save incomplete hand** marks the entry as a partial live note.
 
 An unfinished draft is stored locally under the signed-in account and session on this browser. Refresh or temporary navigation preserves it. A save with an interrupted response can be retried with the same key. Sign-out clears locally stored drafts. Drafts stay on this device and saving requires connectivity. Use the live workspace for completed-hand capture only, subject to venue rules.
 
@@ -63,3 +63,9 @@ An unfinished draft is stored locally under the signed-in account and session on
 The detailed builder uses observed seats, cards, streets and awards. It accepts incomplete reconstructions and previews defensible ledger state. Occupied seats and known actions should be entered explicitly for a complete reconstruction. Draft recovery is local to the account, browser and current revision. Changes made to a previously opened revision are rejected when another edit supersedes it.
 
 To review a conflict, open its source comparison from the hand detail. Keep the active revision, leave the conflict unresolved, or accept a complete alternative verified against its original parser version and content hash. Notes and tags, including **Review later**, can be edited separately.
+
+### Quick action entry
+
+Select an actor and street. Fold and Check add directly to the current timeline. A preset amount adds the chosen action in one tap. For custom amounts, select **Custom amount**, enter the value, and select **Add action**. **Raise to** records the resulting street total, while **Call** records the additional amount paid. The logger suggests the other actor for two-player reconstruction and only suggests a call amount when recorded raise-to totals establish a difference. Use **Call amount** to override a suggestion or leave the amount unknown.
+
+Use **Save entire hand** to publish the draft or **Save hand and start next** to publish and clear the logger. Unadded actions trigger a warning. A hand-local opponent label creates neither a player identity nor an inferred fold. **Hand actions** in a session or the library provides edit, details, and confirmed permanent deletion. Hand detail also retains its confirmed deletion control. Deletion invalidates hand-based statistics without changing session financial records.

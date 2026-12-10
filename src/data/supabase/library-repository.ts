@@ -71,7 +71,7 @@ export class LibraryRepository {
     let query = this.db
       .from("hand_library")
       .select(
-        "id,native_hand_id,namespace,mode,origin,status,occurred_at,capacity,currency,tournament,small,big,minor_scale,position,hero_cards,board,board_runouts,session_name,tags,net,net_kind,coverage",
+        "id,revision_id,native_hand_id,namespace,mode,origin,status,occurred_at,capacity,currency,tournament,small,big,minor_scale,position,hero_cards,board,board_runouts,session_name,tags,net,net_kind,coverage",
         { count: "exact" },
       );
     if (f.q)

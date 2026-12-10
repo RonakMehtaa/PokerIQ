@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ranks, suits, type Card } from "@/domain/poker/hand";
 import {
   liveActions,
+  minor,
   livePositions,
   liveStreets,
   liveTags,
@@ -12,17 +13,17 @@ import {
   type LiveStreet,
   type LiveSettings,
 } from "@/application/poker/live/model";
+import {
+  liveActorLabel,
+  recordedCallDifference,
+  unnamedOpponents,
+  wagerShortcuts,
+} from "@/application/poker/live/actions";
 import { Card as Panel } from "@/components/ui/card";
 import { Field, Notes, Select, Tap, primary } from "./controls";
 
 const suitNames = { s: "Spades", h: "Hearts", d: "Diamonds", c: "Clubs" };
 const suitSymbols = { s: "♠", h: "♥", d: "♦", c: "♣" };
-const actorLabel = (actor: string) =>
-  actor === "hero"
-    ? "Hero"
-    : actor === "unknown"
-      ? "Unknown opponent"
-      : positionLabel(actor);
 const actionLabel = (action: string) =>
   action === "all_in"
     ? "All-in"
@@ -145,15 +146,20 @@ export function Logger({
   cancel: () => void;
   editing: boolean;
 }) {
-  const [street, setStreet] = useState<LiveStreet>("preflop");
+  const [street, setStreet] = useState<LiveStreet>(
+    draft.actions.at(-1)?.street ?? "preflop",
+  );
   const [actor, setActor] = useState("hero");
-  const [amount, setAmount] = useState("");
-  const [raiseTo, setRaiseTo] = useState(true);
-  const [editingAction, setEditingAction] = useState<number | null>(null);
-  const [removed, setRemoved] = useState<{
-    index: number;
-    action: LiveAction;
+  const [pending, setPending] = useState<{
+    kind: LiveAction["kind"];
+    amount: string;
+    raiseTo: boolean;
+    index: number | null;
+    custom: boolean;
   } | null>(null);
+  const [undo, remember] = useState<LiveAction[] | null>(null);
+  const [warning, setWarning] = useState("");
+  const timeline = useRef<HTMLOListElement>(null);
   const [tag, setTag] = useState("");
   const [loss, setLoss] = useState(draft.net.startsWith("-"));
   const stackShortcuts = [
@@ -171,30 +177,118 @@ export function Logger({
   function write<K extends keyof LiveDraft>(key: K, value: LiveDraft[K]) {
     change({ ...draft, [key]: value });
   }
-  function add(kind: LiveAction["kind"]) {
+  const scale = mode === "cash" ? defaults.scale : 0;
+  const anonymous = unnamedOpponents(defaults.capacity);
+  const tracked = [
+    ...new Set(draft.actions.map((a) => a.actor).filter((a) => a !== "hero")),
+  ];
+  const knownOpponents = tracked.length ? tracked : [anonymous[0]];
+  const availableActors = ["hero", ...new Set([...knownOpponents, actor])];
+  const additionalActor =
+    availableActors.length < defaults.capacity
+      ? anonymous.find((a) => !availableActors.includes(a))
+      : undefined;
+  const streetActions = draft.actions
+    .map((a, index) => ({ a, index }))
+    .filter(({ a }) => a.street === street);
+  const nextStreet = liveStreets[liveStreets.indexOf(street) + 1];
+  const suggestion = recordedCallDifference(
+    draft.actions,
+    street,
+    actor,
+    scale,
+  );
+  const shortcuts = wagerShortcuts(defaults.big, scale, [
+    ...draft.actions.map((a) => a.amount).reverse(),
+    ...recent,
+  ]);
+  useEffect(() => {
+    if (timeline.current)
+      timeline.current.scrollTop = timeline.current.scrollHeight;
+  }, [streetActions.length, street]);
+
+  function moneyLabel(value: string) {
+    if (mode === "tournament") return value + " chips";
+    return ["CAD", "USD", "AUD"].includes(defaults.currency)
+      ? "$" + value
+      : defaults.currency + " " + value;
+  }
+  function nameAction(kind: LiveAction["kind"], raiseTo: boolean) {
+    if (kind === "raise") return raiseTo ? "Raise to" : "Raise by";
+    return kind === "all_in" && raiseTo ? "All-in to" : actionLabel(kind);
+  }
+  function open(kind: LiveAction["kind"], suggested = "") {
+    setWarning("");
+    setPending({
+      kind,
+      amount: suggested,
+      raiseTo: kind === "raise",
+      index: pending?.index ?? null,
+      custom: Boolean(suggested),
+    });
+  }
+  function choose(kind: LiveAction["kind"]) {
+    const entry = {
+      kind,
+      raiseTo: kind === "raise",
+      index: pending?.index ?? null,
+    };
+    if (kind === "fold" || kind === "check") commit(entry, "");
+    else if (kind === "call" && suggestion) commit(entry, suggestion);
+    else open(kind);
+  }
+  function commit(
+    entry: { kind: LiveAction["kind"]; raiseTo: boolean; index: number | null },
+    amount: string,
+  ) {
+    const value = amount.trim();
+    try {
+      if (value && (minor(value, scale) ?? 0n) <= 0n) throw new RangeError();
+    } catch {
+      setWarning(
+        "Enter a positive amount in the session unit, or choose Unknown amount.",
+      );
+      return;
+    }
     const actions = [...draft.actions];
-    const action = { street, actor, kind, amount, raiseTo };
-    if (editingAction !== null) actions.splice(editingAction, 1, action);
-    else actions.push(action);
+    if (entry.index === null && actions.length >= 100) {
+      setWarning("This quick log has reached its 100-action limit.");
+      return;
+    }
+    const action = {
+      street,
+      actor,
+      kind: entry.kind,
+      amount: value,
+      raiseTo: entry.raiseTo,
+    };
+    if (entry.index === null) actions.push(action);
+    else actions.splice(entry.index, 1, action);
     actions.sort(
       (a, b) => liveStreets.indexOf(a.street) - liveStreets.indexOf(b.street),
     );
+    remember(draft.actions);
     write("actions", actions);
-    setAmount("");
-    setEditingAction(null);
-    setRemoved(null);
+    setPending(null);
+    setWarning("");
+    if (entry.index === null) {
+      const opponents = [
+        ...new Set(actions.map((a) => a.actor).filter((a) => a !== "hero")),
+      ];
+      if (opponents.length <= 1 && actor !== "unknown")
+        setActor(actor === "hero" ? (opponents[0] ?? anonymous[0]) : "hero");
+    }
   }
-  function remove(index: number) {
-    setRemoved({ index, action: draft.actions[index] });
-    write(
-      "actions",
-      draft.actions.filter((_, i) => i !== index),
-    );
-    setEditingAction(null);
+  function saveHand(next: boolean, incomplete: boolean) {
+    if (pending) {
+      setWarning(
+        "An action has not been added. Add or cancel it before saving the entire hand.",
+      );
+      return;
+    }
+    setWarning("");
+    save(next, incomplete);
   }
-  const selections = [...new Set([defaults.small, defaults.big, ...recent])]
-    .filter(Boolean)
-    .slice(0, 6);
   return (
     <div className="min-w-0 space-y-3">
       <Panel className="space-y-3 p-3 sm:p-4">
@@ -235,6 +329,275 @@ export function Logger({
           known={[...draft.hole, ...draft.board]}
           onChange={(v) => write("hole", v)}
         />
+      </Panel>
+      <Panel className="space-y-3 p-3 sm:p-4">
+        <div role="group" aria-label="Street" className="flex flex-wrap gap-1">
+          {liveStreets.map((s) => (
+            <Tap
+              key={s}
+              selected={street === s}
+              onClick={() => {
+                if (!pending) {
+                  setStreet(s);
+                  setWarning("");
+                } else
+                  setWarning(
+                    "Add or cancel the action before switching streets.",
+                  );
+              }}
+            >
+              {actionLabel(s)}
+            </Tap>
+          ))}
+        </div>
+        <h3 className="text-sm font-semibold">{actionLabel(street)} actions</h3>
+        {streetActions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Add the first action below.
+          </p>
+        ) : (
+          <ol
+            ref={timeline}
+            aria-label={actionLabel(street) + " timeline"}
+            className="max-h-60 divide-y divide-border overflow-y-auto"
+          >
+            {streetActions.map(({ a, index }, i) => (
+              <li
+                key={index}
+                className="flex min-w-0 flex-wrap items-center gap-1 py-1 text-sm"
+              >
+                <span className="min-w-0 flex-1 break-words">
+                  {i + 1}. {liveActorLabel(a.actor)} —{" "}
+                  {nameAction(a.kind, a.raiseTo)}
+                  {a.amount
+                    ? " " + moneyLabel(a.amount)
+                    : a.kind !== "fold" && a.kind !== "check"
+                      ? " · amount unknown"
+                      : ""}
+                </span>
+                <Tap
+                  aria-label={`Edit action ${i + 1}`}
+                  onClick={() => {
+                    setActor(a.actor);
+                    setPending({
+                      kind: a.kind,
+                      amount: a.amount,
+                      raiseTo: a.raiseTo,
+                      index,
+                      custom: Boolean(a.amount),
+                    });
+                    setWarning("");
+                  }}
+                >
+                  Edit
+                </Tap>
+                <Tap
+                  aria-label={`Remove action ${i + 1}`}
+                  onClick={() => {
+                    remember(draft.actions);
+                    write(
+                      "actions",
+                      draft.actions.filter((_, j) => j !== index),
+                    );
+                    setPending(null);
+                    setWarning("");
+                  }}
+                >
+                  Remove
+                </Tap>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="space-y-2 border-t border-border pt-3">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Actor">
+            {availableActors.map((a) => (
+              <Tap key={a} selected={actor === a} onClick={() => setActor(a)}>
+                {liveActorLabel(a)}
+              </Tap>
+            ))}
+            {additionalActor && (
+              <Tap
+                onClick={() => {
+                  setActor(additionalActor);
+                }}
+              >
+                + Opponent
+              </Tap>
+            )}
+          </div>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm">
+              Opponent position (optional)
+            </summary>
+            <div className="flex flex-wrap gap-1">
+              {[
+                ...positions.filter((p) => p !== draft.position),
+                "unknown",
+              ].map((a) => (
+                <Tap key={a} selected={actor === a} onClick={() => setActor(a)}>
+                  {liveActorLabel(a)}
+                </Tap>
+              ))}
+            </div>
+          </details>
+          <div
+            className="grid grid-cols-3 gap-1.5"
+            role="group"
+            aria-label="Add an action"
+          >
+            {liveActions.map((kind) => (
+              <Tap
+                key={kind}
+                selected={pending?.kind === kind || undefined}
+                onClick={() => choose(kind)}
+              >
+                {kind === "call" && suggestion
+                  ? "Call " + moneyLabel(suggestion)
+                  : nameAction(kind, kind === "raise")}
+              </Tap>
+            ))}
+          </div>
+          {suggestion && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Tap onClick={() => open("call", suggestion)}>Call amount</Tap>
+              <p className="flex-1 text-xs text-muted-foreground">
+                Suggested from recorded amounts. Choose Call amount to override.
+              </p>
+            </div>
+          )}
+          {pending && (
+            <div
+              className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2"
+              aria-label="Action being entered"
+            >
+              <p className="text-sm font-medium">
+                {pending.index === null ? "Adding" : "Editing"} ·{" "}
+                {liveActorLabel(actor)} ·{" "}
+                {nameAction(pending.kind, pending.raiseTo)}
+              </p>
+              {pending.kind === "all_in" && (
+                <div className="flex flex-wrap gap-1">
+                  <Tap
+                    selected={!pending.raiseTo}
+                    onClick={() => setPending({ ...pending, raiseTo: false })}
+                  >
+                    Contribution
+                  </Tap>
+                  <Tap
+                    selected={pending.raiseTo}
+                    onClick={() => setPending({ ...pending, raiseTo: true })}
+                  >
+                    Raise-to total
+                  </Tap>
+                </div>
+              )}
+              {pending.kind !== "fold" && pending.kind !== "check" && (
+                <>
+                  <div
+                    className="flex flex-wrap gap-1"
+                    aria-label="Amount shortcuts"
+                  >
+                    {shortcuts.fixed.map((value) => (
+                      <Tap key={value} onClick={() => commit(pending, value)}>
+                        {moneyLabel(value)}
+                      </Tap>
+                    ))}
+                  </div>
+                  {shortcuts.extra.length > 0 && (
+                    <details>
+                      <summary className="min-h-11 cursor-pointer py-3 text-sm">
+                        More amounts
+                      </summary>
+                      <div className="flex flex-wrap gap-1">
+                        {shortcuts.extra.map((value) => (
+                          <Tap
+                            key={value}
+                            onClick={() => commit(pending, value)}
+                          >
+                            {moneyLabel(value)}
+                          </Tap>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  <div className="flex flex-wrap gap-1">
+                    {!pending.custom && (
+                      <Tap
+                        onClick={() => setPending({ ...pending, custom: true })}
+                      >
+                        Custom amount
+                      </Tap>
+                    )}
+                    <Tap onClick={() => commit(pending, "")}>
+                      Unknown amount
+                    </Tap>
+                  </div>
+                  {pending.custom && (
+                    <Field
+                      numeric
+                      label={
+                        pending.raiseTo
+                          ? "Raise-to amount"
+                          : "Additional amount"
+                      }
+                      value={pending.amount}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.preventDefault();
+                      }}
+                      onChange={(event) =>
+                        setPending({ ...pending, amount: event.target.value })
+                      }
+                    />
+                  )}
+                </>
+              )}
+              <div className="flex flex-wrap gap-1">
+                {(pending.custom ||
+                  pending.kind === "fold" ||
+                  pending.kind === "check") && (
+                  <Tap
+                    className={primary}
+                    onClick={() => commit(pending, pending.amount)}
+                  >
+                    {pending.index === null ? "Add action" : "Update action"}
+                  </Tap>
+                )}
+                <Tap
+                  onClick={() => {
+                    setPending(null);
+                    setWarning("");
+                  }}
+                >
+                  Cancel action
+                </Tap>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <Tap
+            disabled={!undo || Boolean(pending)}
+            onClick={() => {
+              if (undo) {
+                write("actions", undo);
+                remember(null);
+              }
+            }}
+          >
+            Undo last action change
+          </Tap>
+          {nextStreet && (
+            <Tap
+              disabled={Boolean(pending)}
+              onClick={() => setStreet(nextStreet)}
+            >
+              Next street
+            </Tap>
+          )}
+        </div>
+      </Panel>
+      <Panel className="space-y-1 p-3 sm:p-4">
         <div>
           <h3 className="mb-1 text-sm font-medium">Result</h3>
           <div className="flex flex-wrap gap-1.5">
@@ -249,118 +612,6 @@ export function Logger({
             ))}
           </div>
         </div>
-      </Panel>
-      <Panel className="space-y-2 p-3 sm:p-4">
-        <h3 className="text-sm font-medium">Key actions</h3>
-        <div role="group" aria-label="Street" className="flex flex-wrap gap-1">
-          {liveStreets.map((s) => (
-            <Tap key={s} selected={street === s} onClick={() => setStreet(s)}>
-              {actionLabel(s)}
-            </Tap>
-          ))}
-        </div>
-        <Select
-          label="Actor"
-          value={actor}
-          onChange={(e) => setActor(e.target.value)}
-        >
-          {[
-            "hero",
-            "unknown",
-            ...positions.filter((p) => p !== draft.position),
-          ].map((a) => (
-            <option key={a} value={a}>
-              {actorLabel(a)}
-            </option>
-          ))}
-        </Select>
-        <details open={editingAction !== null || undefined}>
-          <summary className="py-2 text-sm">Amount and raise options</summary>
-          <div className="grid grid-cols-2 gap-2">
-            <Field
-              numeric
-              label="Action amount (optional)"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            <Select
-              label="Raise amount is"
-              value={raiseTo ? "to" : "paid"}
-              onChange={(e) => setRaiseTo(e.target.value === "to")}
-            >
-              <option value="to">Raise to</option>
-              <option value="paid">Incremental contribution</option>
-            </Select>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {selections.map((v) => (
-              <Tap key={v} onClick={() => setAmount(v)}>
-                {v}
-              </Tap>
-            ))}
-          </div>
-        </details>
-        {editingAction !== null && (
-          <p className="text-sm text-muted-foreground">
-            Select an action to apply the edit.
-          </p>
-        )}
-        <div className="grid grid-cols-3 gap-1.5">
-          {liveActions.map((a) => (
-            <Tap key={a} onClick={() => add(a)}>
-              {actionLabel(a)}
-            </Tap>
-          ))}
-        </div>
-        {draft.actions.length > 0 && (
-          <ol className="divide-y divide-border">
-            {draft.actions.map((a, i) => (
-              <li
-                key={i}
-                className="flex flex-wrap items-center gap-1 py-1 text-sm"
-              >
-                <span className="min-w-0 flex-1">
-                  {actionLabel(a.street)} · {actorLabel(a.actor)} ·{" "}
-                  {actionLabel(a.kind)}{" "}
-                  {a.amount &&
-                    (a.raiseTo && (a.kind === "raise" || a.kind === "all_in")
-                      ? "to "
-                      : "") + a.amount}
-                </span>
-                <Tap
-                  onClick={() => {
-                    setStreet(a.street);
-                    setActor(a.actor);
-                    setAmount(a.amount);
-                    setRaiseTo(a.raiseTo);
-                    setEditingAction(i);
-                  }}
-                >
-                  Edit
-                </Tap>
-                <Tap onClick={() => remove(i)}>Delete</Tap>
-              </li>
-            ))}
-          </ol>
-        )}
-        {(draft.actions.length > 0 || removed) && (
-          <Tap
-            onClick={() => {
-              if (!removed) {
-                remove(draft.actions.length - 1);
-                return;
-              }
-              const actions = [...draft.actions];
-              actions.splice(removed.index, 0, removed.action);
-              write("actions", actions);
-              setRemoved(null);
-            }}
-          >
-            {removed ? "Undo removal" : "Undo last action"}
-          </Tap>
-        )}
-      </Panel>
-      <Panel className="space-y-1 p-3 sm:p-4">
         <details>
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
             Board cards
@@ -464,17 +715,36 @@ export function Logger({
           </div>
         </details>
       </Panel>
-      <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-border bg-background/95 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
-        <Tap disabled={busy} onClick={() => save(false, true)}>
-          Save incomplete
-        </Tap>
-        <Tap
-          className={primary}
-          disabled={busy}
-          onClick={() => save(!editing, false)}
-        >
-          {busy ? "Saving…" : editing ? "Save changes" : "Save & next"}
-        </Tap>
+      <div className="sticky bottom-0 z-10 space-y-1 border-t border-border bg-background/95 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
+        {warning && (
+          <p
+            role="alert"
+            className="rounded border border-destructive/40 p-2 text-sm text-destructive"
+          >
+            {warning}
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <Tap
+            disabled={busy}
+            className={primary}
+            onClick={() => saveHand(false, false)}
+          >
+            {editing ? "Save hand changes" : "Save entire hand"}
+          </Tap>
+          <Tap disabled={busy} onClick={() => saveHand(!editing, editing)}>
+            {editing ? "Save incomplete hand" : "Save hand and start next"}
+          </Tap>
+        </div>
+        {!editing && (
+          <Tap
+            className="w-full border-transparent bg-transparent"
+            disabled={busy}
+            onClick={() => saveHand(false, true)}
+          >
+            Save incomplete hand
+          </Tap>
+        )}
       </div>
     </div>
   );

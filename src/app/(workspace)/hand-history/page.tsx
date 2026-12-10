@@ -1,3 +1,4 @@
+import { HandActions } from "@/components/library/hand-actions";
 import Link from "next/link";
 import { library } from "@/application/poker/library/http";
 import { pageSize, type Filters } from "@/data/supabase/library-repository";
@@ -230,6 +231,9 @@ export default async function HandLibraryPage({
                     {row.tags.join(" · ")}
                   </p>
                 )}
+                {row.id && row.revision_id && (
+                  <HandActions id={row.id} revision={row.revision_id} />
+                )}
               </Card>
             ))}
           </div>
@@ -295,6 +299,11 @@ export default async function HandLibraryPage({
                     </td>
                     <td className="break-words p-2">
                       {row.tags?.join(", ") || "—"}
+                      {row.id && row.revision_id && (
+                        <div className="mt-2">
+                          <HandActions id={row.id} revision={row.revision_id} />
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}

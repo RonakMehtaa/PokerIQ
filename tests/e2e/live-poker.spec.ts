@@ -23,7 +23,7 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     await page.screenshot({
       path: process.env.POKERIQ_LIVE_SHOTS + "/session.png",
     });
-  const started = performance.now();
+  test.setTimeout(60_000);
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "BTN", exact: true }).click();
   await page.getByRole("button", { name: "Card 1 unknown" }).click();
@@ -34,30 +34,137 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     page.getByRole("button", { name: "Spades", exact: true }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Hearts", exact: true }).click();
-  await page.getByRole("button", { name: "Won", exact: true }).click();
+  const timeline = page.getByRole("list", {
+    name: "Preflop timeline",
+    exact: true,
+  });
+  let taps = 0,
+    writes = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/live-poker")
+    )
+      writes++;
+  });
+  const click = async (name: string) => {
+    taps++;
+    await page.getByRole("button", { name, exact: true }).click();
+  };
+  const betStart = performance.now();
+  await click("Raise to");
+  await click("$15");
+  await click("Raise to");
+  await click("$40");
+  await click("Call $25");
+  expect(taps).toBe(5);
+  console.log(
+    `M3.5 raises and call: ${taps} taps · ${((performance.now() - betStart) / 1000).toFixed(2)} s automated`,
+  );
+  await expect(timeline.getByRole("listitem")).toHaveText([
+    /Hero — Raise to \$15/,
+    /Opponent — Raise to \$40/,
+    /Hero — Call \$25/,
+  ]);
+  expect(writes).toBe(0);
   if (process.env.POKERIQ_LIVE_SHOTS)
     await page.screenshot({
       path: process.env.POKERIQ_LIVE_SHOTS + "/logger.png",
     });
-  await page.getByRole("button", { name: "Save & next", exact: true }).click();
+  await page.getByRole("button", { name: "Bet", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save entire hand", exact: true })
+    .click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "An action has not been added" }),
+  ).toContainText("An action has not been added");
+  expect(writes).toBe(0);
+  await page
+    .getByRole("button", { name: "Cancel action", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Save hand and start next", exact: true })
+    .click();
   await expect(page.getByRole("status")).toContainText("1 recorded");
-  console.log(
-    `M3.3 simple log: 9 taps, automated elapsed ${((performance.now() - started) / 1000).toFixed(2)} s`,
+  expect(writes).toBe(1);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByText("Hand actions", { exact: true }).click();
+  if (process.env.POKERIQ_LIVE_SHOTS)
+    await page.screenshot({
+      path: process.env.POKERIQ_LIVE_SHOTS + "/hand-actions.png",
+    });
+  await page.getByRole("button", { name: "Edit hand", exact: true }).click();
+  await expect(timeline.getByRole("listitem")).toHaveText([
+    /Hero — Raise to \$15/,
+    /Opponent — Raise to \$40/,
+    /Hero — Call \$25/,
+  ]);
+  await page
+    .getByRole("button", { name: "Edit action 3", exact: true })
+    .click();
+  await page.getByLabel("Additional amount").fill("24.75");
+  await page.getByLabel("Additional amount").press("Enter");
+  expect(writes).toBe(1);
+  await page
+    .getByRole("button", { name: "Update action", exact: true })
+    .click();
+  await expect(timeline).toContainText("Call $24.75");
+  await page
+    .getByRole("button", { name: "Undo last action change", exact: true })
+    .click();
+  await expect(timeline).toContainText("Call $25");
+  await page
+    .getByRole("button", { name: "Edit action 3", exact: true })
+    .click();
+  await page.getByLabel("Additional amount").fill("25.50");
+  await page
+    .getByRole("button", { name: "Update action", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Next street", exact: true }).click();
+  await page.getByRole("button", { name: "+ Opponent", exact: true }).click();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Flop timeline" })).toContainText(
+    "Opponent 2 — Check",
   );
+  await page
+    .getByRole("button", { name: "Save hand changes", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("1 recorded");
+  await page.getByText("Hand actions", { exact: true }).click();
+  await page.getByRole("link", { name: "View details", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Revision 2", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/contributed 25.50/)).toBeVisible();
+  await page.goBack();
+  await page.getByText("Hand actions", { exact: true }).click();
+  await page.getByRole("button", { name: "Delete hand", exact: true }).click();
+  await expect(page.getByText(/This permanently deletes/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Permanently delete", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("permanently deleted");
+  await expect(page.getByText("No recorded hands yet.")).toBeVisible();
+  await expect(page.getByText("CAD 200.10", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "Call", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Unknown amount", exact: true })
+    .click();
   await page.reload();
   await page.getByRole("button", { name: "Resume draft", exact: true }).click();
-  await expect(page.getByText("Preflop · Hero · Call")).toBeVisible();
+  await expect(timeline).toContainText("Hero — Call · amount unknown");
   await page.route("**/api/live-poker", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),
   );
   await page
-    .getByRole("button", { name: "Save incomplete", exact: true })
+    .getByRole("button", { name: "Save incomplete hand", exact: true })
     .click();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
   await page.unroute("**/api/live-poker");
   await page.getByRole("button", { name: "Retry save" }).click();
-  await expect(page.getByRole("status")).toContainText("2 recorded");
+  await expect(page.getByRole("status")).toContainText("1 recorded");
+  await page.getByText("Hand actions", { exact: true }).click();
   await page
     .getByRole("button", { name: "Edit hand", exact: true })
     .first()
@@ -68,8 +175,10 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     .click();
   await page.getByLabel("Reported net result (optional)").fill("5.25");
   await page.getByRole("button", { name: "Loss", exact: true }).click();
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("2 recorded");
+  await page
+    .getByRole("button", { name: "Save hand changes", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("1 recorded");
   await page.getByText("Session controls", { exact: true }).click();
   await page.getByLabel("Additional buy-in").fill("50.20");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -79,6 +188,29 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await page.getByLabel("Expenses").fill("10.10");
   await page.getByRole("button", { name: "End session", exact: true }).click();
   await expect(page.getByText("CAD 40.10", { exact: true })).toBeVisible();
+  const sessionHref = await page
+    .getByRole("link", { name: "View all hands" })
+    .getAttribute("href");
+  const sessionId = new URL(sessionHref!, "http://localhost").searchParams.get(
+    "session",
+  );
+  await page.goto("/statistics?session=" + sessionId);
+  await expect(page.getByText(/1 recorded hands/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Calculate next batch", exact: true })
+    .click();
+  await expect(page.getByText(/0 awaiting calculation/)).toBeVisible();
+  await page.goto("/live-poker?session=" + sessionId);
+  await page.getByText("Hand actions", { exact: true }).click();
+  await page.getByRole("button", { name: "Delete hand", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Permanently delete", exact: true })
+    .click();
+  await expect(page.getByText("No recorded hands yet.")).toBeVisible();
+  await expect(page.getByText("CAD 40.10", { exact: true })).toBeVisible();
+  await page.goto("/statistics?session=" + sessionId);
+  await expect(page.getByText(/0 recorded hands/)).toBeVisible();
+  await page.goto("/live-poker?session=" + sessionId);
   for (const width of [320, 390, 430, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     expect(
@@ -105,7 +237,7 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "BTN/SB", exact: true }).click();
   await page
-    .getByRole("button", { name: "Save incomplete", exact: true })
+    .getByRole("button", { name: "Save incomplete hand", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("1 recorded");
   await page.getByText("Session controls", { exact: true }).click();
@@ -118,7 +250,7 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "BB", exact: true }).click();
   await page
-    .getByRole("button", { name: "Save incomplete", exact: true })
+    .getByRole("button", { name: "Save incomplete hand", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("2 recorded");
   const hands = page

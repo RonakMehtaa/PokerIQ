@@ -1,3 +1,4 @@
+import { unnamedOpponents } from "./actions";
 import { validateHand, isCard } from "@/domain/poker/validate";
 import type { Event, Hand, Seat } from "@/domain/poker/hand";
 import { ImportError } from "../imports/model";
@@ -203,6 +204,7 @@ export function parseDraft(
     const actor = pick(a.actor, [
       "hero",
       "unknown",
+      ...unnamedOpponents(settings.capacity),
       ...positions.filter((p) => p !== position),
     ]);
     const kind = pick(a.kind, liveActions);
@@ -218,6 +220,16 @@ export function parseDraft(
       raiseTo: (kind === "raise" || kind === "all_in") && a.raiseTo === true,
     };
   });
+  const opponents = new Set(
+    actions
+      .map((action) => action.actor)
+      .filter((actor) => actor !== "hero" && actor !== "unknown"),
+  );
+  if (
+    opponents.size >= settings.capacity &&
+    [...opponents].some((actor) => actor.startsWith("opponent-"))
+  )
+    bad("The recorded opponents exceed the table size.");
   if (!Array.isArray(x.tags) || x.tags.length > 16)
     return bad("Choose up to 16 tags.");
   const tags = [
@@ -271,18 +283,33 @@ export function canonicalLiveHand(
         .filter((a) => a !== "hero" && a !== "unknown"),
     ),
   ];
-  // Relative slots order named positions. An unresolved actor is retained only
-  // in the live observation, where no canonical seat can be asserted.
+  // Allocate relative slots for positions first. Numbered opponents are
+  // stable within this hand only and retain null identity and position.
   const relative = (label: string) =>
     positions.findIndex((p) => p === label) + 1;
+  const actorSeats = new Map(
+    actors
+      .filter((actor) => relative(actor) > 0)
+      .map((actor) => [actor, relative(actor)]),
+  );
+  const available = positions
+    .map((_, i) => i + 1)
+    .filter((index) => ![...actorSeats.values()].includes(index));
   const heroSeat = draft.position
     ? relative(draft.position)
-    : positions.findIndex((p) => !actors.includes(p)) + 1;
-  const seats: Seat[] = actors
-    .filter((a) => relative(a) !== heroSeat)
-    .map((a) => ({
-      index: relative(a),
-      position: positions[relative(a) - 1],
+    : (available.shift() ?? 0);
+  for (const actor of actors) {
+    if (actorSeats.has(actor)) continue;
+    const index = available.find((slot) => slot !== heroSeat);
+    if (index === undefined) continue;
+    actorSeats.set(actor, index);
+    available.splice(available.indexOf(index), 1);
+  }
+  const seats: Seat[] = [...actorSeats]
+    .filter(([, index]) => index !== heroSeat)
+    .map(([actor, index]) => ({
+      index,
+      position: positions.find((p) => p === actor) ?? null,
       playerId: null,
       dealtIn: null,
       startingStack: null,
@@ -299,7 +326,7 @@ export function canonicalLiveHand(
     });
   const events: Event[] = draft.actions.flatMap((a, sequence): Event[] => {
     if (a.actor === "unknown" || a.street === "showdown") return [];
-    const seat = a.actor === "hero" ? heroSeat : relative(a.actor);
+    const seat = a.actor === "hero" ? heroSeat : actorSeats.get(a.actor);
     if (!seat) return [];
     if (a.kind === "fold" || a.kind === "check")
       return [{ sequence, street: a.street, seat, kind: a.kind }];

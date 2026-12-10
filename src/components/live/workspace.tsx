@@ -16,6 +16,7 @@ import {
 } from "@/application/poker/live/model";
 import { Field, Notes, Select, Tap, primary } from "./controls";
 import { Logger } from "./logger";
+import { HandActions } from "@/components/library/hand-actions";
 
 const endpoint = "/api/live-poker";
 type Mode = LiveSession["mode"];
@@ -153,6 +154,12 @@ export function LiveWorkspace({
     setNotice("");
     const existing = restoreDraft(draftKey);
     if (existing) {
+      if (reopen && existing.hand !== reopen.id) {
+        setError(
+          "Resume and save your current draft before editing another hand.",
+        );
+        return;
+      }
       setEntry(
         existing.expected || existing.pending
           ? existing
@@ -167,6 +174,14 @@ export function LiveWorkspace({
       defaults: reopen?.defaults ?? session.settings,
       pending: null,
     });
+  }
+  function deleted(hand: RecentHand) {
+    setRecent((current) => ({
+      count: Math.max(0, current.count - 1),
+      hands: current.hands.filter((item) => item.id !== hand.id),
+    }));
+    if (restoreDraft(draftKey)?.hand === hand.id) change(null);
+    setNotice("Hand permanently deleted.");
   }
   async function work(action: () => Promise<void>) {
     setBusy(true);
@@ -344,6 +359,7 @@ export function LiveWorkspace({
               busy={busy}
               draftExists={draftExists}
               begin={begin}
+              deleted={deleted}
               control={control}
             />
           )}
@@ -583,6 +599,7 @@ function SessionPanel({
   busy,
   draftExists,
   begin,
+  deleted,
   control,
 }: {
   session: LiveSession;
@@ -591,6 +608,7 @@ function SessionPanel({
   busy: boolean;
   draftExists: boolean;
   begin: (hand?: RecentHand) => void;
+  deleted: (hand: RecentHand) => void;
   control: (action: string, values?: LiveSettings, amount?: string) => void;
 }) {
   const s = session.settings;
@@ -699,9 +717,12 @@ function SessionPanel({
                 {hand.defaults.big}
               </p>
             </div>
-            <Tap disabled={busy || draftExists} onClick={() => begin(hand)}>
-              Edit hand
-            </Tap>
+            <HandActions
+              id={hand.id}
+              revision={hand.revision}
+              edit={() => begin(hand)}
+              onDeleted={() => deleted(hand)}
+            />
           </div>
         ))}
       </Card>
