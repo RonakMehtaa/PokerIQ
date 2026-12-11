@@ -21,7 +21,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
       - name: Start isolated Supabase
         run: |
           npx --yes supabase@3.5.0 start > "$RUNNER_TEMP/supabase-start.log" 2>&1 || {
@@ -44,5 +43,6 @@ jobs:
           printf "insert into poker_private.adjustment_signer(secret) values('%s');\n" "$pokeriq_key" |
             docker exec -i supabase_db_pokeriq psql -q -U postgres -d postgres -v ON_ERROR_STOP=1
           printf 'POKERIQ_ADJUSTMENT_SIGNING_KEY=%s\n' "$pokeriq_key" >> "$GITHUB_ENV"
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
