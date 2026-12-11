@@ -123,3 +123,8 @@ PokerIQ M8.1's `nlhe-equity-1` calculates expected fractional pot share alongsid
 ## Historical mathematical study
 
 M8.2 uses `all-in-nlhe-1` for signed, revision-scoped runout adjustment evidence. See the [historical math guide](HISTORICAL_MATH.md) for the before-action timing, capped eligible pots, SPR, incremental EV, precision and exclusion rules.
+
+
+## Custom historical reports
+
+M9.1 aggregates existing evidence under the same eligibility and denominator definitions. See the [Advanced Analysis guide](ADVANCED_ANALYSIS.md) for conditional samples, accountable units, coverage and versioned report definitions.

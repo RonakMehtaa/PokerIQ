@@ -137,3 +137,7 @@ Open Calculators for an explicit known-card or weighted-range scenario. From Han
 ## Historical decision and all-in study
 
 Calculators provides pot odds, SPR and explicit EV scenarios. Replay can show mathematical evidence for a selected recorded decision. Reports → All-in variance compares actual and covered adjusted cash-hand results, provides resumable derivation and exports the supporting evidence. See the [historical math guide](docs/HISTORICAL_MATH.md).
+
+## Advanced Analysis
+
+Open **Reports → Advanced Analysis** to combine historical filters, compare cohorts, save reusable views, and replay supporting hands. See the [analysis guide](docs/ADVANCED_ANALYSIS.md) for sampling, evidence and query limits.

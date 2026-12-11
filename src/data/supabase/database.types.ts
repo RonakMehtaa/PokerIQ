@@ -2551,6 +2551,16 @@ export type Database = {
       };
     };
     Views: {
+      analysis_observations: {
+        Row: {
+          facts: Json | null;
+          hand_id: string;
+          revision_id: string;
+          basic_facts: Json | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       hand_events_exact: {
         Row: {
           all_in: boolean | null;
@@ -3410,6 +3420,49 @@ export type Database = {
       };
     };
     Functions: {
+      analysis_board: {
+        Args: { p_cards: string[]; p_size: number };
+        Returns: Json;
+      };
+      analysis_matches: {
+        Args: { p_data: Json; p_node: Json; p_depth?: number };
+        Returns: boolean;
+      };
+      analysis_metric: {
+        Args: { p_facts: Json; p_key: string; p_sample: string };
+        Returns: {
+          unit: string;
+          n: number;
+          d: number;
+          opportunities: number;
+          observed: boolean;
+          reason: string;
+          anchor: number;
+          denominator_anchor: number;
+        }[];
+      };
+      analysis_prefilter: {
+        Args: { p_node: Json; p_depth?: number };
+        Returns: Json;
+      };
+      analysis_report: {
+        Args: {
+          p_config: Json;
+          p_drill?: Json;
+          p_limit?: number;
+          p_offset?: number;
+          p_rows_only?: boolean;
+        };
+        Returns: Json;
+      };
+      analysis_sequence: {
+        Args: { p_consecutive: boolean; p_events: Json; p_steps: Json };
+        Returns: boolean;
+      };
+      analysis_validate_filter: {
+        Args: { p_depth?: number; p_node: Json };
+        Returns: number;
+      };
       all_in_candidate: {
         Args: { p_owner: string; p_revision: string };
         Returns: boolean;

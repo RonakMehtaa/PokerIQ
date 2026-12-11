@@ -22,6 +22,18 @@ insert into public.hand_seats(revision_id,capacity,seat_index,player_id,dealt_in
 insert into public.hand_events(revision_id,sequence,street,kind,seat_index,contributed,all_in)
  select rev,7,'flop','call',1,9800,true from sample where i%10=0;
 \endif
+\if :{?analysis}
+insert into public.hand_events(revision_id,sequence,street,kind,seat_index,forced_bet,contributed,runout)
+select rev,e.sequence,e.street::public.poker_street,e.kind::public.poker_event_kind,e.seat,e.forced::public.poker_forced_bet,e.contributed,e.runout
+from sample cross join (values (0,'preflop','post',1,'small_blind',50,null::int),
+ (1,'preflop','post',2,'big_blind',100,null),(2,'preflop','call',1,null,50,null),(3,'preflop','check',2,null,null,null),
+ (4,'flop','deal',null,null,null,0),(5,'flop','check',1,null,null,null),
+ (6,'flop','bet',2,null,100,null),(7,'flop','call',1,null,100,null)) e(sequence,street,kind,seat,forced,contributed,runout)
+where i%3<>0;
+insert into public.observed_cards(revision_id,runout,slot,card,visibility)
+select rev,0,k,c,'known' from sample cross join (values(1,'2s'),(2,'3s'),(3,'4s')) x(k,c)
+where i%3<>0;
+\endif
 update public.hand_revisions set sealed=true where id in(select rev from sample);
 update public.hands h set active_revision_id=s.rev from sample s where h.id=s.hand;
 create temp table classes as
@@ -66,6 +78,37 @@ analyze public.hand_seats;
 analyze public.metric_revision_runs;
 analyze public.metric_evidence;
 set local role authenticated;
+\if :{?analysis}
+create function pg_temp.f(n jsonb default '[]') returns jsonb language sql as $$
+select jsonb_build_object('version',1,'population','descriptive','filter',jsonb_build_object('join','and','nodes',n))
+$$;
+create function pg_temp.c(f jsonb default pg_temp.f(),g jsonb default '[]',b jsonb default null) returns jsonb language sql as $$
+select jsonb_strip_nulls(jsonb_build_object('version',1,'sample',f,'compare',b,'groups',g,'metrics','["hands","net","vpip","pfr","cbet_flop"]'::jsonb))
+$$;
+\timing on
+\echo Observation plan
+explain (costs,verbose false) select sum(pg_column_size(facts)) from public.analysis_observations;
+\echo basic date filter and 24-row page
+select public.analysis_report(pg_temp.c(pg_temp.f('[{"field":"occurred_at","op":"range","values":["2026-02-01","2026-02-28"]}]')))->>'total';
+\echo combined date, cash unit and position
+select public.analysis_report(pg_temp.c(pg_temp.f('[{"field":"occurred_at","op":"range","values":["2026-02-01","2026-02-28"]},{"field":"currency","op":"eq","values":["CAD"]},{"field":"position","op":"eq","values":["BTN"]}]')))->>'total';
+\echo nested groups and action sequence
+select public.analysis_report(pg_temp.c(pg_temp.f('[{"join":"or","nodes":[{"field":"position","op":"eq","values":["BTN"]},{"field":"currency","op":"eq","values":["CAD"]}]},{"sequence":[{"street":"flop","actor":"hero","action":"check"},{"street":"flop","actor":"opponent","action":"bet"},{"street":"flop","actor":"hero","action":"call"}],"consecutive":true}]')))->>'total';
+\echo custom report with two grouping dimensions
+select jsonb_array_length(public.analysis_report(pg_temp.c(pg_temp.f(),'["position","pot"]'))->'groups');
+\echo overlapping sample comparison
+select public.analysis_report(pg_temp.c(pg_temp.f('[{"field":"currency","op":"eq","values":["CAD"]}]'),'["month"]',
+ pg_temp.f('[{"field":"position","op":"eq","values":["BTN"]}]')))->>'overlap';
+\echo page and evidence replay queue
+select jsonb_array_length(public.analysis_report(pg_temp.c(),5000,24,'{}',true)->'rows');
+select jsonb_array_length(public.analysis_report(pg_temp.c(),1000,3,'{"metric":"vpip","bucket":"numerator","unit":"rate"}',true)->'rows');
+\echo 5000-row export payload
+select pg_column_size(public.analysis_report(pg_temp.c(pg_temp.f('[{"field":"currency","op":"eq","values":["CAD"]}]')),0,5000,'{}',true));
+\echo physical query plan for underlying observations
+explain (analyze,buffers,summary) select sum(pg_column_size(facts)) from public.analysis_observations;
+rollback;
+\quit
+\endif
 select public.start_live_session('96300000-0000-4000-8000-000000000001','cash','{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}');
 select public.update_live_session('96300000-0000-4000-8000-000000000001',0,gen_random_uuid(),'{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}',true);
 insert into public.sessions(namespace,mode,hero_player_id,label,started_at,ended_at,currency,minor_scale)

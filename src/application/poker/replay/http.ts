@@ -1,4 +1,10 @@
 import "server-only";
+import { AnalysisRepository } from "@/data/supabase/analysis-repository";
+import {
+  analysisUrl,
+  decode,
+  readDrill,
+} from "@/application/poker/analysis/report";
 import { library } from "@/application/poker/library/http";
 import {
   drillParam,
@@ -42,8 +48,23 @@ export async function reviewQueue(
   offset: number,
   limit: number,
 ): Promise<Queue> {
-  const { db, repo } = await library();
+  const { db, repo, owner } = await library();
   const f = replayParams(query);
+  if (f.queue === "analysis") {
+    let config;
+    try {
+      config = decode(f.a);
+    } catch {
+      return { total: 0, reviewed: 0, rows: [] };
+    }
+    return new AnalysisRepository(db, owner).report(
+      config,
+      offset,
+      limit,
+      readDrill(f, config),
+      true,
+    );
+  }
   if (f.queue === "study" || f.queue === "stats") {
     const player =
       f.queue === "study"
@@ -134,6 +155,18 @@ export function originLink(query: Query) {
     origin: undefined,
     target: undefined,
   };
+  if (f.queue === "analysis") {
+    try {
+      const config = decode(f.a);
+      return analysisUrl(
+        config,
+        readDrill(f, config),
+        /^\d{1,4}$/.test(f.back ?? "") ? Number(f.back) : 0,
+      );
+    } catch {
+      return "/reports/analysis";
+    }
+  }
   if (f.queue === "session" && isUuid(f.session))
     return "/sessions/" + f.session;
   if (f.queue === "stats") return replayUrl(query, extras, "/statistics");

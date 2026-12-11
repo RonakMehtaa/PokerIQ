@@ -30,6 +30,17 @@ export default async function Reports({
       <div className="grid gap-3 sm:grid-cols-2">
         <Card className="space-y-1 p-4">
           <Link
+            href="/reports/analysis"
+            className="font-semibold text-primary underline"
+          >
+            Advanced Analysis
+          </Link>
+          <p className="text-sm text-muted-foreground">
+            Explore completed hands, compare samples, and save custom reports.
+          </p>
+        </Card>
+        <Card className="space-y-1 p-4">
+          <Link
             href={studyUrl("/reports/positions", query)}
             className="font-semibold text-primary underline"
           >

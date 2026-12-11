@@ -90,9 +90,13 @@ export default async function Replayer({
   const queue = !display
     ? await reviewQueue(f, page * queuePageSize, queuePageSize)
     : null;
-  const showFilters = !["study", "stats", "session", "library"].includes(
-    f.queue,
-  );
+  const showFilters = ![
+    "study",
+    "stats",
+    "session",
+    "library",
+    "analysis",
+  ].includes(f.queue);
   const options =
     queue && showFilters
       ? (await (await library()).repo.options()).sessions

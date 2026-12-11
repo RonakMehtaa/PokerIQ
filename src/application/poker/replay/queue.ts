@@ -4,6 +4,10 @@ export const replayPath = "/hand-replayer";
 export const queuePageSize = 24;
 const allowed = new Set([
   "queue",
+  "a",
+  "side",
+  "first",
+  "second",
   "select",
   "target",
   "origin",
@@ -62,7 +66,7 @@ export function replayParams(query: Query) {
       (entry): entry is [string, string] =>
         allowed.has(entry[0]) &&
         typeof entry[1] === "string" &&
-        entry[1].length <= 150,
+        entry[1].length <= (entry[0] === "a" ? 7000 : 150),
     ),
   );
 }
