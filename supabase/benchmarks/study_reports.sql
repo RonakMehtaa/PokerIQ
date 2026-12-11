@@ -18,6 +18,10 @@ insert into public.hand_revisions(id,hand_id,namespace,mode,revision_no,status,o
 insert into public.hand_seats(revision_id,capacity,seat_index,player_id,dealt_in,position)
   select s.rev,6,a.i,a.id,true,(array['UTG','HJ','CO','BTN','SB','BB'])[(s.i+a.i)%6+1]
   from sample s cross join actors a;
+\if :{?variance}
+insert into public.hand_events(revision_id,sequence,street,kind,seat_index,contributed,all_in)
+ select rev,7,'flop','call',1,9800,true from sample where i%10=0;
+\endif
 update public.hand_revisions set sealed=true where id in(select rev from sample);
 update public.hands h set active_revision_id=s.rev from sample s where h.id=s.hand;
 create temp table classes as
@@ -70,6 +74,33 @@ from public.sessions s cross join generate_series(1,99) i;
 insert into public.live_session_details(session_id,hero_player_id,mode,settings)
 select s.id,s.hero_player_id,s.mode,'{"venue":"Bench","currency":"CAD","scale":2,"initial":"100","cashOut":"200","breakSeconds":0}'
 from public.sessions s where s.id<>'96300000-0000-4000-8000-000000000001';
+\if :{?variance}
+reset role;
+-- Seed synthetic results to isolate reporting query performance.
+insert into public.all_in_runs(owner_id,revision_id,engine,definition,status,reason,fingerprint,method,lock_street,lock_sequence,pot_index,distributable,outcomes)
+ select '98000000-0000-4000-8000-000000000001',rev,'nlhe-equity-1','all-in-nlhe-1',
+    case when i%30=0 then 'ready' else 'excluded' end,
+    case when i%30<>0 then 'unknown_hole_cards' end,repeat('0',64),
+    case when i%30=0 then 'exact' end,case when i%30=0 then 'flop'::public.poker_street end,
+    case when i%30=0 then 7 end,case when i%30=0 then 0 end,
+    case when i%30=0 then 20000 end,case when i%30=0 then 990 end
+ from sample where i%10=0 and i%40<>0;
+insert into public.all_in_awards(owner_id,revision_id,engine,definition,seat,player_id,net,award,expected_micro,equity_n,equity_d)
+ select r.owner_id,r.revision_id,r.engine,r.definition,a.i,a.id,
+    case when a.i=1 then s.i%31-15 else 15-s.i%31 end,
+    case when a.i=1 then 20000 else 0 end,10000000000,1,2
+ from public.all_in_runs r join sample s on s.rev=r.revision_id cross join actors a
+ where r.status='ready' and a.i<=2;
+analyze public.all_in_runs;
+analyze public.all_in_awards;
+analyze public.hand_events;
+set local role authenticated;
+\timing on
+\echo 10000 hands, 1000 all-in candidates with eligible, excluded and queued examples
+select public.all_in_report('{"sample":"descriptive","unit":"CAD:2"}','street')->'totals';
+select jsonb_array_length(public.all_in_report_rows('{"sample":"descriptive","unit":"CAD:2"}',0,25));
+select count(*) from public.all_in_queue(5,false);
+\else
 \timing on
 \echo Hero profile and both versions
 select jsonb_array_length(public.study_report('{"sample":"descriptive"}','player',array['hero'],
@@ -104,5 +135,6 @@ select public.finance_session_report('{"calendar":"2026-12"}','venue','day',0)#>
 select public.finance_session_detail('96300000-0000-4000-8000-000000000001','UTC',0)#>>'{session,net}';
 \echo Financial hand drill-down
 select count(*) from public.finance_hand_rows('{"sample":"descriptive","unit":"CAD:2","reconciled":"true"}',0,25);
+\endif
 \timing off
 rollback;

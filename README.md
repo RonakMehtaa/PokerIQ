@@ -132,3 +132,8 @@ Open Hand Replayer to review completed hands. The hand library and historical re
 ## Hold’em equity calculator
 
 Open Calculators for an explicit known-card or weighted-range scenario. From Hand Replayer, open a historical checkpoint with its recorded board and the selected hole-card visibility. Calculations run locally in a cancellable browser worker. See the [equity guide](docs/EQUITY.md) for input syntax, exact and simulation limits, and verification.
+
+
+## Historical decision and all-in study
+
+Calculators provides pot odds, SPR and explicit EV scenarios. Replay can show mathematical evidence for a selected recorded decision. Reports → All-in variance compares actual and covered adjusted cash-hand results, provides resumable derivation and exports the supporting evidence. See the [historical math guide](docs/HISTORICAL_MATH.md).

@@ -66,6 +66,7 @@ export function FinanceFilters({
   units,
   sessions,
   keep = {},
+  fixedGame,
   children,
 }: {
   path: string;
@@ -77,6 +78,7 @@ export function FinanceFilters({
   units: string[];
   sessions: Choice[];
   keep?: Record<string, string>;
+  fixedGame?: "cash";
   children?: ReactNode;
 }) {
   const value = (name: string) =>
@@ -132,10 +134,14 @@ export function FinanceFilters({
           ["online", "Online imports"],
           ["manual", "Manual reconstructions"],
         ])}
-        {select("mode", "Game", [
-          ["cash", "Cash"],
-          ["tournament", "Tournament"],
-        ])}
+        {fixedGame ? (
+          <input type="hidden" name="mode" value={fixedGame} />
+        ) : (
+          select("mode", "Game", [
+            ["cash", "Cash"],
+            ["tournament", "Tournament"],
+          ])
+        )}
         {select(
           "unit",
           "Reporting unit",

@@ -1,3 +1,5 @@
+import { variance, varianceUrl } from "@/application/poker/math/http";
+import { VarianceChart } from "@/components/math/variance";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { financeData } from "@/application/poker/finance/http";
@@ -42,7 +44,12 @@ export default async function Overview({
   const period = periodParam(query.period);
   const measure = query.measurement === "bb" ? "bb" : "money";
   const style = query.style === "period" ? "period" : "cumulative";
-  const result = await financeData(query, "venue", period, measure);
+  const [result, varianceData] = await Promise.all([
+    financeData(query, "venue", period, measure),
+    query.variance === "1"
+      ? variance(query).then((v) => v.repo.report(v.filter, v.group))
+      : null,
+  ]);
   const { sessions, hands, options, state, zone } = result;
   const month =
     typeof query.month === "string" &&
@@ -307,6 +314,24 @@ export default async function Overview({
           </div>
         </Card>
       </div>
+      <Card className="space-y-3 p-3">
+        {varianceData ? (
+          <VarianceChart report={varianceData} query={query} linkPath="/" />
+        ) : (
+          <Link
+            className="text-sm text-primary underline"
+            href={varianceUrl(query, { variance: "1" }, "/")}
+          >
+            Show all-in adjusted profitability
+          </Link>
+        )}
+        <Link
+          className="block text-sm text-primary underline"
+          href={varianceUrl(query, { variance: undefined })}
+        >
+          Open all-in variance report
+        </Link>
+      </Card>
     </div>
   );
 }

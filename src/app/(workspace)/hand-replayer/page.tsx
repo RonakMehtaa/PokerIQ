@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdjustmentRepository } from "@/data/supabase/adjustment-repository";
 import { ReplayWorkspace } from "@/components/replay/workspace";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,6 +41,13 @@ export default async function Replayer({
   const id = isUuid(f.hand) ? f.hand : shifted ? undefined : candidate?.hand_id;
   const revision = isUuid(f.revision) ? f.revision : undefined;
   const detail = id ? await replayDetail(id, revision) : null;
+  const adjustment =
+    detail && detail.input.hand.unit.kind === "currency"
+      ? await (async () => {
+          const { db, owner } = await library();
+          return new AdjustmentRepository(db, owner).revision(detail.revision);
+        })()
+      : null;
   const origin = originLink(f);
   const page = offset(f.page, 40000);
   const listPath = replayUrl(f, {
@@ -241,6 +249,7 @@ export default async function Replayer({
         <ReplayWorkspace
           key={id + "/" + detail.revision}
           input={detail.input}
+          adjustment={adjustment}
           anchor={
             candidate?.revision_id === detail.revision
               ? (candidate?.anchor ?? null)

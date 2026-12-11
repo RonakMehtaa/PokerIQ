@@ -46,7 +46,13 @@ function percentage(value: Ratio, exact: boolean) {
   return (ratio(value) * 100).toFixed(exact ? 3 : 1) + "%";
 }
 
-export function EquityCalculator({ study }: { study?: StudyCards }) {
+export function EquityCalculator({
+  study,
+  onResult,
+}: {
+  study?: StudyCards;
+  onResult?: (result: EquityResult) => void;
+}) {
   const [players, setPlayers] = useState<PlayerForm[]>(() => {
     const loaded = study?.players ?? [];
     return Array.from({ length: Math.max(2, loaded.length) }, (_, i) =>
@@ -135,6 +141,7 @@ export function EquityCalculator({ study }: { study?: StudyCards }) {
           worker.postMessage(payload);
         } else if (reply.kind === "progress") setProgress(reply.progress);
         else if (reply.kind === "result") {
+          onResult?.(reply.result);
           setCompleted({
             result: reply.result,
             runtimeMs: reply.runtimeMs,

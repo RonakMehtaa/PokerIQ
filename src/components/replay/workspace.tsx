@@ -9,6 +9,10 @@ import {
 import { amountText } from "@/components/library/display";
 import { buttonVariants } from "@/components/ui/button";
 import { ReplayTable, SeatEvidence } from "./table";
+import {
+  ReplayMath,
+  type StoredAdjustment,
+} from "@/components/math/replay-math";
 import { StudyPanel, type StudyNote } from "./study";
 const streets = ["preflop", "flop", "turn", "river", "showdown"] as const;
 const control = buttonVariants(
@@ -17,6 +21,7 @@ const control = buttonVariants(
 );
 type Props = {
   input: ReplayInput;
+  adjustment: StoredAdjustment;
   anchor: number | null;
   names: Record<number, string>;
   revision: string;
@@ -29,7 +34,13 @@ type Props = {
   advanceSame?: boolean;
   revisionLinks: { id: string; label: string; href: string }[];
 };
-export function ReplayWorkspace({ input, anchor, names, ...study }: Props) {
+export function ReplayWorkspace({
+  input,
+  adjustment,
+  anchor,
+  names,
+  ...study
+}: Props) {
   const replay = useMemo(() => buildReplay(input), [input]);
   const [step, setStep] = useState(() =>
     anchor === null
@@ -420,6 +431,14 @@ export function ReplayWorkspace({ input, anchor, names, ...study }: Props) {
           </div>
         </details>
       </div>
+      <ReplayMath
+        input={input}
+        sequence={state.event?.sequence ?? null}
+        full={full}
+        names={names}
+        replay={replay}
+        stored={adjustment}
+      />
       <StudyPanel hand={input.hand.id} state={state} {...study} />
     </div>
   );

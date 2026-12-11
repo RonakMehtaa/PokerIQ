@@ -37,5 +37,12 @@ jobs:
           test -n "$api_url" && test -n "$public_key"
           printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' "$api_url" "$public_key" >> "$GITHUB_ENV"
       - run: npx --yes supabase@3.5.0 test db
+      - name: Configure disposable adjustment signer
+        run: |
+          pokeriq_key="$(openssl rand -hex 32)"
+          printf "::add-mask::%s\n" "$pokeriq_key"
+          printf "insert into poker_private.adjustment_signer(secret) values('%s');\n" "$pokeriq_key" |
+            docker exec -i supabase_db_pokeriq psql -q -U postgres -d postgres -v ON_ERROR_STOP=1
+          printf 'POKERIQ_ADJUSTMENT_SIGNING_KEY=%s\n' "$pokeriq_key" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

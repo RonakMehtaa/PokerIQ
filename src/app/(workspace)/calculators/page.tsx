@@ -5,6 +5,7 @@ import {
   historicalCards,
   type StudyCards,
 } from "@/application/poker/equity/history";
+import { HistoricalStudyTools } from "@/components/math/study-tools";
 import { EquityCalculator } from "@/components/equity/calculator";
 import type { Query } from "@/application/poker/statistics/study";
 
@@ -70,6 +71,7 @@ export default async function Calculators({
         }
         study={study}
       />
+      <HistoricalStudyTools />
     </div>
   );
 }

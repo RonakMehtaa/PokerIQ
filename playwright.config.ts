@@ -33,6 +33,7 @@ export default defineConfig({
         "**/finance.spec.ts",
         "**/replay.spec.ts",
         "**/equity.spec.ts",
+        "**/variance.spec.ts",
       ],
       dependencies: ["auth setup"],
       use: { storageState: "playwright/.auth/user.json" },
@@ -48,6 +49,7 @@ export default defineConfig({
               "**/finance.spec.ts",
               "**/replay.spec.ts",
               "**/equity.spec.ts",
+              "**/variance.spec.ts",
             ],
             dependencies: ["auth setup"],
             use: {

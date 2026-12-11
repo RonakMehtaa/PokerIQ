@@ -1,3 +1,4 @@
+import { varianceUrl } from "@/application/poker/math/http";
 import Link from "next/link";
 import { StudyNav } from "@/components/study/shared";
 import { Card } from "@/components/ui/card";
@@ -14,6 +15,12 @@ export default async function Reports({
     <div className="mx-auto max-w-7xl space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
       <StudyNav path="/reports" query={query} />
+      <Link
+        href={varianceUrl(query)}
+        className="inline-flex min-h-11 items-center text-sm text-primary underline"
+      >
+        All-in variance
+      </Link>
       <Link
         href={studyUrl("/reports/profitability", query)}
         className="inline-block text-sm font-semibold text-primary underline"

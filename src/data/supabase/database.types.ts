@@ -9,6 +9,189 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      all_in_awards: {
+        Row: {
+          adjusted_micro: number | null;
+          award: number;
+          definition: string;
+          delta_micro: number | null;
+          engine: string;
+          equity_d: number;
+          equity_n: number;
+          expected_micro: number;
+          net: number;
+          owner_id: string;
+          player_id: string;
+          revision_id: string;
+          seat: number;
+          standard_error: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          adjusted_micro?: never;
+          award: number;
+          definition: string;
+          delta_micro?: never;
+          engine: string;
+          equity_d: number;
+          equity_n: number;
+          expected_micro: number;
+          net: number;
+          owner_id: string;
+          player_id: string;
+          revision_id: string;
+          seat: number;
+          standard_error?: number | null;
+        };
+        Update: {
+          adjusted_micro?: never;
+          award?: number;
+          definition?: string;
+          delta_micro?: never;
+          engine?: string;
+          equity_d?: number;
+          equity_n?: number;
+          expected_micro?: number;
+          net?: number;
+          owner_id?: string;
+          player_id?: string;
+          revision_id?: string;
+          seat?: number;
+          standard_error?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "all_in_awards_owner_id_revision_id_engine_definition_fkey";
+            columns: ["owner_id", "revision_id", "engine", "definition"];
+            isOneToOne: false;
+            referencedRelation: "all_in_runs";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "engine",
+              "definition",
+            ];
+          },
+          {
+            foreignKeyName: "all_in_awards_owner_id_revision_id_seat_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+          {
+            foreignKeyName: "all_in_awards_owner_id_revision_id_seat_player_id_fkey";
+            columns: ["owner_id", "revision_id", "seat", "player_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_seats_exact";
+            referencedColumns: [
+              "owner_id",
+              "revision_id",
+              "seat_index",
+              "player_id",
+            ];
+          },
+        ];
+      };
+      all_in_runs: {
+        Row: {
+          definition: string;
+          distributable: number | null;
+          engine: string;
+          fingerprint: string;
+          lock_sequence: number | null;
+          lock_street: Database["public"]["Enums"]["poker_street"] | null;
+          method: string | null;
+          outcomes: number | null;
+          owner_id: string;
+          pot_index: number | null;
+          reason: string | null;
+          revision_id: string;
+          samples: number | null;
+          seed: number | null;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          definition: string;
+          distributable?: number | null;
+          engine: string;
+          fingerprint: string;
+          lock_sequence?: number | null;
+          lock_street?: Database["public"]["Enums"]["poker_street"] | null;
+          method?: string | null;
+          outcomes?: number | null;
+          owner_id: string;
+          pot_index?: number | null;
+          reason?: string | null;
+          revision_id: string;
+          samples?: number | null;
+          seed?: number | null;
+          status: string;
+          updated_at?: string;
+        };
+        Update: {
+          definition?: string;
+          distributable?: number | null;
+          engine?: string;
+          fingerprint?: string;
+          lock_sequence?: number | null;
+          lock_street?: Database["public"]["Enums"]["poker_street"] | null;
+          method?: string | null;
+          outcomes?: number | null;
+          owner_id?: string;
+          pot_index?: number | null;
+          reason?: string | null;
+          revision_id?: string;
+          samples?: number | null;
+          seed?: number | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "all_in_runs_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "all_in_runs_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "all_in_runs_owner_id_revision_id_fkey";
+            columns: ["owner_id", "revision_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_revisions_exact";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "all_in_runs_owner_id_revision_id_lock_sequence_fkey";
+            columns: ["owner_id", "revision_id", "lock_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+          {
+            foreignKeyName: "all_in_runs_owner_id_revision_id_lock_sequence_fkey";
+            columns: ["owner_id", "revision_id", "lock_sequence"];
+            isOneToOne: false;
+            referencedRelation: "hand_events_exact";
+            referencedColumns: ["owner_id", "revision_id", "sequence"];
+          },
+        ];
+      };
       archive_restore_jobs: {
         Row: {
           chunk_count: number;
@@ -3227,6 +3410,64 @@ export type Database = {
       };
     };
     Functions: {
+      all_in_candidate: {
+        Args: { p_owner: string; p_revision: string };
+        Returns: boolean;
+      };
+      all_in_population: {
+        Args: { p_filters: Json };
+        Returns: {
+          actual: string;
+          adjusted_micro: string;
+          award: string;
+          contenders: number;
+          coverage: string;
+          day: string;
+          definition: string;
+          delta_micro: string;
+          engine: string;
+          equity_d: string;
+          equity_n: string;
+          expected_micro: string;
+          fingerprint: string;
+          hand_id: string;
+          method: string;
+          native_id: string;
+          outcomes: number;
+          position_name: string;
+          reason: string;
+          revision_id: string;
+          samples: number;
+          seed: number;
+          sequence: number;
+          source: string;
+          stakes: string;
+          stamp: string;
+          standard_error: string;
+          starting: string;
+          status: string;
+          street: string;
+          unit: string;
+        }[];
+      };
+      all_in_queue: {
+        Args: { p_limit: number; p_retry: boolean };
+        Returns: {
+          coverage: string;
+          hand_id: string;
+          observation: Json;
+          observed_metadata: Json;
+          revision_id: string;
+        }[];
+      };
+      all_in_report: {
+        Args: { p_filters: Json; p_group: string };
+        Returns: Json;
+      };
+      all_in_report_rows: {
+        Args: { p_filters: Json; p_limit: number; p_offset: number };
+        Returns: Json;
+      };
       archive_attach_original: {
         Args: { p_bytes: string; p_hash: string };
         Returns: undefined;
@@ -3353,6 +3594,10 @@ export type Database = {
           tips: number;
           unit: string;
         }[];
+      };
+      persist_all_in_adjustment: {
+        Args: { p_payload: string; p_signature: string };
+        Returns: boolean;
       };
       persist_core_statistics: {
         Args: {

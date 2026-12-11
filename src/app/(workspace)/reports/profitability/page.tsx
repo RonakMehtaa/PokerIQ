@@ -1,3 +1,4 @@
+import { varianceUrl } from "@/application/poker/math/http";
 import Link from "next/link";
 import { financeData } from "@/application/poker/finance/http";
 import {
@@ -83,6 +84,12 @@ export default async function Profitability({
           Historical results by accounting basis and financial unit.
         </p>
       </header>
+      <Link
+        href={varianceUrl(query)}
+        className="inline-flex min-h-11 items-center text-sm text-primary underline"
+      >
+        All-in variance
+      </Link>
       <FinanceNav path={path} query={query} />
       <FinanceFilters
         path={path}

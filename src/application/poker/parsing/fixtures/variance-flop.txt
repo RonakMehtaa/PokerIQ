@@ -1,0 +1,21 @@
+PokerIQ/1	variance-flop	NLHE	cash	USD	2
+TABLE	Maple	2	1
+TIME	2026-01-14T20:00:00Z
+STAKES	1	2	?
+SEAT	1	Alder	100	yes
+SEAT	2	Birch	100	yes
+HERO	Alder	As Ad
+POST	Alder	small_blind	1	no
+POST	Birch	big_blind	2	no
+ACT	Alder	call	1	?	no
+ACT	Birch	check
+DEAL	flop	0	2c 7c Ts
+ACT	Birch	bet	98	?	yes
+ACT	Alder	call	98	?	yes
+DEAL	turn	0	9d
+DEAL	river	0	3h
+SHOW	Alder	As Ad
+SHOW	Birch	Kc Qc
+POT	0	200	0	0	1,2
+AWARD	Alder	0	0	200
+RESULT	200	0	0
