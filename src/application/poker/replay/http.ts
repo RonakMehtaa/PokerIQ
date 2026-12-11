@@ -1,4 +1,13 @@
 import "server-only";
+import {
+  decodeDiagnostic,
+  diagnosticUrl,
+  relatedReport,
+} from "@/application/poker/diagnostics/model";
+import {
+  metrics as analysisMetrics,
+  type Metric as AnalysisMetric,
+} from "@/application/poker/analysis/model";
 import { AnalysisRepository } from "@/data/supabase/analysis-repository";
 import {
   analysisUrl,
@@ -50,6 +59,23 @@ export async function reviewQueue(
 ): Promise<Queue> {
   const { db, repo, owner } = await library();
   const f = replayParams(query);
+  if (f.queue === "diagnostic") {
+    if (!Object.hasOwn(analysisMetrics, f.metric ?? ""))
+      return { total: 0, reviewed: 0, rows: [] };
+    let config;
+    try {
+      config = relatedReport(decodeDiagnostic(f.d), f.metric as AnalysisMetric);
+    } catch {
+      return { total: 0, reviewed: 0, rows: [] };
+    }
+    return new AnalysisRepository(db, owner).report(
+      config,
+      offset,
+      limit,
+      readDrill(f, config),
+      true,
+    );
+  }
   if (f.queue === "analysis") {
     let config;
     try {
@@ -155,6 +181,20 @@ export function originLink(query: Query) {
     origin: undefined,
     target: undefined,
   };
+  if (f.queue === "diagnostic") {
+    try {
+      const key = Object.hasOwn(analysisMetrics, f.metric ?? "")
+        ? (f.metric as AnalysisMetric)
+        : undefined;
+      return diagnosticUrl(
+        decodeDiagnostic(f.d),
+        key,
+        isUuid(f.review) ? f.review : undefined,
+      );
+    } catch {
+      return "/leak-analysis";
+    }
+  }
   if (f.queue === "analysis") {
     try {
       const config = decode(f.a);

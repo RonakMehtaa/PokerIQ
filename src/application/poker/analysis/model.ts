@@ -1,3 +1,4 @@
+import { rateKeys, type Rate } from "@/domain/poker/diagnostics/definitions";
 import {
   advancedKeys,
   advancedDefinitions,
@@ -345,15 +346,11 @@ export const metricKeys = [
   "net",
   "average_net",
   "bb100",
-  "vpip",
-  "pfr",
-  "three_bet",
-  "cbet_flop",
-  "wtsd",
   "showdown_net",
   "nonshowdown_net",
   "adjusted",
   "covered_adjustment",
+  ...rateKeys,
 ] as const;
 export type Metric = (typeof metricKeys)[number];
 export type Dimension = keyof typeof dimensions;
@@ -399,14 +396,11 @@ function metric(
     dimensions: Object.keys(dimensions) as Dimension[],
   };
 }
-const percent = (
-  id: "vpip" | "pfr" | "three_bet" | "cbet_flop" | "wtsd",
-  description: string,
-) =>
+const percent = (id: Rate, description: string) =>
   metric(
     id in definitions
-      ? definitions[id as "vpip"].title
-      : advancedDefinitions[id as "wtsd"].title,
+      ? definitions[id as keyof typeof definitions].title
+      : advancedDefinitions[id as keyof typeof advancedDefinitions].title,
     description,
     "rate",
     "ratio",
@@ -433,6 +427,12 @@ const reconciled = (
     "reconciled ledger",
   );
 export const metrics: Record<Metric, MetricDefinition> = {
+  ...(Object.fromEntries(
+    rateKeys.map((key) => [
+      key,
+      percent(key, "Observed outcomes among eligible opportunities"),
+    ]),
+  ) as Record<Rate, MetricDefinition>),
   hands: metric(
     "Matching hands",
     "Completed hands in the sample",
@@ -514,6 +514,7 @@ export type Config = {
   favorite: boolean;
   sample: Sample;
   compare?: Sample;
+  cashOnly?: boolean;
   columns: Column[];
   groups: Dimension[];
   metrics: Metric[];
@@ -785,6 +786,7 @@ export function validateConfig(value: unknown): Config {
     favorite: value.favorite,
     sample,
     ...(compare ? { compare } : {}),
+    ...(value.cashOnly === true ? { cashOnly: true } : {}),
     columns: visible,
     groups: group,
     metrics: selected,

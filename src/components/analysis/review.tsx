@@ -7,10 +7,12 @@ export function ReviewFlag({
   hand,
   revision,
   reviewed,
+  onChange,
 }: {
   hand: string;
   revision: string;
   reviewed: boolean;
+  onChange?: (value: boolean) => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -36,6 +38,7 @@ export function ReviewFlag({
               }),
             });
             if (!response.ok) throw new Error((await response.json()).message);
+            onChange?.(!reviewed);
             router.refresh();
           } catch {
             setError("Review status could not be changed.");

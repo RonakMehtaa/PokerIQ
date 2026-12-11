@@ -5,6 +5,7 @@ export const queuePageSize = 24;
 const allowed = new Set([
   "queue",
   "a",
+  "d",
   "side",
   "first",
   "second",
@@ -66,7 +67,8 @@ export function replayParams(query: Query) {
       (entry): entry is [string, string] =>
         allowed.has(entry[0]) &&
         typeof entry[1] === "string" &&
-        entry[1].length <= (entry[0] === "a" ? 7000 : 150),
+        entry[1].length <=
+          (entry[0] === "a" ? 7000 : entry[0] === "d" ? 5500 : 150),
     ),
   );
 }

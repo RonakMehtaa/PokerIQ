@@ -49,7 +49,7 @@ export const sections = [
   },
   {
     slug: "leak-analysis",
-    label: "Leak Analysis",
+    label: "Study Diagnostics",
     description: "Review patterns across comparable samples of your own play.",
     empty: "No analysis available",
   },

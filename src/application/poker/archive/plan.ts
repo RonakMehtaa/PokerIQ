@@ -101,6 +101,9 @@ function* units(archive: Archive): Generator<Unit> {
     "import_diagnostics",
     "hand_conflict_resolutions",
     "saved_report_definitions",
+    "study_collections",
+    "study_diagnostic_reviews",
+    "study_collection_hands",
   ] as const;
   for (const kind of final) for (const row of data[kind]) yield { kind, row };
 }

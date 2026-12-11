@@ -35,6 +35,7 @@ export default defineConfig({
         "**/equity.spec.ts",
         "**/variance.spec.ts",
         "**/analysis.spec.ts",
+        "**/diagnostics.spec.ts",
       ],
       dependencies: ["auth setup"],
       use: { storageState: "playwright/.auth/user.json" },
@@ -52,6 +53,7 @@ export default defineConfig({
               "**/equity.spec.ts",
               "**/variance.spec.ts",
               "**/analysis.spec.ts",
+              "**/diagnostics.spec.ts",
             ],
             dependencies: ["auth setup"],
             use: {

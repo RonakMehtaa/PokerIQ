@@ -78,6 +78,24 @@ analyze public.hand_seats;
 analyze public.metric_revision_runs;
 analyze public.metric_evidence;
 set local role authenticated;
+\if :{?diagnostics}
+create function pg_temp.d(p_from text,p_to text) returns jsonb language sql as $$
+select jsonb_build_object('version',1,'population','descriptive','filter',jsonb_build_object('join','and','nodes',
+ jsonb_build_array(jsonb_build_object('field','occurred_at','op','range','values',jsonb_build_array(p_from,p_to)))))
+$$;
+\timing on
+\echo Diagnostic cohort comparison and aggregation on two 50-day windows
+select jsonb_build_object('matched',report.value->'samples','overlap',report.value->'overlap',
+  'rate_tallies',jsonb_array_length(report.value->'rates'),'bytes',pg_column_size(report.value))
+from (select public.study_diagnostics(pg_temp.d('2026-01-01','2026-02-19'),pg_temp.d('2026-02-20','2026-04-10'),
+ array['vpip','pfr','three_bet','rfi','wtsd','cbet_flop']) value) report;
+\echo Eligible historical replay queue on the same first window
+select public.analysis_report(jsonb_build_object('version',1,'sample',pg_temp.d('2026-01-01','2026-02-19'),
+ 'metrics',jsonb_build_array('vpip'),'groups','[]'::jsonb,'cashOnly',true),0,24,
+ '{"metric":"vpip","bucket":"denominator","unit":"rate"}',true)->>'total';
+rollback;
+\quit
+\endif
 \if :{?analysis}
 create function pg_temp.f(n jsonb default '[]') returns jsonb language sql as $$
 select jsonb_build_object('version',1,'population','descriptive','filter',jsonb_build_object('join','and','nodes',n))

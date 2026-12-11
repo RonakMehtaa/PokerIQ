@@ -25,15 +25,23 @@ export const archiveLimits = {
   records: 250_000,
 } as const;
 const legacySchema = "pokeriq-canonical-20261210010000";
-const schemaVersion = "pokeriq-canonical-20261210040000";
+const replaySchema = "pokeriq-canonical-20261210040000";
+const schemaVersion = "pokeriq-canonical-20261210070000";
+const diagnosticStudyTables = new Set<Table>([
+  "study_collections",
+  "study_diagnostic_reviews",
+  "study_collection_hands",
+]);
 const optionalStudyTables = new Set<Table>([
   "hand_study_notes",
   "hand_study_reviews",
 ]);
 const archiveTables = (version: string) =>
-  version === legacySchema
-    ? tableNames.filter((table) => !optionalStudyTables.has(table))
-    : tableNames;
+  tableNames.filter(
+    (table) =>
+      (version === schemaVersion || !diagnosticStudyTables.has(table)) &&
+      (version !== legacySchema || !optionalStudyTables.has(table)),
+  );
 const checksum = /^[a-f0-9]{64}$/;
 const date = /^\d{4}-\d{2}-\d{2}T/;
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -373,7 +381,9 @@ function parseManifest(bytes: Buffer): Manifest {
     throw problem("archive_type", "Select a PokerIQ backup ZIP.");
   if (
     m.version !== 1 ||
-    (m.schema !== schemaVersion && m.schema !== legacySchema)
+    (m.schema !== schemaVersion &&
+      m.schema !== legacySchema &&
+      m.schema !== replaySchema)
   )
     throw problem(
       "archive_version",
@@ -497,7 +507,7 @@ export async function readArchive(bytes: Buffer): Promise<Archive> {
     const data = {} as ArchiveData;
     let count = 0;
     for (const table of tableNames) {
-      if (manifest.schema === legacySchema && optionalStudyTables.has(table)) {
+      if (!archiveTables(manifest.schema).includes(table)) {
         if (entries.has(dataPath(table))) throw invalid();
         data[table] = [];
         manifest.categories[table] = 0;

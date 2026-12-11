@@ -47,9 +47,9 @@ test("desktop navigation collapses and theme persists on reload", async ({
   await expect(
     page.getByRole("button", { name: "Expand sidebar" }),
   ).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("link", { name: "Leak Analysis" }).click();
+  await page.getByRole("link", { name: "Study Diagnostics" }).click();
   await expect(
-    page.getByRole("heading", { name: "Leak Analysis", level: 1 }),
+    page.getByRole("heading", { name: "Study Diagnostics", level: 1 }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Expand sidebar" }),

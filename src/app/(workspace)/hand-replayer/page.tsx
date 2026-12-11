@@ -96,6 +96,7 @@ export default async function Replayer({
     "session",
     "library",
     "analysis",
+    "diagnostic",
   ].includes(f.queue);
   const options =
     queue && showFilters

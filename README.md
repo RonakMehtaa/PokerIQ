@@ -141,3 +141,7 @@ Calculators provides pot odds, SPR and explicit EV scenarios. Replay can show ma
 ## Advanced Analysis
 
 Open **Reports → Advanced Analysis** to combine historical filters, compare cohorts, save reusable views, and replay supporting hands. See the [analysis guide](docs/ADVANCED_ANALYSIS.md) for sampling, evidence and query limits.
+
+## Study Diagnostics
+
+Compare completed cash-game samples, inspect uncertainty and coverage, and save observation notes and supporting hands for later review. See the [Study Diagnostics guide](docs/STUDY_DIAGNOSTICS.md).

@@ -72,6 +72,11 @@ export default async function AnalysisPage({
           samples.
         </p>
       </header>
+      {config.cashOnly && (
+        <p className="text-sm text-muted-foreground">
+          Cash games only · diagnostic report scope
+        </p>
+      )}
       <AnalysisEditor
         key={encode(config) + (active ?? "")}
         initial={config}

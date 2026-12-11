@@ -13,7 +13,7 @@ export type Drill = {
   first?: string;
   second?: string;
   metric?: Metric;
-  bucket?: "numerator" | "denominator" | "excluded" | "pending";
+  bucket?: "numerator" | "denominator" | "negative" | "excluded" | "pending";
   unit?: string;
 };
 export type Tally = {
@@ -119,7 +119,7 @@ export function readDrill(
     result.second = query.second;
   if (
     config.metrics.includes(query.metric as Metric) &&
-    ["numerator", "denominator", "excluded", "pending"].includes(
+    ["numerator", "denominator", "negative", "excluded", "pending"].includes(
       String(query.bucket),
     )
   ) {

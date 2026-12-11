@@ -128,3 +128,8 @@ M8.2 uses `all-in-nlhe-1` for signed, revision-scoped runout adjustment evidence
 ## Custom historical reports
 
 M9.1 aggregates existing evidence under the same eligibility and denominator definitions. See the [Advanced Analysis guide](ADVANCED_ANALYSIS.md) for conditional samples, accountable units, coverage and versioned report definitions.
+
+
+## Study diagnostics
+
+M9.2 reuses core and advanced opportunity definitions in `session-comparison-1`. See the [Study Diagnostics guide](STUDY_DIAGNOSTICS.md) for minimum support, session clustering, multiplicity, selective samples and financial coverage.

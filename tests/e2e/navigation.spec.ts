@@ -8,7 +8,7 @@ const destinations = [
   ["Reports", "/reports"],
   ["Hand Replayer", "/hand-replayer"],
   ["Calculators", "/calculators"],
-  ["Leak Analysis", "/leak-analysis"],
+  ["Study Diagnostics", "/leak-analysis"],
   ["Import Data", "/import-data"],
   ["Settings", "/settings"],
 ] as const;

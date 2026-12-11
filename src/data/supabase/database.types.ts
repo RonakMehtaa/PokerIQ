@@ -9,6 +9,171 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      study_collection_hands: {
+        Row: {
+          collection_id: string;
+          created_at: string;
+          hand_id: string;
+          id: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          collection_id: string;
+          created_at?: string;
+          hand_id: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Update: {
+          collection_id?: string;
+          created_at?: string;
+          hand_id?: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_collection_hands_owner_id_collection_id_fkey";
+            columns: ["owner_id", "collection_id"];
+            isOneToOne: false;
+            referencedRelation: "study_collections";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "replay_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "statistics_active_hands";
+            referencedColumns: ["owner_id", "hand_id"];
+          },
+        ];
+      };
+      study_collections: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          name: string;
+          notes: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          notes?: string;
+          owner_id?: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          notes?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_collections_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      study_diagnostic_reviews: {
+        Row: {
+          basis_fingerprint: string | null;
+          collection_id: string | null;
+          config_key: string | null;
+          configuration: NonNullable<Json>;
+          created_at: string;
+          definition_version: string;
+          id: string;
+          metric: string;
+          notes: string;
+          owner_id: string;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          basis_fingerprint?: string | null;
+          collection_id?: string | null;
+          config_key?: never;
+          configuration: NonNullable<Json>;
+          created_at?: string;
+          definition_version: string;
+          id?: string;
+          metric: string;
+          notes?: string;
+          owner_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          basis_fingerprint?: string | null;
+          collection_id?: string | null;
+          config_key?: never;
+          configuration?: NonNullable<Json>;
+          created_at?: string;
+          definition_version?: string;
+          id?: string;
+          metric?: string;
+          notes?: string;
+          owner_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_diagnostic_reviews_owner_id_collection_id_fkey";
+            columns: ["owner_id", "collection_id"];
+            isOneToOne: false;
+            referencedRelation: "study_collections";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_diagnostic_reviews_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       all_in_awards: {
         Row: {
           adjusted_micro: number | null;
@@ -3420,6 +3585,28 @@ export type Database = {
       };
     };
     Functions: {
+      analysis_membership: {
+        Args: { p_a: Json; p_b: Json; p_cap: number; p_cash?: boolean };
+        Returns: {
+          a: boolean;
+          b: boolean;
+          facts: Json;
+          hand_id: string;
+          revision_id: string;
+        }[];
+      };
+      analysis_rate_keys: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      study_diagnostics: {
+        Args: { p_a: Json; p_b: Json; p_metrics: string[] };
+        Returns: Json;
+      };
+      study_save_diagnostic: {
+        Args: { p_config: Json; p_fingerprint: string; p_metric: string };
+        Returns: string;
+      };
       analysis_board: {
         Args: { p_cards: string[]; p_size: number };
         Returns: Json;
