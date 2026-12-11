@@ -4,7 +4,7 @@ const script = String.raw`
 const shell = "/offline-logger";
 const cacheName = "pokeriq-shell-" + BUILD;
 const icons = ["/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/maskable-512.png", "/pwa/apple-touch.png"];
-const assets = /^\/_next\/static\/(?:chunks|media|css)\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?)$/;
+const assets = /^\/_next\/static\/(?:immutable\/)?(?:chunks|media|css)\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?)$/;
 const base = self.location.origin;
 function buildAsset(path) {
   if (!path.startsWith("/_next/static/")) return false;
