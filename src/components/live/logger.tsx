@@ -37,6 +37,7 @@ export function Logger({
   save,
   cancel,
   editing,
+  offline = false,
 }: {
   draft: LiveDraft;
   change: (next: LiveDraft) => void;
@@ -48,6 +49,7 @@ export function Logger({
   save: (next: boolean, incomplete: boolean) => void;
   cancel: () => void;
   editing: boolean;
+  offline?: boolean;
 }) {
   const [street, setStreet] = useState<LiveStreet>(
     draft.actions.at(-1)?.street ?? "preflop",
@@ -633,10 +635,20 @@ export function Logger({
             className={primary}
             onClick={() => saveHand(false, false)}
           >
-            {editing ? "Save hand changes" : "Save entire hand"}
+            {offline
+              ? editing
+                ? "Save queued changes"
+                : "Queue entire hand"
+              : editing
+                ? "Save hand changes"
+                : "Save entire hand"}
           </Tap>
           <Tap disabled={busy} onClick={() => saveHand(!editing, editing)}>
-            {editing ? "Save incomplete hand" : "Save hand and start next"}
+            {editing
+              ? "Save incomplete hand"
+              : offline
+                ? "Queue hand and start next"
+                : "Save hand and start next"}
           </Tap>
         </div>
         {!editing && (

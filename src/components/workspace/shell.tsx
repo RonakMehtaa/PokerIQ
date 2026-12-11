@@ -18,13 +18,15 @@ import { getSection, overview, sectionHref } from "./sections";
 import { toggleTheme } from "./theme";
 
 const groups = [
-  { label: "General", slugs: ["live-poker", "sessions", "hand-history"] },
+  { label: "Overview", slugs: [] },
+  { label: "Live Poker", slugs: ["live-poker"] },
+  { label: "Hands and Sessions", slugs: ["sessions", "hand-history"] },
+  { label: "Analysis", slugs: ["players", "statistics", "reports"] },
   {
-    label: "Analytics",
-    slugs: ["players", "statistics", "reports", "leak-analysis"],
+    label: "Study and Review",
+    slugs: ["hand-replayer", "leak-analysis", "calculators"],
   },
-  { label: "Study Tools", slugs: ["hand-replayer", "calculators"] },
-  { label: "Management", slugs: ["import-data", "settings"] },
+  { label: "Settings and Data", slugs: ["import-data", "settings"] },
 ] as const;
 
 function Navigation({
@@ -45,7 +47,7 @@ function Navigation({
         const links = slugs
           .map(getSection)
           .filter((section) => section !== undefined);
-        const items = label === "General" ? [overview, ...links] : links;
+        const items = label === "Overview" ? [overview, ...links] : links;
 
         return (
           <div
@@ -189,13 +191,13 @@ export function WorkspaceShell({
         <Navigation pathname={pathname} compact={compact} />
       </aside>
       <div className={cn("min-w-0", compact ? "lg:pl-15" : "lg:pl-52")}>
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-border bg-background/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:gap-3 md:px-6">
           <button
             type="button"
             aria-label="Open navigation"
             aria-haspopup="dialog"
             onClick={() => dialog.current?.showModal()}
-            className="grid size-8 shrink-0 place-items-center rounded-md border border-border hover:bg-accent lg:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-md border border-border hover:bg-accent lg:hidden"
           >
             <Menu size={17} aria-hidden="true" />
           </button>
@@ -231,7 +233,7 @@ export function WorkspaceShell({
             aria-label="Toggle color theme"
             title="Toggle color theme"
             onClick={toggleTheme}
-            className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Sun size={16} className="show-in-dark" aria-hidden="true" />
             <Moon size={16} className="show-in-light" aria-hidden="true" />
@@ -243,7 +245,7 @@ export function WorkspaceShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-420 px-4 py-5 outline-none md:px-6 md:py-6"
+          className="mx-auto max-w-420 px-[max(1rem,env(safe-area-inset-left))] py-5 pr-[max(1rem,env(safe-area-inset-right))] outline-none md:px-6 md:py-6"
         >
           {children}
         </main>
@@ -253,7 +255,7 @@ export function WorkspaceShell({
         aria-label="Navigation"
         className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-68 max-w-[85vw] border-r border-border bg-sidebar p-0 text-foreground backdrop:bg-black/65"
       >
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5">
             <Brand appName={appName} onNavigate={closeMobileMenu} />
             <button

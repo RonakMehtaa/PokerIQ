@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type Locator } from "@playwright/test";
+import {
+  defaultDiagnostic,
+  sampleWindow,
+} from "../../src/application/poker/diagnostics/model";
 import { registerTestUser, testEmail } from "./auth-mail";
 
 test("explores, compares, saves, replays, and restores a private report configuration", async ({
@@ -61,6 +65,34 @@ test("explores, compares, saves, replays, and restores a private report configur
       const r = await page.request.post(route, { headers });
       expect(r.ok(), await r.text()).toBe(true);
     }
+
+    // The single complete fixture has one voluntary preflop call and no raise.
+    const sample = sampleWindow("2026-01-01", "2026-01-31");
+    const config = { ...defaultDiagnostic(), a: sample, b: sample };
+    const diagnostic = await page.request.post("/api/diagnostics", {
+      headers,
+      data: {
+        action: "run",
+        config,
+      },
+    });
+    expect(diagnostic.ok(), await diagnostic.text()).toBe(true);
+    const { snapshot } = await diagnostic.json();
+    expect(snapshot.overlap).toBe(1);
+    expect(snapshot.rates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "vpip",
+          sample: "a",
+          value: expect.objectContaining({ n: 1, d: 1 }),
+        }),
+        expect.objectContaining({
+          key: "pfr",
+          sample: "a",
+          value: expect.objectContaining({ n: 0, d: 1 }),
+        }),
+      ]),
+    );
 
     await page.goto("/reports/analysis");
     await expect(
@@ -126,6 +158,22 @@ test("explores, compares, saves, replays, and restores a private report configur
     const csvText = await csv.text();
     expect(csv.ok(), csvText).toBe(true);
     expect(csvText).toContain('"Explorer archive test"');
+    const support = await page.request.post("/api/diagnostics", {
+      headers,
+      data: {
+        action: "support",
+        config,
+        metric: "vpip",
+        bucket: "denominator",
+        unit: "rate",
+        side: "a",
+      },
+    });
+    expect(support.ok(), await support.text()).toBe(true);
+    const evidence = await support.json();
+    expect(evidence.total).toBe(1);
+    expect(csvText).toContain(evidence.rows[0].id);
+    expect(csvText).toContain('","10000","unreviewed"');
     expect(csvText.trim().split("\r\n")).toHaveLength(2);
     await activate(
       page.getByRole("button", { name: "Mark reviewed", exact: true }),

@@ -6,6 +6,9 @@ The workspace includes a real account dashboard, hand Library, live logging, pos
 
 | Document | Contents |
 | --- | --- |
+| [Getting started](docs/GETTING_STARTED.md) | iPhone installation, live logging, import, reports, and recovery |
+| [Release readiness](docs/RELEASE_READINESS.md) | Verification, security, capacity, and deployment status |
+| [Manual acceptance](docs/MANUAL_ACCEPTANCE.md) | Checks that require an iPhone or user mailbox |
 | [Product vision](docs/PRODUCT_VISION.md) | Audience, study workflow, and release scope |
 | [Requirements](docs/REQUIREMENTS.md) | Feature acceptance criteria |
 | [FPDB evaluation](docs/FPDB_EVALUATION.md) | Pinned source audit and reuse decisions |

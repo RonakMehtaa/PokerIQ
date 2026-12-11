@@ -29,3 +29,11 @@ Use exact enumeration for bounded card scenarios and deterministic seeded sampli
 ## Verification
 
 Vitest covers parser goldens, opportunity counts, evaluator vectors, action-state invariants, and seeded reproducibility. Database tests apply migrations to a fresh PostgreSQL/Supabase instance and exercise parallel imports, restart, versioned rebuild, cross-owner RLS, and private storage. Playwright covers sign-in, consent, entry/import, reports, replay, and export/restore using original synthetic fixtures. Pin a single supported Node LTS version when scaffolding and verify it against the selected Next.js, Vercel and test-tool versions. [Next.js installation requirements](https://nextjs.org/docs/app/getting-started/installation)
+
+## Production PWA and offline logging
+
+Vercel serves the App Router application from GitHub `main`. Supabase Auth and Postgres remain authoritative, with RLS and private Storage under the authenticated owner. Preview deployments keep their existing isolated configuration. The release health endpoint exposes application version and deployment SHA without querying the database.
+
+The same-origin service worker precaches the marked public offline shell and the static resources it requires. Cache keys include the deployment version, and an update waits for views controlled by the previous worker to close. Authenticated routes, signed URLs, archives and API responses are outside the cache allowlist. The logger shares the existing canonical completed-hand form and routes. Normal online authentication remains required for server writes.
+
+Offline preparation records cash session defaults in an IndexedDB envelope encrypted with an account-scoped AES-GCM key derived from a separate passphrase using PBKDF2. Each authenticated owner can prepare a vault. Sign-out locks it. Each draft carries a stable hand identifier and request identifier. Synchronization checks the current authenticated owner and uses the existing transactional live-hand write and captured session version. A second submission of a confirmed request is idempotent. The app surfaces authorization errors, failures and conflicts and retains the draft for review. It does not queue revisions to server hands or perform offline reporting. See the [operating guide](GETTING_STARTED.md#log-while-temporarily-disconnected).

@@ -26,7 +26,7 @@ async function repo(request: Request) {
   const claims = await client.auth.getClaims();
   if (claims.error || !isUuid(claims.data?.claims.sub))
     throw new ImportError(401, "unauthorized", "Sign in to use Live Poker.");
-  return new LiveRepository(client);
+  return { store: new LiveRepository(client), owner: claims.data.claims.sub };
 }
 function id(value: unknown) {
   if (!isUuid(value))
@@ -38,35 +38,53 @@ function id(value: unknown) {
   return value;
 }
 async function respond(action: () => Promise<unknown>) {
+  const reference = crypto.randomUUID();
+  const finish = (response: Response) => {
+    response.headers.set("X-PokerIQ-Request", reference);
+    return response;
+  };
   try {
-    return responseJson(await action());
+    return finish(responseJson(await action()));
   } catch (error) {
     if (error instanceof RangeError || error instanceof SyntaxError)
-      return responseJson(
-        { message: "Check the entered values and try again." },
-        400,
+      return finish(
+        responseJson(
+          { message: "Check the entered values and try again." },
+          400,
+        ),
       );
-    if (error instanceof ImportError)
-      return responseJson({ message: error.message }, error.status);
-    return responseJson(
-      {
-        message:
-          "Live Poker is temporarily unavailable. Your draft is still available.",
-      },
-      503,
+    if (error instanceof ImportError && error.status < 500)
+      return finish(responseJson({ message: error.message }, error.status));
+    console.error(
+      JSON.stringify({
+        event: "live_poker_unavailable",
+        request: reference,
+        status: 503,
+      }),
+    );
+    return finish(
+      responseJson(
+        {
+          message:
+            "Live Poker is temporarily unavailable. Your draft is still available. Reference " +
+            reference.slice(0, 8) +
+            ".",
+        },
+        503,
+      ),
     );
   }
 }
 export function GET(request: Request) {
   return respond(async () => {
-    const store = await repo(request);
+    const { store } = await repo(request);
     const session = new URL(request.url).searchParams.get("session");
     return session ? store.recent(id(session)) : store.list();
   });
 }
 export function POST(request: Request) {
   return respond(async () => {
-    const store = await repo(request);
+    const { store, owner } = await repo(request);
     if (
       request.headers.get("content-type")?.split(";")[0] !== "application/json"
     )
@@ -74,6 +92,25 @@ export function POST(request: Request) {
     const body = object(
       JSON.parse(new TextDecoder().decode(await boundedBytes(request, 32_768))),
     );
+    if (
+      body.offlineOwner !== undefined &&
+      (body.action !== "save" || body.offlineOwner !== owner)
+    )
+      throw new ImportError(
+        403,
+        "offline_account",
+        "Sign in to the account that owns this offline hand.",
+      );
+    if (body.offlineOwner !== undefined && typeof body.offlineAt !== "string")
+      throw new ImportError(
+        400,
+        "offline_timestamp",
+        "Provide the recorded time for this offline hand.",
+      );
+    const offlineAt =
+      body.offlineOwner === owner && typeof body.offlineAt === "string"
+        ? body.offlineAt
+        : undefined;
     const requestId = id(body.request);
     if (
       body.action === "start" &&
@@ -100,6 +137,7 @@ export function POST(request: Request) {
         id(body.hand),
         body.expected === null ? null : id(body.expected),
         body.values,
+        offlineAt,
       );
     return store.update(session, requestId, version, body);
   });

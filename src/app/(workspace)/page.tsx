@@ -1,3 +1,5 @@
+import { requireIdentity } from "@/application/auth/session";
+import { GettingStarted } from "@/components/workspace/getting-started";
 import { variance, varianceUrl } from "@/application/poker/math/http";
 import { VarianceChart } from "@/components/math/variance";
 import Link from "next/link";
@@ -161,6 +163,10 @@ export default async function Overview({
       },
     );
   const hasActivity = sessions.status.sessions > 0 || Number(h.recorded) > 0;
+  const onboarding =
+    hasActivity || options.sessions.length
+      ? null
+      : (await requireIdentity()).id;
   return (
     <div className="mx-auto min-w-0 max-w-7xl space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
@@ -185,6 +191,7 @@ export default async function Overview({
           </Link>
         </div>
       </header>
+      {onboarding && <GettingStarted owner={onboarding} />}
       <FinanceNav path="/" query={query} />
       <div className="flex flex-col gap-3">
         <div className="order-2 md:order-1">

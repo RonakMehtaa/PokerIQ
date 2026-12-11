@@ -205,6 +205,7 @@ export class LiveRepository {
     handId: string,
     expected: string | null,
     value: unknown,
+    offlineAt?: string,
   ) {
     const session = await this.owned(id);
     const existing = await this.db
@@ -229,6 +230,23 @@ export class LiveRepository {
     }
     let defaults = session.settings;
     let stamp = new Date().toISOString();
+    if (offlineAt !== undefined && !expected) {
+      const time = Date.parse(offlineAt);
+      const started = Date.parse(session.started);
+      if (
+        session.mode !== "cash" ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(offlineAt) ||
+        !Number.isFinite(time) ||
+        time < started ||
+        time > Date.now() + 300000
+      )
+        throw new ImportError(
+          400,
+          "offline_timestamp",
+          "The recorded time is outside the supported session window.",
+        );
+      stamp = new Date(time).toISOString();
+    }
     if (expected) {
       const evidence = await this.db
         .from("live_hand_observations")

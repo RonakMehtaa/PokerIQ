@@ -153,21 +153,26 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await expect(page.getByText("No recorded hands yet.")).toBeVisible();
   await expect(page.getByText("CAD 200.10", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
+  const partialStart = performance.now();
+  await page.getByText("Opponent position (optional)", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Unknown opponent", exact: true })
+    .click();
   await page.getByRole("button", { name: "Call", exact: true }).click();
   await page
     .getByRole("button", { name: "Unknown amount", exact: true })
     .click();
   await page.reload();
   await page.getByRole("button", { name: "Resume draft", exact: true }).click();
-  await expect(timeline).toContainText("Hero — Call · amount unknown");
-  await page.route("**/api/live-poker", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
+  await expect(timeline).toContainText(
+    "Unknown opponent — Call · amount unknown",
   );
+  await page.context().setOffline(true);
   await page
     .getByRole("button", { name: "Save incomplete hand", exact: true })
     .click();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
-  await page.unroute("**/api/live-poker");
+  await page.context().setOffline(false);
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByRole("status")).toContainText("1 recorded");
   await page.getByText("Hand actions", { exact: true }).click();
@@ -175,6 +180,24 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     .getByRole("button", { name: "Edit hand", exact: true })
     .first()
     .click();
+  await page
+    .getByRole("button", { name: "Edit action 1", exact: true })
+    .click();
+  await page.getByText("Opponent position (optional)", { exact: true }).click();
+  await page.getByRole("button", { name: "BB", exact: true }).last().click();
+  await page
+    .getByRole("button", { name: "Custom amount", exact: true })
+    .click();
+  await page.getByLabel("Additional amount").fill("12");
+  await page
+    .getByRole("button", { name: "Update action", exact: true })
+    .click();
+  await expect(timeline).toContainText("BB — Call $12");
+  console.log(
+    "M10 scenarios C/E, including reload and simulated save failure",
+    Math.round(performance.now() - partialStart),
+    "ms automated",
+  );
   await page.getByRole("button", { name: "Lost", exact: true }).click();
   await page
     .getByText("Stack, net result, notes and tags", { exact: true })

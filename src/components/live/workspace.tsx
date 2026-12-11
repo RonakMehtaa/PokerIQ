@@ -15,6 +15,7 @@ import {
   type RecentHand,
 } from "@/application/poker/live/model";
 import { Field, Notes, Select, Tap, primary } from "./controls";
+import { OfflineSetup } from "@/components/pwa/offline-setup";
 import { Logger } from "./logger";
 import { HandActions } from "@/components/library/hand-actions";
 
@@ -315,8 +316,17 @@ export function LiveWorkspace({
       {sessions === null && !error && (
         <p className="text-sm text-muted-foreground">Loading sessions…</p>
       )}
+      {session?.mode === "cash" && session.ended === null && !entry && (
+        <OfflineSetup owner={owner} session={session} />
+      )}
       {session && entry ? (
         <div className="space-y-2 min-w-0">
+          <a
+            className="inline-flex min-h-11 items-center text-sm text-primary underline"
+            href="/offline-logger"
+          >
+            Open offline logger
+          </a>
           {entry.pending && !busy && (
             <div className="flex flex-wrap gap-2">
               <Tap className={primary} onClick={() => save(false, false)}>
