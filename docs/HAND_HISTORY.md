@@ -40,9 +40,9 @@ Run the representative six-fixture benchmark with `npm exec -- vitest bench --ru
 
 ## Transactional import
 
-Import Data accepts up to four UTF-8 `.txt` files totaling 4 MiB. Each file is limited to 1 MiB and 100 records. The parser still applies its individual record and line limits. Archives and binary input are rejected. The app stores the source ownership and completed-hand attestation with the artifact. Format checks and scope are described in [platform compliance](PLATFORM_COMPLIANCE.md).
+Import Data accepts UTF-8 hand histories and bounded ZIPs containing supported text histories. See [large-import limits and workflows](LARGE_IMPORTS.md). The parser still applies individual record and line limits. The app stores the source ownership and completed-hand attestation with the artifact. Format checks and scope are described in [platform compliance](PLATFORM_COMPLIANCE.md).
 
-An authenticated upload stages an immutable private object at an owner-specific SHA-256 path. The server downloads it and verifies size and SHA-256 before attaching it to the batch. Original downloads use an authenticated same-origin endpoint that checks the file and returns a private, plain-text attachment. The bucket has no public reads or overwrite policy. Uploads interrupted after Storage commit can be reattached by selecting the same local file.
+An authenticated upload stages an immutable private object at an owner-specific SHA-256 path. The server verifies the size and checksum over a stream before recording byte checkpoints. Original downloads use an authenticated endpoint that returns a private attachment. Larger originals use a short-lived signed download. The bucket has no public reads or overwrite policy. Uploads interrupted after Storage commit can be reattached by selecting the same local file.
 
 The browser issues bounded processing requests with up to 12 records per request. Each hand uses one invoker transaction to resolve identities, persist evidence, seal the revision, and update the active pointer and batch checkpoint. No worker continues after the browser stops making requests. Resume reloads verified bytes and starts at the saved offset. The recent history view shows 20 batches and up to 20 diagnostic entries per affected record.
 

@@ -323,8 +323,10 @@ test("rejects unsupported file input, checks attestation, and reports invalid UT
     mimeType: "application/zip",
     buffer: Buffer.from("PK"),
   });
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Import files", exact: true }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "plain-text" }),
+    page.getByRole("alert").filter({ hasText: "ZIP" }),
   ).toBeVisible();
   const bad = Buffer.from([0xc0, 0xaf]);
   const id = await start(page.request, bad, "encoding.txt");
@@ -372,4 +374,262 @@ test("times one representative 60-hand end-to-end batch", async ({ page }) => {
   console.log(
     `M3.2 benchmark: 60 hands, ${data.length} bytes, ${elapsed.toFixed(2)} s, ${(60 / elapsed).toFixed(1)} hands/s`,
   );
+});
+
+test("imports a 5,000-hand direct upload, resumes, repeats and merges overlaps", async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.skip(process.env.POKERIQ_LARGE_IMPORT_BENCHMARK !== "1");
+  test.setTimeout(1_200_000);
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    const workspace = await context.newPage();
+    await registerTestUser(workspace, request, testEmail());
+    const key = "m11-" + randomUUID();
+    const make = (from: number) =>
+      Buffer.from(
+        Array.from({ length: 5000 }, (_, i) =>
+          walk(key + "-" + (from + i)),
+        ).join(""),
+      );
+    const original = make(0);
+    async function stage(data: Buffer, label: string) {
+      const id = await start(workspace.request, data, label);
+      const base = api + "/" + id + "?file=0";
+      const existing = await workspace.request.post(base + "&action=verify", {
+        headers: { origin },
+      });
+      if (existing.ok()) {
+        expect(
+          ((await existing.json()) as BatchSummary).files[0].detected,
+        ).toBe(5000);
+        return id;
+      }
+      expect(existing.status()).toBe(404);
+      const handle = (await (
+        await assertOk(
+          await workspace.request.post(base + "&action=upload", {
+            headers: { origin },
+          }),
+        )
+      ).json()) as { url: string };
+      const put = await workspace.request.put(handle.url, {
+        headers: { "Content-Type": "text/plain" },
+        data,
+      });
+      if (!put.ok()) expect([400, 409]).toContain(put.status());
+      const verified = (await (
+        await assertOk(
+          await workspace.request.post(base + "&action=verify", {
+            headers: { origin },
+          }),
+        )
+      ).json()) as BatchSummary;
+      expect(verified.files[0].detected).toBe(5000);
+      return id;
+    }
+    async function finish(id: string) {
+      let finished: BatchSummary;
+      do {
+        finished = await step(workspace.request, id);
+      } while (finished.files[0].status === "processing");
+      return finished.files[0];
+    }
+    const started = performance.now();
+    const initial = await stage(original, "large-original.txt");
+    for (let i = 0; i < 4; i++) await step(workspace.request, initial);
+    await workspace.goto("/import-data");
+    await workspace.reload();
+    const checkpoint = (await (
+      await assertOk(await workspace.request.get(api + "/" + initial))
+    ).json()) as BatchSummary;
+    expect(checkpoint.files[0].processed).toBe(48);
+    expect((await finish(initial)).counts.accepted).toBe(5000);
+    console.log(
+      "M11 5,000-hand import",
+      original.length,
+      "bytes",
+      Math.round(performance.now() - started),
+      "ms",
+    );
+    const repeated = await stage(original, "large-repeat.txt");
+    expect((await finish(repeated)).counts.duplicate).toBe(5000);
+    const overlap = await stage(make(2000), "large-overlap.txt");
+    expect((await finish(overlap)).counts).toMatchObject({
+      accepted: 2000,
+      duplicate: 3000,
+    });
+    const counts = (await (
+      await assertOk(await workspace.request.get("/api/poker-data"))
+    ).json()) as { counts: Record<string, number> };
+    expect(counts.counts["Imported hands"]).toBe(7000);
+    expect((await page.request.get(api + "/" + initial)).status()).toBe(404);
+  } finally {
+    await context.close();
+  }
+});
+
+test("ZIP imports preserve shared hands and reset only the confirmed owner", async ({
+  browser,
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    const workspace = await context.newPage();
+    await registerTestUser(workspace, request, testEmail());
+    const { ZipFile } = await import("yazl");
+    const key = randomUUID();
+    const archive = new ZipFile();
+    archive.addBuffer(Buffer.from(walk(key + "-1")), "2026/first.txt");
+    archive.addBuffer(Buffer.from(walk(key + "-2")), "2026/second.txt");
+    const chunks: Buffer[] = [];
+    const bytes = (async () => {
+      for await (const chunk of archive.outputStream)
+        chunks.push(Buffer.from(chunk));
+      return Buffer.concat(chunks);
+    })();
+    archive.end();
+    await workspace.goto("/import-data");
+    await workspace.getByLabel("Hand history files").setInputFiles({
+      name: "history.zip",
+      mimeType: "application/zip",
+      buffer: await bytes,
+    });
+    await workspace.getByRole("checkbox").check();
+    await workspace
+      .getByRole("button", { name: "Import files", exact: true })
+      .click();
+    await expect(
+      workspace
+        .getByLabel("Import summary")
+        .getByText("Completed", { exact: false }),
+    ).toBeVisible();
+    const batches = (await (
+      await assertOk(await workspace.request.get(api))
+    ).json()) as BatchSummary[];
+    const shared = Buffer.from(walk(key + "-2"));
+    const second = await start(workspace.request, shared);
+    await upload(workspace.request, second, shared);
+    expect(
+      (await complete(workspace.request, second)).files[0].counts.duplicate,
+    ).toBe(1);
+    const dataApi = "/api/poker-data";
+    type Operation = { phase: string };
+    async function remove(scope: string, target: string | null) {
+      const response = await assertOk(
+        await workspace.request.post(dataApi, {
+          headers: { origin },
+          data: { action: "preview", scope, target },
+        }),
+      );
+      const { preview } = (await response.json()) as { preview: object };
+      const body = {
+        action: "start",
+        scope,
+        target,
+        impact: preview,
+        confirmation:
+          scope === "reset" ? "RESET MY POKER DATA" : "DELETE POKER DATA",
+      };
+      const started = (await (
+        await assertOk(
+          await workspace.request.post(dataApi, {
+            headers: { origin },
+            data: body,
+          }),
+        )
+      ).json()) as { id: string };
+      expect(
+        (
+          await page.request.post(dataApi, {
+            headers: { origin },
+            data: { action: "step", id: started.id },
+          })
+        ).status(),
+      ).toBe(404);
+      let operation: Operation;
+      do {
+        const advance = await assertOk(
+          await workspace.request.post(dataApi, {
+            headers: { origin },
+            data: { action: "step", id: started.id },
+          }),
+        );
+        operation = ((await advance.json()) as { operation: Operation })
+          .operation;
+      } while (operation.phase !== "complete");
+    }
+    await remove("import", batches[0].id);
+    const overview = async () =>
+      (await (await assertOk(await workspace.request.get(dataApi))).json()) as {
+        counts: Record<string, number>;
+      };
+    expect((await overview()).counts["Imported hands"]).toBe(1);
+    await remove("reset", null);
+    const empty = await overview();
+    expect(empty.counts["Imported hands"]).toBe(0);
+    expect(empty.counts["Original artifacts"]).toBe(0);
+    expect(empty.counts["Player identities"]).toBe(0);
+    expect((await workspace.request.get(api + "/" + second)).status()).toBe(
+      404,
+    );
+    await workspace.goto("/settings");
+    await expect(
+      workspace.getByRole("heading", { name: "Manage poker records" }),
+    ).toBeVisible();
+    const reimport = await start(workspace.request, shared);
+    await upload(workspace.request, reimport, shared);
+    expect(
+      (await complete(workspace.request, reimport)).files[0].counts.accepted,
+    ).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("uploads an original over the TUS threshold and derives evidence", async ({
+  page,
+}) => {
+  const original = Buffer.concat([
+    Buffer.alloc(7 * 1024 * 1024, 10),
+    Buffer.from(walk("tus-" + randomUUID())),
+  ]);
+  let patched = false;
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      request.url().includes("/upload/resumable/")
+    )
+      patched = true;
+  });
+  await page.goto("/import-data");
+  await page
+    .getByLabel("Hand history files")
+    .setInputFiles({
+      name: "large-tus.txt",
+      mimeType: "text/plain",
+      buffer: original,
+    });
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Import files", exact: true }).click();
+  await expect(page.getByLabel("Import summary")).toContainText("Completed", {
+    timeout: 30_000,
+  });
+  expect(patched).toBe(true);
+  const result = (await (
+    await assertOk(await page.request.get(api))
+  ).json()) as BatchSummary[];
+  const finished = result.find(
+    (batch) => batch.files[0]?.name === "large-tus.txt",
+  );
+  expect(finished?.derivation).toBe("ready");
+  expect(finished?.files[0].counts.accepted).toBe(1);
 });

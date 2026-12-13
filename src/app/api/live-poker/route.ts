@@ -1,5 +1,6 @@
 import { getAuthConfig } from "@/data/supabase/config";
 import { createSupabaseServerClient } from "@/data/supabase/server";
+import type { PokerClient } from "@/data/supabase/hand-repository";
 import { LiveRepository } from "@/data/supabase/live-repository";
 import { boundedBytes, responseJson } from "@/application/poker/imports/http";
 import { ImportError, isUuid } from "@/application/poker/imports/model";
@@ -26,7 +27,19 @@ async function repo(request: Request) {
   const claims = await client.auth.getClaims();
   if (claims.error || !isUuid(claims.data?.claims.sub))
     throw new ImportError(401, "unauthorized", "Sign in to use Live Poker.");
-  return { store: new LiveRepository(client), owner: claims.data.claims.sub };
+  return {
+    store: new LiveRepository(client),
+    owner: claims.data.claims.sub,
+    client,
+  };
+}
+async function offlineGeneration(client: PokerClient) {
+  const { data, error } = await client
+    .from("poker_data_generations")
+    .select("generation")
+    .maybeSingle();
+  if (error) throw error;
+  return data?.generation ?? null;
 }
 function id(value: unknown) {
   if (!isUuid(value))
@@ -77,14 +90,17 @@ async function respond(action: () => Promise<unknown>) {
 }
 export function GET(request: Request) {
   return respond(async () => {
-    const { store } = await repo(request);
-    const session = new URL(request.url).searchParams.get("session");
+    const { store, client } = await repo(request);
+    const query = new URL(request.url).searchParams;
+    if (query.get("offline") === "1")
+      return { generation: await offlineGeneration(client) };
+    const session = query.get("session");
     return session ? store.recent(id(session)) : store.list();
   });
 }
 export function POST(request: Request) {
   return respond(async () => {
-    const { store, owner } = await repo(request);
+    const { store, owner, client } = await repo(request);
     if (
       request.headers.get("content-type")?.split(";")[0] !== "application/json"
     )
@@ -106,6 +122,15 @@ export function POST(request: Request) {
         400,
         "offline_timestamp",
         "Provide the recorded time for this offline hand.",
+      );
+    if (
+      body.offlineOwner !== undefined &&
+      (body.offlineGeneration ?? null) !== (await offlineGeneration(client))
+    )
+      throw new ImportError(
+        409,
+        "offline_generation",
+        "This draft predates the account reset. Export it for review.",
       );
     const offlineAt =
       body.offlineOwner === owner && typeof body.offlineAt === "string"

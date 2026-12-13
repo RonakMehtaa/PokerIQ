@@ -17,7 +17,7 @@ export const historyLimits = {
   linesPerRecord: 1_024,
   lineBytes: 8_192,
 } as const;
-const adapters = [interchangeAdapter, pokerCraftAdapter];
+export const historyAdapters = [interchangeAdapter, pokerCraftAdapter];
 const encoder = new TextEncoder();
 
 function inputIssue(code: string, message: string): ValidationIssue {
@@ -26,7 +26,8 @@ function inputIssue(code: string, message: string): ValidationIssue {
 
 export function parseHistory(
   input: Uint8Array,
-  registry: readonly HandHistoryAdapter[] = adapters,
+  registry: readonly HandHistoryAdapter[] = historyAdapters,
+  baseOffset = 0,
 ): { records: ParsedRecord[]; diagnostics: ValidationIssue[] } {
   const records: ParsedRecord[] = [];
   const diagnostics: ValidationIssue[] = [];
@@ -48,7 +49,7 @@ export function parseHistory(
       ],
     };
   }
-  let offset = 0;
+  let offset = baseOffset;
   let start: number | null = null;
   let lines: SourceLine[] = [];
   let adapter: HandHistoryAdapter | undefined;
@@ -62,7 +63,7 @@ export function parseHistory(
         byteFrom: start,
         byteTo: end,
       },
-      raw: input.slice(start, end),
+      raw: input.slice(start - baseOffset, end - baseOffset),
       lines,
     };
     let result;

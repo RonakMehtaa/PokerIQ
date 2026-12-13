@@ -1,10 +1,15 @@
 import type { ValidationIssue } from "@/domain/poker/hand";
 
 export const importLimits = {
-  fileBytes: 1_048_576,
-  files: 4,
-  batchBytes: 4_194_304,
-  recordsPerFile: 100,
+  legacyUploadBytes: 1_048_576,
+  fileBytes: 12 * 1024 * 1024,
+  files: 20,
+  batchBytes: 100 * 1024 * 1024,
+  recordsPerFile: 50_000,
+  recordsPerBatch: 100_000,
+  zipEntries: 60,
+  expandedZipBytes: 40 * 1024 * 1024,
+  windowBytes: 768 * 1024,
   recordsPerStep: 12,
 };
 export const importStatus = [
@@ -44,6 +49,7 @@ export type FileDiagnostic = {
 export type BatchSummary = {
   id: string;
   createdAt: string;
+  derivation?: "core" | "advanced" | "all-in" | "ready";
   status: BatchStatus;
   files: FileSummary[];
 };

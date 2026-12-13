@@ -33,10 +33,24 @@ export function OfflineSetup({
           "The offline shell is still being installed. Stay connected, reload Live Poker, and try again.",
         );
       const prior = await envelope(owner);
-      const snapshot = sessionSnapshot(session);
+      const response = await fetch("/api/live-poker?offline=1", {
+        cache: "no-store",
+      });
+      if (!response.ok)
+        throw new Error(
+          "Sign in to prepare the current account for offline logging.",
+        );
+      const { generation } = (await response.json()) as {
+        generation: string | null;
+      };
+      const snapshot = { ...sessionSnapshot(session), generation };
       if (prior) {
         const open = await unlockVault(owner, passphrase);
-        if (open.value.working && open.value.session.id !== session.id)
+        if (
+          open.value.working &&
+          (open.value.session.id !== session.id ||
+            (open.value.session.generation ?? null) !== generation)
+        )
           throw new Error(
             "Finish or clear the working draft in the offline logger before switching its session.",
           );

@@ -13,6 +13,7 @@ import {
   type FileManifest,
   type FileSummary,
 } from "@/application/poker/imports/model";
+import { uploadOriginal, type UploadHandle } from "./storage-upload";
 import { cn } from "@/lib/utils";
 
 function Button({
@@ -53,7 +54,7 @@ const fileIssues: Record<string, string> = {
   invalid_utf8: "This file is not valid UTF-8.",
   binary_input: "Compressed and binary files are unsupported.",
   empty_input: "This file contains no hand history records.",
-  record_count_limit: "This file exceeds 100 hand records.",
+  record_count_limit: `This file exceeds ${importLimits.recordsPerFile.toLocaleString("en-US")} hand records.`,
 };
 const formatLabels: Record<string, string> = {
   "pokeriq-interchange": "PokerIQ interchange",
@@ -72,14 +73,24 @@ const dateLabel = (time: string) =>
     timeStyle: "short",
   });
 
+class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...options, cache: "no-store" });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new Error(
+    throw new RequestError(
       typeof error?.message === "string"
         ? error.message
         : "The import request could not be completed.",
+      response.status,
     );
   }
   return response.json() as Promise<T>;
@@ -130,6 +141,12 @@ function totals(files: FileSummary[]) {
 export function ImportWorkspace() {
   const input = useRef<HTMLInputElement>(null);
   const requestId = useRef<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const [stage, setStage] = useState("");
+  const [uploaded, setUploaded] = useState(0);
+  const [uploadSize, setUploadSize] = useState(0);
+  const [derivation, setDerivation] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [attested, setAttested] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -154,17 +171,36 @@ export function ImportWorkspace() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!busy) return;
+    const start = performance.now();
+    const timer = setInterval(
+      () => setElapsed(Math.floor((performance.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [busy]);
+
   function choose(list: FileList | null) {
     if (!list?.length || busy) return;
     const selected = Array.from(list);
     try {
       if (selected.length > importLimits.files)
-        throw new Error("Choose up to four files at a time.");
+        throw new Error(`Choose up to ${importLimits.files} files at a time.`);
       for (const file of selected) {
-        safeFileName(file.name);
+        if (!/\.zip$/i.test(file.name)) safeFileName(file.name);
         if (file.size === 0 || file.size > importLimits.fileBytes)
-          throw new Error("Each file must be between 1 byte and 1 MiB.");
+          throw new Error(
+            `Each file must be between 1 byte and ${sizeLabel(importLimits.fileBytes)}.`,
+          );
       }
+      if (
+        selected.reduce((sum, file) => sum + file.size, 0) >
+        importLimits.batchBytes
+      )
+        throw new Error(
+          `Choose at most ${sizeLabel(importLimits.batchBytes)} per batch.`,
+        );
       setFiles(selected);
       requestId.current = null;
       setError("");
@@ -178,14 +214,41 @@ export function ImportWorkspace() {
   }
 
   async function run(previous?: BatchSummary) {
+    const task = new AbortController();
+    controller.current = task;
+    setElapsed(0);
+    setDerivation(0);
+    setStage("Preparing files");
     setBusy(true);
     setError("");
     setDetail(null);
     let batch = previous;
     try {
-      const selected = await Promise.all(
-        files.map(async (file) => ({ file, manifest: await manifest(file) })),
-      );
+      const selected: { file: File; manifest: FileManifest }[] = [];
+      let expanded = 0;
+      let fromZip = 0;
+      for (const file of files) {
+        task.signal.throwIfAborted();
+        const zip = /\.zip$/i.test(file.name);
+        const entries = zip
+          ? await (
+              await import("./zip-files")
+            ).unpackHistories(file, task.signal)
+          : [file];
+        for (const entry of entries) {
+          expanded += entry.size;
+          if (zip) fromZip += entry.size;
+          if (
+            selected.length >= importLimits.files ||
+            expanded > importLimits.batchBytes ||
+            fromZip > importLimits.expandedZipBytes
+          )
+            throw new Error(
+              "The expanded text files exceed the import batch limits.",
+            );
+          selected.push({ file: entry, manifest: await manifest(entry) });
+        }
+      }
       if (!batch) {
         requestId.current ??= crypto.randomUUID();
         batch = await request<BatchSummary>(endpoint, {
@@ -203,22 +266,64 @@ export function ImportWorkspace() {
       for (const pending of batch.files.filter(
         (file) => file.status === "pending",
       )) {
-        const matching = selected.find(
-          (item) =>
-            item.manifest.sha256 === pending.sha256 &&
-            item.manifest.size === pending.size,
-        );
-        if (!matching) continue;
-        batch = await request<BatchSummary>(path + "?file=" + pending.index, {
-          method: "PUT",
-          headers: { "Content-Type": "text/plain" },
-          body: matching.file,
-        });
+        task.signal.throwIfAborted();
+        const selector = "?file=" + pending.index;
+        try {
+          batch = await request<BatchSummary>(
+            path + selector + "&action=verify",
+            { method: "POST" },
+          );
+        } catch (failure) {
+          if (!(failure instanceof RequestError && failure.status === 404))
+            throw failure;
+          const matching = selected.find(
+            (item) =>
+              item.manifest.sha256 === pending.sha256 &&
+              item.manifest.size === pending.size,
+          );
+          if (!matching) continue;
+          setStage("Uploading " + pending.name);
+          setUploaded(0);
+          setUploadSize(pending.size);
+          const handle = await request<UploadHandle>(
+            path + selector + "&action=upload",
+            { method: "POST" },
+          );
+          try {
+            await uploadOriginal(
+              handle,
+              matching.file,
+              task.signal,
+              setUploaded,
+            );
+          } catch (uploadError) {
+            task.signal.throwIfAborted();
+            // Another tab or batch may have completed this immutable object.
+            try {
+              batch = await request<BatchSummary>(
+                path + selector + "&action=verify",
+                { method: "POST" },
+              );
+              setActive(batch);
+              continue;
+            } catch {
+              throw uploadError;
+            }
+          }
+          setStage("Verifying " + pending.name);
+          batch = await request<BatchSummary>(
+            path + selector + "&action=verify",
+            { method: "POST" },
+          );
+        }
         setActive(batch);
       }
       // Each response commits its checkpoint. Reloading or closing the tab stops
       // future requests, and the history row can continue from the saved offset.
+      setUploadSize(0);
+      setStage("Parsing and importing hands");
       while (batch.files.some((file) => file.status === "processing")) {
+        task.signal.throwIfAborted();
         batch = await request<BatchSummary>(path, { method: "POST" });
         setActive(batch);
       }
@@ -231,6 +336,26 @@ export function ImportWorkspace() {
         setFiles([]);
         setAttested(false);
       }
+      while (
+        batch.derivation &&
+        batch.derivation !== "ready" &&
+        !batch.files.some(
+          (file) => file.status === "pending" || file.status === "processing",
+        )
+      ) {
+        task.signal.throwIfAborted();
+        setStage(
+          batch.derivation === "all-in"
+            ? "Deriving all-in adjustments"
+            : "Deriving " + batch.derivation + " statistics",
+        );
+        const result: { batch: BatchSummary; saved: number; failed: number } =
+          await request(path + "?action=derive", { method: "POST" });
+        batch = result.batch;
+        setActive(batch);
+        setDerivation((count) => count + result.saved);
+      }
+      setStage("");
       const completed = await request<BatchDetail>(path);
       setDetail(completed);
     } catch (failure) {
@@ -248,6 +373,7 @@ export function ImportWorkspace() {
           ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         );
       }
+      controller.current = null;
       setBusy(false);
     }
   }
@@ -296,12 +422,14 @@ export function ImportWorkspace() {
             )}
           >
             <Upload size={22} className="text-primary" aria-hidden="true" />
-            <p className="text-sm font-medium">Drag and drop .txt files here</p>
+            <p className="text-sm font-medium">
+              Drag and drop .txt or .zip files here
+            </p>
             <input
               ref={input}
               type="file"
               multiple
-              accept=".txt,text/plain"
+              accept=".txt,text/plain,.zip,application/zip"
               className="sr-only"
               tabIndex={-1}
               aria-label="Hand history files"
@@ -357,6 +485,12 @@ export function ImportWorkspace() {
               ))}
             </ul>
           )}
+          {files.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {files.length} selected ·{" "}
+              {sizeLabel(files.reduce((n, file) => n + file.size, 0))}
+            </p>
+          )}
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -378,6 +512,19 @@ export function ImportWorkspace() {
             >
               {busy ? "Processing…" : "Import files"}
             </Button>
+            {busy && (
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() =>
+                  controller.current?.abort(
+                    new Error("Paused. Resume from import history."),
+                  )
+                }
+              >
+                Pause
+              </Button>
+            )}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -392,8 +539,16 @@ export function ImportWorkspace() {
             and tournament text.
           </p>
           <p className="text-sm text-muted-foreground">
-            UTF-8 .txt files only. Up to 4 files, 1 MiB and 100 hands per file,
-            with a 4 MiB batch limit.
+            UTF-8 .txt files. Up to {importLimits.files} files,{" "}
+            {sizeLabel(importLimits.fileBytes)} and{" "}
+            {importLimits.recordsPerFile.toLocaleString("en-US")} hands per
+            file. Each batch can contain {sizeLabel(importLimits.batchBytes)}{" "}
+            and {importLimits.recordsPerBatch.toLocaleString("en-US")} hands.
+            ZIP expansion is limited to{" "}
+            {sizeLabel(importLimits.expandedZipBytes)} of UTF-8 text entries.
+            PokerIQ keeps the exact text entry bytes. Restore portable backups
+            from Settings. Keep this page open during processing, or resume it
+            from import history.
           </p>
           {active && counts && (
             <div
@@ -410,8 +565,16 @@ export function ImportWorkspace() {
                       : "",
                 )}
               >
-                {labels[active.status]}
+                {stage || labels[active.status]}
               </p>
+              {uploadSize > 0 && (
+                <progress
+                  className="w-full accent-primary"
+                  aria-label="Upload progress"
+                  value={uploaded}
+                  max={uploadSize}
+                />
+              )}
               <progress
                 className="w-full accent-primary"
                 aria-label="Import progress"
@@ -420,7 +583,13 @@ export function ImportWorkspace() {
               />
               <p className="text-xs text-muted-foreground tabular-nums">
                 {counts.processedFiles}/{active.files.length} files processed ·{" "}
-                {counts.processed}/{counts.detected} hands checked
+                {counts.processed}/{counts.detected} hands checked ·{" "}
+                {counts.imported} imported · {counts.duplicate} duplicates ·{" "}
+                {counts.conflict} conflicts · {counts.partial} partial ·{" "}
+                {counts.rejected + counts.unsupported} rejected
+              </p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {elapsed}s elapsed · {derivation} statistics calculations saved
               </p>
             </div>
           )}
@@ -513,7 +682,9 @@ export function ImportWorkspace() {
                           Details
                         </Button>
                         {(file.status === "pending" ||
-                          file.status === "processing") && (
+                          file.status === "processing" ||
+                          (batch.derivation &&
+                            batch.derivation !== "ready")) && (
                           <Button
                             type="button"
                             size="sm"

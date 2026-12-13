@@ -44,6 +44,7 @@ async function publish(row: Submission, owner: string) {
         action: "save",
         offlineOwner: owner,
         offlineAt: row.occurred,
+        offlineGeneration: row.generation,
         session: row.session,
         version: row.version,
         request: row.request,
@@ -69,7 +70,7 @@ async function publish(row: Submission, owner: string) {
       response.status === 401 || response.status === 403
         ? "Sign back in to the account that owns this vault."
         : response.status === 404 || response.status === 409
-          ? "The original session was closed, removed, or changed. Export this pending hand for manual recovery."
+          ? "The original session was closed, removed, or changed, or the account was reset. Export this pending hand for manual recovery."
           : response.status === 400
             ? "The server could not validate this draft. Export it for review."
             : "The server did not confirm the save. Retry with the same submission.";

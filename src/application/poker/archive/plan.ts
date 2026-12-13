@@ -38,7 +38,12 @@ function* units(archive: Archive): Generator<Unit> {
     const bytes = originals.get(String(row.content_sha256));
     yield {
       kind: "source_artifacts",
-      row: bytes ? { ...row, _bytes: bytes.toString("hex") } : row,
+      row:
+        bytes && bytes.length > MiB
+          ? { ...row, _storage_size: bytes.length }
+          : bytes
+            ? { ...row, _bytes: bytes.toString("hex") }
+            : row,
     };
   }
   const details = grouped(data, "live_session_details", "session_id");

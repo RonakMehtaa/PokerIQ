@@ -18,6 +18,7 @@ export type OfflineSession = {
   id: string;
   version: number;
   started: string;
+  generation?: string | null;
   defaults: LiveSettings;
 };
 export type Working = { hand: string; draft: LiveDraft; editing?: string };
@@ -27,6 +28,7 @@ export type Submission = {
   session: string;
   version: number;
   occurred: string;
+  generation?: string | null;
   defaults: LiveSettings;
   draft: LiveDraft;
   phase: Exclude<Phase, "synchronized">;
@@ -78,6 +80,7 @@ export function prepareSubmission(
     session: vault.session.id,
     version: vault.session.version,
     occurred,
+    generation: vault.session.generation,
     defaults: vault.session.defaults,
     draft: {
       ...entry.draft,

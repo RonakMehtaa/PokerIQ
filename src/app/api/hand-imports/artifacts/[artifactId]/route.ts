@@ -12,7 +12,18 @@ export function GET(
 ) {
   return importResponse(async () => {
     const { repo } = await importContext(request);
-    const original = await repo.artifact(routeId((await params).artifactId));
+    const id = routeId((await params).artifactId);
+    const direct = await repo.downloadLink(id);
+    if (direct)
+      return new Response(null, {
+        status: 303,
+        headers: {
+          ...noStore,
+          Location: direct,
+          "Referrer-Policy": "no-referrer",
+        },
+      });
+    const original = await repo.artifact(id);
     return new Response(Buffer.from(original.bytes), {
       headers: {
         ...noStore,

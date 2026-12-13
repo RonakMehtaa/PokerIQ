@@ -31,7 +31,12 @@ export async function importContext(request: Request) {
       "Sign in to import hand histories.",
     );
   const repo = new SupabaseImportRepository(supabase, result.data.claims.sub);
-  return { repo, service: new HandImportService(repo) };
+  return {
+    repo,
+    service: new HandImportService(repo),
+    supabase,
+    owner: result.data.claims.sub,
+  };
 }
 
 export async function boundedBytes(

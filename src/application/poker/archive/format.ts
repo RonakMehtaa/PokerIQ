@@ -1,3 +1,4 @@
+import { importLimits } from "@/application/poker/imports/model";
 import { createHash } from "node:crypto";
 import { fromBuffer, type Entry, type ZipFile } from "yauzl";
 import { ZipFile as ZipWriter } from "yazl";
@@ -294,7 +295,7 @@ export async function createArchive(
     if (
       !checksum.test(hash) ||
       !bytes.length ||
-      bytes.length > MiB ||
+      bytes.length > importLimits.fileBytes ||
       sha256(bytes) !== hash
     )
       throw problem(
@@ -465,7 +466,7 @@ export async function readArchive(bytes: Buffer): Promise<Archive> {
         entry.uncompressedSize >
           Math.max(64 * 1024, entry.compressedSize * 300) ||
         ((path === "manifest.json" || path.startsWith("artifacts/")) &&
-          entry.uncompressedSize > MiB)
+          entry.uncompressedSize > importLimits.fileBytes)
       )
         throw limit();
       entries.set(path, entry);

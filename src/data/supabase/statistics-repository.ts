@@ -345,73 +345,66 @@ export class StatisticsRepository {
       ];
     });
   }
-  async advance(limit = 8, advanced = false) {
+  async advance(limit = 8, advanced = false, batch?: string) {
     const version = advanced ? advancedVersion : coreVersion;
+    const args = { p_version: version, p_limit: limit };
     const candidates = check(
-      await this.db.rpc("statistics_pending", {
+      batch
+        ? await this.db.rpc("import_statistics_pending", {
+            ...args,
+            p_batch: batch,
+          })
+        : await this.db.rpc("statistics_pending", args),
+    );
+    const graphs = await new SupabaseHandRepository(this.db).graphs(
+      candidates.map((candidate) => candidate.revision_id),
+    );
+    const work = candidates.flatMap<{
+      revision: string;
+      rows: unknown[];
+      issue: string | null;
+    }>((candidate) => {
+      const hand = graphs.get(candidate.revision_id);
+      if (!hand) return [];
+      try {
+        const coverage =
+          coverageKinds.find((k) => k === candidate.coverage) ?? "invalid";
+        const input = buildRevisionInput(
+          candidate.revision_id,
+          hand,
+          coverage,
+          candidate.observed_metadata,
+          candidate.observation,
+        );
+        return [
+          {
+            revision: candidate.revision_id,
+            rows: advanced
+              ? extractAdvancedEvidence(input)
+              : extractEvidence(input),
+            issue: null,
+          },
+        ];
+      } catch {
+        return [
+          {
+            revision: candidate.revision_id,
+            rows: [],
+            issue: "derivation_failed",
+          },
+        ];
+      }
+    });
+    const saved = check(
+      await this.db.rpc("persist_import_statistics_window", {
         p_version: version,
-        p_limit: limit,
+        p_work: jsonEvidence(work),
       }),
     );
-    const reader = new SupabaseHandRepository(this.db);
-    const deadline = performance.now() + 10_000;
-    let saved = 0,
-      failed = 0;
-    for (
-      let i = 0;
-      i < candidates.length && performance.now() < deadline;
-      i += 3
-    ) {
-      const results = await Promise.all(
-        candidates.slice(i, i + 3).map(async (candidate) => {
-          const args = {
-            p_revision: candidate.revision_id,
-            p_version: version,
-          };
-          try {
-            const hand = await reader.findRevision(
-              candidate.hand_id,
-              candidate.revision_id,
-            );
-            if (!hand) return "skipped";
-            const coverage =
-              coverageKinds.find((k) => k === candidate.coverage) ?? "invalid";
-            const input = buildRevisionInput(
-              candidate.revision_id,
-              hand,
-              coverage,
-              candidate.observed_metadata,
-              candidate.observation,
-            );
-            const rows = advanced
-              ? extractAdvancedEvidence(input)
-              : extractEvidence(input);
-            const result = await this.db.rpc("persist_core_statistics", {
-              ...args,
-              p_rows: jsonEvidence(rows),
-            });
-            if (result.error)
-              throw new Error("Evidence persistence interrupted");
-            return "saved";
-          } catch {
-            const outcome = await this.db.rpc("persist_core_statistics", {
-              ...args,
-              p_rows: [],
-              p_issue: "derivation_failed",
-            });
-            // A deletion racing the read/write leaves no stale marker behind.
-            if (
-              outcome.error?.code === "42501" ||
-              outcome.error?.code === "23503"
-            )
-              return "skipped";
-            return "failed";
-          }
-        }),
-      );
-      saved += results.filter((status) => status === "saved").length;
-      failed += results.filter((status) => status === "failed").length;
-    }
-    return { saved, failed };
+    return {
+      saved,
+      failed: work.filter((row) => row.issue !== null).length,
+      pending: candidates.length,
+    };
   }
 }

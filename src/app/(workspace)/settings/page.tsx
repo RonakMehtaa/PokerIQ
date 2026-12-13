@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireIdentity } from "@/application/auth/session";
 import { buttonVariants } from "@/components/ui/button";
+import { PokerDataManagement } from "@/components/archive/poker-data-management";
 import { DataManagement } from "@/components/archive/data-management";
 import { Card } from "@/components/ui/card";
 
@@ -69,6 +70,7 @@ export default async function SettingsPage({
           </button>
         </form>
       </Card>
+      <PokerDataManagement />
       <DataManagement />
     </>
   );

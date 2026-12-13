@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   ImportError,
+  importLimits,
   type BatchDetail,
   type BatchStatus,
+  type BatchSummary as ImportBatch,
   type BatchSummary,
   type FileDiagnostic,
   type FileIssue,
@@ -65,13 +67,45 @@ function fileSummary(row: Tables<"hand_import_file_summary">): FileSummary {
   };
 }
 
+function stage(value: string | null): ImportBatch["derivation"] {
+  return value === "core" ||
+    value === "advanced" ||
+    value === "all-in" ||
+    value === "ready"
+    ? value
+    : undefined;
+}
+
 export class SupabaseImportRepository implements ImportRepository {
   constructor(
     private readonly client: PokerClient,
     private readonly owner: string,
   ) {}
 
+  async capacity() {
+    const configured = process.env.POKERIQ_DATABASE_WATERMARK_BYTES;
+    if (!configured && process.env.VERCEL_ENV !== "production") return;
+    const parsed = Number(configured);
+    const threshold =
+      Number.isInteger(parsed) && parsed >= 100_000_000 && parsed <= 500_000_000
+        ? parsed
+        : 400_000_000;
+    const result = await this.client.rpc("poker_import_capacity", {
+      p_watermark: threshold,
+    });
+    if (!required(result))
+      throw new ImportError(
+        409,
+        "import_capacity",
+        "Import paused near the database capacity limit. Back up your data, then free space before resuming.",
+      );
+  }
+
   async start(id: string, files: FileManifest[]) {
+    const abandoned = await this.client.rpc("poker_abandoned_originals");
+    if (abandoned.data?.length)
+      await this.client.storage.from(bucket).remove(abandoned.data);
+
     const result = await this.client.rpc("start_hand_import", {
       p_id: id,
       p_files: jsonEvidence(files),
@@ -88,7 +122,7 @@ export class SupabaseImportRepository implements ImportRepository {
   async get(id: string): Promise<BatchSummary> {
     const result = await this.client
       .from("import_batches")
-      .select("id,created_at,status")
+      .select("id,created_at,status,checkpoint")
       .eq("namespace", "hand-history")
       .eq("id", id)
       .maybeSingle();
@@ -109,16 +143,27 @@ export class SupabaseImportRepository implements ImportRepository {
     return {
       id,
       createdAt: result.data.created_at,
+      derivation: stage(result.data.checkpoint),
       status: result.data.status as BatchStatus,
       files: files.map(fileSummary),
     };
+  }
+
+  async changeDerivation(id: string, expected: string, next: string) {
+    const result = await this.client
+      .from("import_batches")
+      .update({ checkpoint: next })
+      .eq("id", id)
+      .eq("namespace", "hand-history")
+      .eq("checkpoint", expected);
+    if (result.error) throw readError();
   }
 
   async list(): Promise<BatchSummary[]> {
     const batches = required(
       await this.client
         .from("import_batches")
-        .select("id,created_at,status")
+        .select("id,created_at,status,checkpoint")
         .eq("namespace", "hand-history")
         .order("created_at", { ascending: false })
         .limit(20),
@@ -137,6 +182,7 @@ export class SupabaseImportRepository implements ImportRepository {
     return batches.map((batch) => ({
       id: batch.id,
       createdAt: batch.created_at,
+      derivation: stage(batch.checkpoint),
       status: batch.status as BatchStatus,
       files: files
         .filter((file) => file.batch_id === batch.id)
@@ -205,6 +251,154 @@ export class SupabaseImportRepository implements ImportRepository {
     }
     if (digest(bytes) !== row.content_sha256) throw readError();
     return bytes;
+  }
+
+  private path(file: FileSummary) {
+    return this.owner + "/" + file.sha256 + ".txt";
+  }
+
+  async uploadHandle(file: FileSummary) {
+    const handle = required(
+      await this.client.storage
+        .from(bucket)
+        .createSignedUploadUrl(this.path(file)),
+    );
+    return { url: handle.signedUrl, token: handle.token, path: handle.path };
+  }
+
+  private async remote(path: string, range?: { from: number; to: number }) {
+    const signed = await this.client.storage
+      .from(bucket)
+      .createSignedUrl(path, 90);
+    if (signed.error || !signed.data)
+      throw new ImportError(
+        404,
+        "upload_missing",
+        "The original file has not arrived in private storage.",
+      );
+    const response = await fetch(signed.data.signedUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+      redirect: "error",
+      ...(range
+        ? { headers: { Range: `bytes=${range.from}-${range.to - 1}` } }
+        : {}),
+    });
+    if (response.status === 404 || response.status === 400)
+      throw new ImportError(
+        404,
+        "upload_missing",
+        "The original file has not arrived in private storage.",
+      );
+    if (!response.ok || !response.body) throw readError();
+    return response;
+  }
+
+  async *open(file: FileSummary, range?: { from: number; to: number }) {
+    const lookup = await this.client
+      .from("source_artifacts")
+      .select("storage_path,original_bytes,archive_metadata_only")
+      .eq("content_sha256", file.sha256)
+      .maybeSingle();
+    if (lookup.error) throw readError();
+    if (
+      lookup.data?.original_bytes?.startsWith("\\x") &&
+      !lookup.data.archive_metadata_only
+    ) {
+      const bytes = Buffer.from(lookup.data.original_bytes.slice(2), "hex");
+      yield range ? bytes.subarray(range.from, range.to) : bytes;
+      return;
+    }
+    const response = await this.remote(this.path(file), range);
+    const receivedRange =
+      range && `bytes ${range.from}-${range.to - 1}/${file.size}`;
+    const reader = response.body!.getReader();
+    let skipped = range?.from ?? 0;
+    let left = range ? range.to - range.from : file.size + 1;
+    if (range && response.status === 206) {
+      if (response.headers.get("content-range") !== receivedRange) {
+        await reader.cancel();
+        throw readError();
+      }
+      skipped = 0;
+    } else if (range && response.status !== 206) {
+      await reader.cancel();
+      throw new ImportError(
+        503,
+        "storage_range",
+        "Storage could not read the saved byte window. Resume to retry.",
+      );
+    }
+    try {
+      while (left > 0) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const start = Math.min(skipped, value.length);
+        skipped -= start;
+        const slice = value.subarray(start, start + left);
+        left -= slice.length;
+        if (slice.length) yield slice;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  }
+
+  async reuse(id: string) {
+    return required(
+      await this.client.rpc("reuse_import_records", { p_file: id }),
+    );
+  }
+
+  async offsets(id: string, start: number) {
+    const result = await this.client.rpc("hand_import_offsets", {
+      p_file: id,
+      p_start: start,
+    });
+    return required(result);
+  }
+
+  async prepareIndexed(
+    id: string,
+    offsets: number[],
+    format: string,
+    issue?: FileIssue,
+  ) {
+    const result = await this.client.rpc("prepare_indexed_hand_import", {
+      p_file: id,
+      p_offsets: offsets,
+      p_format: format,
+      ...(issue ? { p_issue: issue } : {}),
+    });
+    if (result.error?.code === "54000")
+      throw new ImportError(
+        413,
+        "batch_records",
+        `This batch exceeds ${importLimits.recordsPerBatch.toLocaleString("en-US")} hand records.`,
+      );
+    if (result.error) throw readError();
+  }
+
+  async downloadLink(id: string) {
+    const lookup = await this.client
+      .from("source_artifacts")
+      .select("storage_path,byte_size")
+      .eq("id", id)
+      .maybeSingle();
+    if (lookup.error) throw readError();
+    if (
+      !lookup.data?.storage_path ||
+      (lookup.data.byte_size ?? 0) <= importLimits.legacyUploadBytes
+    )
+      return null;
+    return required(
+      await this.client.storage
+        .from(bucket)
+        .createSignedUrl(lookup.data.storage_path, 60, {
+          download: "pokeriq-hand-history.txt",
+        }),
+    ).signedUrl;
   }
 
   async artifact(id: string): Promise<StoredArtifact> {
@@ -284,12 +478,7 @@ export class SupabaseImportRepository implements ImportRepository {
     if (result.error) throw readError();
   }
 
-  async persist(
-    fileId: string,
-    index: number,
-    record: ParsedRecord,
-    sha256: string,
-  ) {
+  private publication(record: ParsedRecord, sha256: string) {
     const sourceId = randomUUID();
     const canonical =
       (record.status === "valid" || record.status === "partial") &&
@@ -318,63 +507,50 @@ export class SupabaseImportRepository implements ImportRepository {
       },
       diagnostics: record.diagnostics.slice(0, 1000),
     };
-    const checkpoint = {
-      p_file: fileId,
-      p_index: index,
-      p_source: jsonEvidence(source),
-    };
-    if (!canonical) {
-      const result = await this.client.rpc(
-        "persist_hand_import_record",
-        checkpoint,
-      );
-      if (result.error) throw readError();
-      return;
-    }
+
+    if (!canonical) return { source };
     const { hand, players, positions, tournament } = prepareImportedHand(
       record,
       canonical,
       sourceId,
       randomUUID(),
     );
-    let evidence: ReturnType<typeof encodePublication> | undefined;
     try {
-      evidence = encodePublication(
-        hand,
-        "record:" + sha256,
-        positions !== null,
-      );
+      return {
+        source,
+        evidence: encodePublication(
+          hand,
+          "record:" + sha256,
+          positions !== null,
+        ),
+        players,
+        ...(tournament ? { tournament } : {}),
+      };
     } catch (error) {
       if (!(error instanceof TypeError) && !(error instanceof RangeError))
         throw error;
-    }
-    if (evidence) {
-      const result = await this.client.rpc("persist_hand_import_record", {
-        ...checkpoint,
-        p_evidence: jsonEvidence(evidence),
-        p_players: jsonEvidence(players),
-        ...(tournament ? { p_tournament: tournament } : {}),
+      source.status = "rejected";
+      source.diagnostics.push({
+        severity: "error",
+        code: "persistence_rejected",
+        path: "source",
+        message: "The hand could not be stored as canonical evidence.",
       });
-      if (!result.error) return;
-      if (!/^(22|23)/.test(result.error.code)) throw readError();
+      return { source };
     }
-    // A constraint failure has rolled back the graph and source record. Record
-    // a bounded, user-safe rejection at the same checkpoint in a new transaction.
-    const result = await this.client.rpc("persist_hand_import_record", {
-      ...checkpoint,
-      p_source: jsonEvidence({
-        ...source,
-        status: "rejected",
-        diagnostics: [
-          ...source.diagnostics,
-          {
-            severity: "error",
-            code: "persistence_rejected",
-            path: "source",
-            message: "The hand could not be stored as canonical evidence.",
-          },
-        ],
-      }),
+  }
+
+  async persistWindow(
+    file: string,
+    start: number,
+    records: { record: ParsedRecord; sha256: string }[],
+  ) {
+    const result = await this.client.rpc("persist_hand_import_window", {
+      p_file: file,
+      p_start: start,
+      p_rows: jsonEvidence(
+        records.map(({ record, sha256 }) => this.publication(record, sha256)),
+      ),
     });
     if (result.error) throw readError();
   }

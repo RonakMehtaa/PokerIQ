@@ -9,171 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      study_collection_hands: {
-        Row: {
-          collection_id: string;
-          created_at: string;
-          hand_id: string;
-          id: string;
-          owner_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          collection_id: string;
-          created_at?: string;
-          hand_id: string;
-          id?: string;
-          owner_id?: string;
-        };
-        Update: {
-          collection_id?: string;
-          created_at?: string;
-          hand_id?: string;
-          id?: string;
-          owner_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "study_collection_hands_owner_id_collection_id_fkey";
-            columns: ["owner_id", "collection_id"];
-            isOneToOne: false;
-            referencedRelation: "study_collections";
-            referencedColumns: ["owner_id", "id"];
-          },
-          {
-            foreignKeyName: "study_collection_hands_owner_id_fkey";
-            columns: ["owner_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
-            columns: ["owner_id", "hand_id"];
-            isOneToOne: false;
-            referencedRelation: "hand_library";
-            referencedColumns: ["owner_id", "id"];
-          },
-          {
-            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
-            columns: ["owner_id", "hand_id"];
-            isOneToOne: false;
-            referencedRelation: "hands";
-            referencedColumns: ["owner_id", "id"];
-          },
-          {
-            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
-            columns: ["owner_id", "hand_id"];
-            isOneToOne: false;
-            referencedRelation: "replay_library";
-            referencedColumns: ["owner_id", "id"];
-          },
-          {
-            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
-            columns: ["owner_id", "hand_id"];
-            isOneToOne: false;
-            referencedRelation: "statistics_active_hands";
-            referencedColumns: ["owner_id", "hand_id"];
-          },
-        ];
-      };
-      study_collections: {
-        Row: {
-          category: string;
-          created_at: string;
-          id: string;
-          name: string;
-          notes: string;
-          owner_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          category?: string;
-          created_at?: string;
-          id?: string;
-          name: string;
-          notes?: string;
-          owner_id?: string;
-        };
-        Update: {
-          category?: string;
-          created_at?: string;
-          id?: string;
-          name?: string;
-          notes?: string;
-          owner_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "study_collections_owner_id_fkey";
-            columns: ["owner_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      study_diagnostic_reviews: {
-        Row: {
-          basis_fingerprint: string | null;
-          collection_id: string | null;
-          config_key: string | null;
-          configuration: NonNullable<Json>;
-          created_at: string;
-          definition_version: string;
-          id: string;
-          metric: string;
-          notes: string;
-          owner_id: string;
-          status: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          basis_fingerprint?: string | null;
-          collection_id?: string | null;
-          config_key?: never;
-          configuration: NonNullable<Json>;
-          created_at?: string;
-          definition_version: string;
-          id?: string;
-          metric: string;
-          notes?: string;
-          owner_id?: string;
-          status?: string;
-          updated_at?: string;
-        };
-        Update: {
-          basis_fingerprint?: string | null;
-          collection_id?: string | null;
-          config_key?: never;
-          configuration?: NonNullable<Json>;
-          created_at?: string;
-          definition_version?: string;
-          id?: string;
-          metric?: string;
-          notes?: string;
-          owner_id?: string;
-          status?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "study_diagnostic_reviews_owner_id_collection_id_fkey";
-            columns: ["owner_id", "collection_id"];
-            isOneToOne: false;
-            referencedRelation: "study_collections";
-            referencedColumns: ["owner_id", "id"];
-          },
-          {
-            foreignKeyName: "study_diagnostic_reviews_owner_id_fkey";
-            columns: ["owner_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       all_in_awards: {
         Row: {
           adjusted_micro: number | null;
@@ -1207,8 +1042,10 @@ export type Database = {
           next_record: number;
           owner_id: string;
           record_count: number;
+          record_offsets: number[] | null;
           source_format: string | null;
           status: string;
+          status_counts: NonNullable<Json>;
         };
         ComputedFields: never;
         Insert: {
@@ -1224,8 +1061,10 @@ export type Database = {
           next_record?: number;
           owner_id?: string;
           record_count?: number;
+          record_offsets?: number[] | null;
           source_format?: string | null;
           status?: string;
+          status_counts?: NonNullable<Json>;
         };
         Update: {
           artifact_id?: string | null;
@@ -1240,8 +1079,10 @@ export type Database = {
           next_record?: number;
           owner_id?: string;
           record_count?: number;
+          record_offsets?: number[] | null;
           source_format?: string | null;
           status?: string;
+          status_counts?: NonNullable<Json>;
         };
         Relationships: [
           {
@@ -1959,6 +1800,72 @@ export type Database = {
           },
         ];
       };
+      poker_data_generations: {
+        Row: {
+          generation: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          generation: string;
+          owner_id: string;
+        };
+        Update: {
+          generation?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "poker_data_generations_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      poker_data_operations: {
+        Row: {
+          id: string;
+          impact: NonNullable<Json>;
+          owner_id: string;
+          phase: string;
+          removed_hands: number;
+          scope: string;
+          target: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          impact: NonNullable<Json>;
+          owner_id: string;
+          phase?: string;
+          removed_hands?: number;
+          scope: string;
+          target?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          impact?: NonNullable<Json>;
+          owner_id?: string;
+          phase?: string;
+          removed_hands?: number;
+          scope?: string;
+          target?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "poker_data_operations_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       pot_awards: {
         Row: {
           amount: number | null;
@@ -2514,6 +2421,171 @@ export type Database = {
           },
         ];
       };
+      study_collection_hands: {
+        Row: {
+          collection_id: string;
+          created_at: string;
+          hand_id: string;
+          id: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          collection_id: string;
+          created_at?: string;
+          hand_id: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Update: {
+          collection_id?: string;
+          created_at?: string;
+          hand_id?: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_collection_hands_owner_id_collection_id_fkey";
+            columns: ["owner_id", "collection_id"];
+            isOneToOne: false;
+            referencedRelation: "study_collections";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hand_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "hands";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "replay_library";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_collection_hands_owner_id_hand_id_fkey";
+            columns: ["owner_id", "hand_id"];
+            isOneToOne: false;
+            referencedRelation: "statistics_active_hands";
+            referencedColumns: ["owner_id", "hand_id"];
+          },
+        ];
+      };
+      study_collections: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          name: string;
+          notes: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          notes?: string;
+          owner_id?: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          notes?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_collections_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      study_diagnostic_reviews: {
+        Row: {
+          basis_fingerprint: string | null;
+          collection_id: string | null;
+          config_key: string | null;
+          configuration: NonNullable<Json>;
+          created_at: string;
+          definition_version: string;
+          id: string;
+          metric: string;
+          notes: string;
+          owner_id: string;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          basis_fingerprint?: string | null;
+          collection_id?: string | null;
+          config_key?: never;
+          configuration: NonNullable<Json>;
+          created_at?: string;
+          definition_version: string;
+          id?: string;
+          metric: string;
+          notes?: string;
+          owner_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          basis_fingerprint?: string | null;
+          collection_id?: string | null;
+          config_key?: never;
+          configuration?: NonNullable<Json>;
+          created_at?: string;
+          definition_version?: string;
+          id?: string;
+          metric?: string;
+          notes?: string;
+          owner_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "study_diagnostic_reviews_owner_id_collection_id_fkey";
+            columns: ["owner_id", "collection_id"];
+            isOneToOne: false;
+            referencedRelation: "study_collections";
+            referencedColumns: ["owner_id", "id"];
+          },
+          {
+            foreignKeyName: "study_diagnostic_reviews_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tournament_entries: {
         Row: {
           bounties: number | null;
@@ -2718,10 +2790,10 @@ export type Database = {
     Views: {
       analysis_observations: {
         Row: {
+          basic_facts: Json | null;
           facts: Json | null;
           hand_id: string;
           revision_id: string;
-          basic_facts: Json | null;
         };
         ComputedFields: never;
         Relationships: [];
@@ -2851,6 +2923,50 @@ export type Database = {
           unsupported: number | null;
         };
         ComputedFields: never;
+        Insert: {
+          accepted?: never;
+          artifact_id?: string | null;
+          batch_id?: string | null;
+          byte_size?: number | null;
+          conflict?: never;
+          content_sha256?: string | null;
+          duplicate?: never;
+          duplicate_file?: boolean | null;
+          file_index?: number | null;
+          file_issue?: string | null;
+          file_name?: string | null;
+          id?: string | null;
+          next_record?: number | null;
+          owner_id?: string | null;
+          partial?: never;
+          record_count?: number | null;
+          rejected?: never;
+          source_format?: string | null;
+          status?: string | null;
+          unsupported?: never;
+        };
+        Update: {
+          accepted?: never;
+          artifact_id?: string | null;
+          batch_id?: string | null;
+          byte_size?: number | null;
+          conflict?: never;
+          content_sha256?: string | null;
+          duplicate?: never;
+          duplicate_file?: boolean | null;
+          file_index?: number | null;
+          file_issue?: string | null;
+          file_name?: string | null;
+          id?: string | null;
+          next_record?: number | null;
+          owner_id?: string | null;
+          partial?: never;
+          record_count?: number | null;
+          rejected?: never;
+          source_format?: string | null;
+          status?: string | null;
+          unsupported?: never;
+        };
         Relationships: [
           {
             foreignKeyName: "import_batch_files_owner_id_artifact_id_fkey";
@@ -3585,70 +3701,9 @@ export type Database = {
       };
     };
     Functions: {
-      analysis_membership: {
-        Args: { p_a: Json; p_b: Json; p_cap: number; p_cash?: boolean };
-        Returns: {
-          a: boolean;
-          b: boolean;
-          facts: Json;
-          hand_id: string;
-          revision_id: string;
-        }[];
-      };
-      analysis_rate_keys: {
-        Args: Record<PropertyKey, never>;
-        Returns: string[];
-      };
-      study_diagnostics: {
-        Args: { p_a: Json; p_b: Json; p_metrics: string[] };
+      advance_poker_data_operation: {
+        Args: { p_operation: string };
         Returns: Json;
-      };
-      study_save_diagnostic: {
-        Args: { p_config: Json; p_fingerprint: string; p_metric: string };
-        Returns: string;
-      };
-      analysis_board: {
-        Args: { p_cards: string[]; p_size: number };
-        Returns: Json;
-      };
-      analysis_matches: {
-        Args: { p_data: Json; p_node: Json; p_depth?: number };
-        Returns: boolean;
-      };
-      analysis_metric: {
-        Args: { p_facts: Json; p_key: string; p_sample: string };
-        Returns: {
-          unit: string;
-          n: number;
-          d: number;
-          opportunities: number;
-          observed: boolean;
-          reason: string;
-          anchor: number;
-          denominator_anchor: number;
-        }[];
-      };
-      analysis_prefilter: {
-        Args: { p_node: Json; p_depth?: number };
-        Returns: Json;
-      };
-      analysis_report: {
-        Args: {
-          p_config: Json;
-          p_drill?: Json;
-          p_limit?: number;
-          p_offset?: number;
-          p_rows_only?: boolean;
-        };
-        Returns: Json;
-      };
-      analysis_sequence: {
-        Args: { p_consecutive: boolean; p_events: Json; p_steps: Json };
-        Returns: boolean;
-      };
-      analysis_validate_filter: {
-        Args: { p_depth?: number; p_node: Json };
-        Returns: number;
       };
       all_in_candidate: {
         Args: { p_owner: string; p_revision: string };
@@ -3708,6 +3763,63 @@ export type Database = {
         Args: { p_filters: Json; p_limit: number; p_offset: number };
         Returns: Json;
       };
+      analysis_board: {
+        Args: { p_cards: string[]; p_size: number };
+        Returns: Json;
+      };
+      analysis_matches: {
+        Args: { p_data: Json; p_depth?: number; p_node: Json };
+        Returns: boolean;
+      };
+      analysis_membership: {
+        Args: { p_a: Json; p_b: Json; p_cap: number; p_cash?: boolean };
+        Returns: {
+          a: boolean;
+          b: boolean;
+          facts: Json;
+          hand_id: string;
+          revision_id: string;
+        }[];
+      };
+      analysis_metric: {
+        Args: { p_facts: Json; p_key: string; p_sample: string };
+        Returns: {
+          anchor: number;
+          d: number;
+          denominator_anchor: number;
+          n: number;
+          observed: boolean;
+          opportunities: number;
+          reason: string;
+          unit: string;
+        }[];
+      };
+      analysis_prefilter: {
+        Args: { p_depth?: number; p_node: Json };
+        Returns: Json;
+      };
+      analysis_rate_keys: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      analysis_report: {
+        Args: {
+          p_config: Json;
+          p_drill?: Json;
+          p_limit?: number;
+          p_offset?: number;
+          p_rows_only?: boolean;
+        };
+        Returns: Json;
+      };
+      analysis_sequence: {
+        Args: { p_consecutive: boolean; p_events: Json; p_steps: Json };
+        Returns: boolean;
+      };
+      analysis_validate_filter: {
+        Args: { p_depth?: number; p_node: Json };
+        Returns: number;
+      };
       archive_attach_original: {
         Args: { p_bytes: string; p_hash: string };
         Returns: undefined;
@@ -3724,6 +3836,10 @@ export type Database = {
         Returns: undefined;
       };
       archive_snapshot: { Args: { p_originals?: boolean }; Returns: Json };
+      archive_snapshot_before_diagnostics: {
+        Args: { p_originals?: boolean };
+        Returns: Json;
+      };
       archive_stage: {
         Args: {
           p_fingerprint: string;
@@ -3835,6 +3951,22 @@ export type Database = {
           unit: string;
         }[];
       };
+      hand_import_offsets: {
+        Args: { p_file: string; p_start: number };
+        Returns: number[];
+      };
+      import_statistics_pending: {
+        Args: { p_batch: string; p_limit: number; p_version: string };
+        Returns: {
+          coverage: string;
+          hand_id: string;
+          observation: Json;
+          observed_metadata: Json;
+          revision_id: string;
+          source_record_id: string;
+        }[];
+      };
+      original_cleanup_allowed: { Args: { p_path: string }; Returns: boolean };
       persist_all_in_adjustment: {
         Args: { p_payload: string; p_signature: string };
         Returns: boolean;
@@ -3859,12 +3991,46 @@ export type Database = {
         };
         Returns: undefined;
       };
+      persist_hand_import_window: {
+        Args: { p_file: string; p_rows: Json; p_start: number };
+        Returns: undefined;
+      };
+      persist_import_statistics_window: {
+        Args: { p_version: string; p_work: Json };
+        Returns: number;
+      };
+      poker_abandoned_originals: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      poker_data_available: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      poker_data_preview: {
+        Args: { p_scope?: string; p_target?: string };
+        Returns: Json;
+      };
+      poker_import_capacity: {
+        Args: { p_watermark: number };
+        Returns: boolean;
+      };
+      poker_revision_graphs: { Args: { p_revisions: string[] }; Returns: Json };
       prepare_hand_import_file: {
         Args: {
           p_count: number;
           p_file: string;
           p_format: string;
           p_issue?: string;
+        };
+        Returns: undefined;
+      };
+      prepare_indexed_hand_import: {
+        Args: {
+          p_file: string;
+          p_format: string;
+          p_issue?: string;
+          p_offsets: number[];
         };
         Returns: undefined;
       };
@@ -3901,6 +4067,7 @@ export type Database = {
         };
         Returns: string;
       };
+      reuse_import_records: { Args: { p_file: string }; Returns: number };
       save_live_hand: {
         Args: {
           p_evidence: Json;
@@ -3945,6 +4112,15 @@ export type Database = {
           p_settings: Json;
         };
         Returns: undefined;
+      };
+      start_poker_data_operation: {
+        Args: {
+          p_confirmation: string;
+          p_preview: Json;
+          p_scope: string;
+          p_target: string;
+        };
+        Returns: string;
       };
       statistics_drill: {
         Args: {
@@ -4031,6 +4207,10 @@ export type Database = {
         Args: { p_filters: Json; p_version: string };
         Returns: Json;
       };
+      study_diagnostics: {
+        Args: { p_a: Json; p_b: Json; p_metrics: string[] };
+        Returns: Json;
+      };
       study_hand_matches: {
         Args: { p_filters: Json; p_subject: string };
         Returns: {
@@ -4115,6 +4295,10 @@ export type Database = {
           p_subjects: string[];
         };
         Returns: Json;
+      };
+      study_save_diagnostic: {
+        Args: { p_config: Json; p_fingerprint: string; p_metric: string };
+        Returns: string;
       };
       update_live_session: {
         Args: {

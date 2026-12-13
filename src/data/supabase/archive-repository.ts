@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { ImportError } from "@/application/poker/imports/model";
+import { importLimits, ImportError } from "@/application/poker/imports/model";
 import {
   archiveLimits,
   createArchive,
@@ -127,7 +127,7 @@ export class ArchiveRepository {
                 .download(storage_path),
               "An original file could not be verified. Retry or export without originals.",
             );
-            if (file.size > MiB)
+            if (file.size > importLimits.fileBytes)
               throw new ImportError(
                 409,
                 "archive_artifact",
@@ -226,6 +226,29 @@ export class ArchiveRepository {
         "The uploaded file does not match the selected archive size.",
       );
     const archive = await readArchive(Buffer.from(await file.arrayBuffer()));
+    const originals = this.db.storage.from("hand-history-originals");
+    for (const [hash, bytes] of archive.originals) {
+      if (bytes.length <= MiB) continue;
+      const path = this.owner + "/" + hash + ".txt";
+      await originals.upload(path, bytes, {
+        contentType: "text/plain",
+        upsert: false,
+        cacheControl: "0",
+      });
+      const verified = result(
+        await originals.download(path),
+        "The large original could not be staged. Retry validation.",
+      );
+      if (
+        verified.size !== bytes.length ||
+        sha256(Buffer.from(await verified.arrayBuffer())) !== hash
+      )
+        throw new ImportError(
+          409,
+          "archive_artifact",
+          "A staged original failed verification.",
+        );
+    }
     const current = await this.snapshot();
     const { categories, exportedAt, artifacts, omissions, preferences } =
       archive.manifest;

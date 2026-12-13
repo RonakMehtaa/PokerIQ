@@ -6,7 +6,7 @@ import type {
   PublishHandRevision,
 } from "@/application/poker/repository";
 import type { Hand } from "@/domain/poker/hand";
-import type { Database, Json, Tables } from "./database.types";
+import type { Database, Json } from "./database.types";
 import { decodeRevision, encodeRevision } from "./poker-mapping";
 import { serializeHistoryValue } from "@/application/poker/parsing";
 
@@ -61,87 +61,34 @@ export class SupabaseHandRepository
     return this.findRevision(handId);
   }
 
+  async graphs(revisions: string[]) {
+    if (!revisions.length) return new Map<string, Hand>();
+    const payload = rows(
+      await this.client.rpc("poker_revision_graphs", {
+        p_revisions: revisions,
+      }),
+    );
+    const graphs = payload as unknown as Parameters<typeof decodeRevision>[0][];
+    return new Map(
+      graphs.flatMap((graph) =>
+        graph.revision.id
+          ? [[graph.revision.id, decodeRevision(graph)] as const]
+          : [],
+      ),
+    );
+  }
+
   async findRevision(handId: string, revisionId?: string) {
     const result = await this.client
       .from("hands")
-      .select()
+      .select("active_revision_id")
       .eq("id", handId)
       .maybeSingle();
     if (result.error)
       throw new Error("Canonical hand storage could not be read.");
-    const hand = result.data;
-    if (!hand?.active_revision_id) return null;
-    const id = revisionId ?? hand.active_revision_id;
-    const requestedRevision = await this.client
-      .from("hand_revisions_exact")
-      .select()
-      .eq("id", id)
-      .eq("hand_id", handId)
-      .maybeSingle();
-    if (requestedRevision.error)
-      throw new Error("Canonical revision could not be read.");
-    if (!requestedRevision.data) return null;
-    const revision: Tables<"hand_revisions_exact"> = requestedRevision.data;
-    const [
-      source,
-      seats,
-      events,
-      eventTail,
-      cards,
-      pots,
-      eligibility,
-      awards,
-      diagnostics,
-      diagnosticTail,
-    ] = await Promise.all([
-      revision.source_record_id === null
-        ? null
-        : this.client
-            .from("source_records")
-            .select()
-            .eq("id", revision.source_record_id)
-            .single(),
-      this.client.from("hand_seats_exact").select().eq("revision_id", id),
-      this.client
-        .from("hand_events_exact")
-        .select()
-        .eq("revision_id", id)
-        .order("sequence")
-        .range(0, 999),
-      this.client
-        .from("hand_events_exact")
-        .select()
-        .eq("revision_id", id)
-        .order("sequence")
-        .range(1000, 1023),
-      this.client.from("observed_cards").select().eq("revision_id", id),
-      this.client.from("pots_exact").select().eq("revision_id", id),
-      this.client.from("pot_eligibility").select().eq("revision_id", id),
-      this.client.from("pot_awards_exact").select().eq("revision_id", id),
-      this.client
-        .from("import_diagnostics")
-        .select()
-        .eq("revision_id", id)
-        .order("id")
-        .range(0, 999),
-      this.client
-        .from("import_diagnostics")
-        .select()
-        .eq("revision_id", id)
-        .order("id")
-        .range(1000, 1023),
-    ]);
-    return decodeRevision({
-      hand,
-      revision,
-      sourceRecord: source === null ? null : rows(source),
-      seats: rows(seats),
-      events: [...rows(events), ...rows(eventTail)],
-      cards: rows(cards),
-      pots: rows(pots),
-      eligibility: rows(eligibility),
-      awards: rows(awards),
-      diagnostics: [...rows(diagnostics), ...rows(diagnosticTail)],
-    });
+    if (!result.data?.active_revision_id) return null;
+    const requested = revisionId ?? result.data.active_revision_id;
+    const hand = (await this.graphs([requested])).get(requested);
+    return hand?.id === handId ? hand : null;
   }
 }
