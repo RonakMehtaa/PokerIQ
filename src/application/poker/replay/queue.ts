@@ -18,6 +18,8 @@ const allowed = new Set([
   "page",
   "q",
   "from",
+  "undated",
+  "batch",
   "to",
   "mode",
   "source",

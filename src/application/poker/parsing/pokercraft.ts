@@ -1,3 +1,4 @@
+import { isCard } from "@/domain/poker/validate";
 import { Draft } from "./draft";
 import { rejected, type HandHistoryAdapter } from "./types";
 
@@ -15,7 +16,7 @@ const cards = (value: string) => value.trim().split(/ +/);
 
 export const pokerCraftAdapter: HandHistoryAdapter = {
   name: "pokercraft-nlhe",
-  version: "1.0.0",
+  version: "1.1.0",
   identifies: (line) => /^Poker Hand #/.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
@@ -34,7 +35,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         "Expected a PokerCraft No-Limit Hold’em hand.",
       );
     const meta =
-      /^(?:(Tournament #[\w-]+), .*?\s)?Hold'em No Limit \(([^()]*)\) - (.+)$/.exec(
+      /^(?:(Tournament #[\w-]+), .*?\s)?Hold'em No Limit \(([^()]*)\)(?: -\s*(.*))?$/.exec(
         description,
       );
     if (!meta)
@@ -82,6 +83,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
     }
     draft.time(timestamp, header);
 
+    let holeSection = false;
     for (const line of lines) {
       const text = line.text.trim();
       if (!text) continue;
@@ -93,7 +95,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         /^Seat (\d{1,2}): (.+) \(([^()]*) in chips\)(?: (is sitting out|sitting out))?$/.exec(
           text,
         );
-      const hero = /^Dealt to (.+?) \[([^\]]+)\]$/.exec(text);
+      const dealt = /^Dealt to ([^[\]]+?)(?: \[([^\]]*)\])?$/.exec(text);
       const board =
         /^\*\*\* (?:(FIRST|SECOND|THIRD) )?(FLOP|TURN|RIVER) \*\*\* \[([^\]]*)\](?: \[([^\]]*)\])?$/.exec(
           text,
@@ -127,19 +129,32 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
           seatLine[4] ? false : null,
           line,
         );
-      } else if (hero) {
-        const seat = draft.actor(hero[1], line);
+      } else if (
+        dealt &&
+        !draft.summary &&
+        draft.street === "preflop" &&
+        (holeSection ||
+          (dealt[2] !== undefined &&
+            draft.events.every((event) => event.kind === "post")))
+      ) {
+        const seat = draft.actor(dealt[1], line);
         if (seat !== null) {
-          if (draft.hero !== null && draft.hero !== seat)
-            draft.issue(
-              line,
-              "conflicting_hero",
-              "Conflicting hero identities.",
-            );
-          draft.hero = seat;
-          draft.hole(seat, cards(hero[2]), line, null);
+          const observed = dealt[2]?.trim();
+          const tokens = observed ? cards(observed) : [];
+          if (tokens.length === 2 && tokens.some(isCard)) {
+            if (draft.hero !== null && draft.hero !== seat)
+              draft.issue(
+                line,
+                "conflicting_hero",
+                "More than one dealt-to line reveals hole cards. Check the recorded hero.",
+              );
+            draft.hero = seat;
+          }
+          if (tokens.length) draft.hole(seat, tokens, line, null);
+          else draft.dealt(seat);
         }
       } else if (board) {
+        holeSection = false;
         const [, runout, street, first, second] = board;
         draft.deal(
           streetNames[street as keyof typeof streetNames],
@@ -149,6 +164,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
           line,
         );
       } else if (text === "*** HOLE CARDS ***") {
+        holeSection = true;
         if (draft.street !== "preflop")
           draft.issue(
             line,
@@ -212,11 +228,12 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
       ) {
         // Repeated summaries stay in the raw record without adding actions or payouts.
       } else {
+        holeSection = false;
         parseAction(draft, line, text);
       }
       if (
         draft.summary &&
-        (board || returned || hero || /^\*\*\* SHOW/.test(text))
+        (board || returned || dealt || /^\*\*\* SHOW/.test(text))
       )
         draft.issue(
           line,

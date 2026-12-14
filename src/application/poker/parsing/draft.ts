@@ -55,6 +55,7 @@ export class Draft {
   ante: bigint | null = null;
   occurredAt: string | null = null;
   sourceTimestamp: string | null = null;
+  sourceOffsetAssertion: string | null = null;
   sourceTimezone: string | null = null;
   sourceOffsetMinutes: number | null = null;
   tournamentId: string | null = null;
@@ -110,11 +111,20 @@ export class Draft {
     this.issue(line, "unrecognized_line", message, "warning");
   }
 
-  time(value: string, line: SourceLine) {
-    this.sourceTimestamp = value;
+  time(value: string | undefined, line: SourceLine) {
+    this.sourceTimestamp = value?.trim() || null;
+    if (!this.sourceTimestamp || this.sourceTimestamp === "?") {
+      this.issue(
+        line,
+        "missing_timestamp",
+        "The source does not give a timestamp.",
+        "warning",
+      );
+      return;
+    }
     const match =
       /^(\d{4})[-/](\d{2})[-/](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?: ?(Z|UTC|GMT|[+-]\d{2}:?\d{2}))?$/.exec(
-        value,
+        this.sourceTimestamp,
       );
     if (!match) {
       this.issue(
@@ -125,7 +135,8 @@ export class Draft {
       );
       return;
     }
-    const [, year, month, day, hour, minute, second, zone] = match;
+    const [, year, month, day, hour, minute, second, explicitZone] = match;
+    const zone = explicitZone ?? this.record.localOffset;
     const wall =
       year + "-" + month + "-" + day + "T" + hour + ":" + minute + ":" + second;
     const date = new Date(wall + "Z");
@@ -149,6 +160,15 @@ export class Draft {
       );
       return;
     }
+    if (!explicitZone && !/^[+-]\d{2}:\d{2}$/.test(zone)) {
+      this.issue(
+        line,
+        "invalid_timezone",
+        "Expected a source UTC offset such as -05:00.",
+        "warning",
+      );
+      return;
+    }
     const offset =
       zone.length === 1 || zone === "UTC" || zone === "GMT"
         ? 0
@@ -165,7 +185,8 @@ export class Draft {
       );
       return;
     }
-    this.sourceTimezone = zone;
+    this.sourceTimezone = explicitZone ?? null;
+    this.sourceOffsetAssertion = explicitZone ? null : zone;
     this.sourceOffsetMinutes = offset;
     this.occurredAt = new Date(date.getTime() - offset * 60_000).toISOString();
   }
@@ -310,6 +331,11 @@ export class Draft {
       });
   }
 
+  dealt(seat: number) {
+    const player = this.seats.find((player) => player.index === seat);
+    if (player?.dealtIn === null) player.dealtIn = true;
+  }
+
   hole(
     seat: number,
     tokens: string[],
@@ -321,8 +347,7 @@ export class Draft {
     tokens.forEach((token, i) =>
       this.observe({ location: "hole", seat }, i + 1, token, line, sequence),
     );
-    const player = this.seats.find((player) => player.index === seat);
-    if (player?.dealtIn === null) player.dealtIn = true;
+    this.dealt(seat);
   }
 
   deal(
@@ -453,6 +478,7 @@ export class Draft {
     const metadata = {
       table: this.table,
       sourceTimestamp: this.sourceTimestamp,
+      sourceOffsetAssertion: this.sourceOffsetAssertion,
       tournamentId: this.tournamentId,
       stakes: {
         smallBlind: this.smallBlind,
@@ -470,14 +496,13 @@ export class Draft {
     if (
       this.button === null ||
       !this.table ||
-      this.occurredAt === null ||
       this.smallBlind === null ||
       this.bigBlind === null
     )
       this.issue(
         null,
         "missing_metadata",
-        "Table, button, timestamp or stakes are missing or unverified.",
+        "Table, button or stakes are missing or unverified.",
         "warning",
       );
     if (this.seats.length < 2 || this.events.length === 0)
@@ -513,6 +538,15 @@ export class Draft {
       ].some((award) => award.amount !== null)
     )
       this.issue(null, "missing_awards", "No payout was observed.", "warning");
+    const affectsCompleteness = (issue: ValidationIssue) =>
+      issue.severity === "warning" &&
+      ![
+        "missing_timestamp",
+        "unknown_timestamp",
+        "invalid_timestamp",
+        "unknown_timezone",
+        "invalid_timezone",
+      ].includes(issue.code);
     const hand: Hand = {
       id: this.namespace + ":" + this.nativeId,
       namespace: this.namespace,
@@ -520,8 +554,7 @@ export class Draft {
       variant: "nlhe",
       unit: this.unit,
       status:
-        this.summary &&
-        !this.diagnostics.some((issue) => issue.severity === "warning")
+        this.summary && !this.diagnostics.some(affectsCompleteness)
           ? "complete"
           : this.summary
             ? "partial"
@@ -563,7 +596,7 @@ export class Draft {
     }
     if (
       hand.status === "complete" &&
-      this.diagnostics.some((issue) => issue.severity === "warning")
+      this.diagnostics.some(affectsCompleteness)
     )
       hand.status = "partial";
     const ledger = validateReplay(hand, this.settlement, {
@@ -605,11 +638,27 @@ export class Draft {
           "Reported raise increment disagrees with the previous wager.",
         );
     }
-    const diagnostics = [...this.diagnostics, ...ledger.issues];
+    const diagnostics = [
+      ...this.diagnostics,
+      ...ledger.issues.map((issue) => {
+        if (issue.severity !== "error") return issue;
+        const index = /^events\.(\d+)$/.exec(issue.path)?.[1];
+        const byte =
+          index === undefined
+            ? null
+            : hand.events[Number(index)]?.source?.byteFrom;
+        return byte == null
+          ? issue
+          : {
+              ...issue,
+              path: "bytes." + byte,
+              message: issue.message + " Action " + (Number(index) + 1) + ".",
+            };
+      }),
+    ];
     const status = diagnostics.some((issue) => issue.severity === "error")
       ? "invalid"
-      : diagnostics.some((issue) => issue.severity === "warning") ||
-          hand.status !== "complete"
+      : diagnostics.some(affectsCompleteness) || hand.status !== "complete"
         ? "partial"
         : "valid";
     if (status !== "valid" && hand.status === "complete")

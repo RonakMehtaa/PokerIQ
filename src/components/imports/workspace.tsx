@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { amountText } from "@/components/library/display";
+import { bb100 } from "@/application/poker/finance/report";
+import { ProfitChart } from "@/components/finance/chart";
 import { FileText, Upload, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import type { ComponentPropsWithoutRef } from "react";
@@ -12,6 +16,8 @@ import {
   type BatchSummary,
   type FileManifest,
   type FileSummary,
+  type FileDiagnostic,
+  type RecoveryPreview,
 } from "@/application/poker/imports/model";
 import { uploadOriginal, type UploadHandle } from "./storage-upload";
 import { cn } from "@/lib/utils";
@@ -336,6 +342,19 @@ export function ImportWorkspace() {
         setFiles([]);
         setAttested(false);
       }
+      if (
+        (!batch.derivation ||
+          (previous?.derivation === "ready" && batch.derivation === "ready")) &&
+        batch.files.some((file) => file.processed > 0) &&
+        batch.files.every(
+          (file) => file.status === "complete" || file.status === "failed",
+        )
+      ) {
+        batch = await request<BatchSummary>(path + "?action=recover", {
+          method: "POST",
+        });
+        setActive(batch);
+      }
       while (
         batch.derivation &&
         batch.derivation !== "ready" &&
@@ -351,8 +370,11 @@ export function ImportWorkspace() {
         );
         const result: { batch: BatchSummary; saved: number; failed: number } =
           await request(path + "?action=derive", { method: "POST" });
+        const previousStage = batch.derivation;
         batch = result.batch;
         setActive(batch);
+        if (previousStage === "core" && batch.derivation === "advanced")
+          setDetail(await request<BatchDetail>(path));
         setDerivation((count) => count + result.saved);
       }
       setStage("");
@@ -595,7 +617,15 @@ export function ImportWorkspace() {
           )}
         </Card>
       </div>
-      {detail && <ImportDetail batch={detail} />}
+      {detail && (
+        <ImportDetail
+          key={detail.id}
+          batch={detail}
+          busy={busy}
+          resume={() => void run(detail)}
+          refresh={() => void inspect(detail)}
+        />
+      )}
       <Card className="overflow-hidden">
         <div className="px-5 py-4">
           <h2 className="text-base font-semibold">Import history</h2>
@@ -708,20 +738,64 @@ export function ImportWorkspace() {
   );
 }
 
-function ImportDetail({ batch }: { batch: BatchDetail }) {
+function ImportDetail({
+  batch,
+  busy,
+  resume,
+  refresh,
+}: {
+  batch: BatchDetail;
+  busy: boolean;
+  resume: () => void;
+  refresh: () => void;
+}) {
+  const [sessions, setSessions] = useState<string[]>([]);
+  const [grouping, setGrouping] = useState(false);
+  const [groupFeedback, setGroupFeedback] = useState("");
+  async function group() {
+    setGrouping(true);
+    setGroupFeedback("");
+    try {
+      const result = await request<{ sessions: string[] }>(
+        endpoint + "/" + batch.id + "?action=group-sessions",
+        { method: "POST" },
+      );
+      setSessions(result.sessions);
+      setGroupFeedback(
+        result.sessions.length
+          ? `${result.sessions.length} imported sessions created.`
+          : "No unassigned dated hands had enough information to create a session.",
+      );
+      refresh();
+    } catch (failure) {
+      setGroupFeedback(
+        failure instanceof Error ? failure.message : "Session grouping failed.",
+      );
+    } finally {
+      setGrouping(false);
+    }
+  }
   const count = totals(batch.files);
   const metrics = [
     ["Detected", count.detected],
     ["Imported", count.imported],
     ["Duplicates skipped", count.duplicate],
     ["Conflicts", count.conflict],
-    ["Partial", count.partial],
-    ["Invalid", count.rejected],
+    ["Partially imported", count.partial],
+    ["Fully imported", count.imported - count.partial],
+    ["Rejected", count.rejected],
     ["Unsupported", count.unsupported],
     ["Failed files", count.failedFiles],
   ] as const;
   return (
-    <Card className="space-y-4 p-5" aria-label="Import summary">
+    <Card
+      className="space-y-4 p-5"
+      aria-label={
+        batch.derivation && batch.derivation !== "ready" && busy
+          ? "Import preview"
+          : "Import summary"
+      }
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">Import summary</h2>
         <p className="text-sm text-muted-foreground">
@@ -739,6 +813,63 @@ function ImportDetail({ batch }: { batch: BatchDetail }) {
           </div>
         ))}
       </dl>
+      <FirstResults results={batch.results} batch={batch.id} />
+      {!busy && count.partial + count.rejected > 0 && (
+        <BatchRecovery batch={batch} refresh={refresh} />
+      )}
+      {batch.results.dated > 0 && (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy || grouping}
+            onClick={() => void group()}
+          >
+            {grouping
+              ? "Grouping dated hands…"
+              : "Group dated hands into sessions"}
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Groups use the same hero, table, stakes and currency or tournament
+            within this import. A gap over 60 minutes starts a new group.
+            Undated hands remain available in Hand History.
+          </p>
+          {groupFeedback && (
+            <p role="status" className="text-sm">
+              {groupFeedback}
+            </p>
+          )}
+          {sessions.map((id, index) => (
+            <Link
+              key={id}
+              className="mr-3 text-sm text-primary underline"
+              href={"/sessions/" + id}
+            >
+              Open session {index + 1}
+            </Link>
+          ))}
+        </div>
+      )}
+      {batch.results.hands > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={resume}
+          >
+            {batch.derivation === "ready"
+              ? "Recheck calculations"
+              : "Continue statistics"}
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Keep this page open while statistics run. Closing it pauses work at
+            the last saved step.
+          </p>
+        </div>
+      )}
       {batch.files.map((file) => (
         <section
           key={file.id}
@@ -773,17 +904,36 @@ function ImportDetail({ batch }: { batch: BatchDetail }) {
                   ? ` · bytes ${record.byteFrom}–${record.byteTo}`
                   : ""}
               </summary>
+              {record.handId && (
+                <Link
+                  className="mt-2 inline-block text-primary underline"
+                  href={"/hand-history/" + record.handId}
+                >
+                  Open hand
+                </Link>
+              )}
+              {(record.status === "partial" ||
+                record.status === "rejected") && (
+                <RecordRecovery
+                  batch={batch.id}
+                  file={file.index}
+                  record={record}
+                />
+              )}
               <ul className="my-2 space-y-2">
                 {record.issues.map((issue, index) => (
                   <li
                     key={issue.code + index}
                     className="break-words text-sm text-muted-foreground"
                   >
-                    <code className="mr-2 text-xs text-foreground">
-                      {issue.code}
-                    </code>
                     {issue.message}
-                    <span className="ml-2 text-xs">({issue.path})</span>
+                    <span className="ml-2 text-xs">
+                      (
+                      {issue.path.startsWith("bytes.")
+                        ? "byte " + issue.path.slice(6)
+                        : issue.path}
+                      )
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -792,5 +942,549 @@ function ImportDetail({ batch }: { batch: BatchDetail }) {
         </section>
       ))}
     </Card>
+  );
+}
+
+function FirstResults({
+  results,
+  batch,
+}: {
+  results: BatchDetail["results"];
+  batch: string;
+}) {
+  if (results.hands === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        There are no saved hands from this import to analyze.
+      </p>
+    );
+  const coverage = [
+    ["Known hero", results.hero],
+    ["Known position", results.position],
+    ["Known UTC date", results.dated],
+    ["Assigned to sessions", results.grouped],
+    ["Reconciled result", results.reconciled],
+    ["Core statistics ready", results.coreReady],
+    ["Advanced statistics ready", results.advancedReady],
+  ] as const;
+  const rates = [
+    ["vpip", "VPIP"],
+    ["pfr", "PFR"],
+    ["three_bet", "3-bet"],
+    ["wtsd", "Went to showdown"],
+    ["wsd", "Won at showdown"],
+  ] as const;
+  return (
+    <section
+      className="space-y-4 rounded-md border border-border p-4"
+      aria-label="First results"
+    >
+      <div>
+        <h3 className="font-semibold">First results</h3>
+        <p className="text-sm text-muted-foreground">
+          {results.hands} unique saved hands from this import, including any
+          previously imported duplicates. Rates describe recorded opportunities
+          and may shift substantially with more hands.
+        </p>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        {coverage.map(([label, count]) => (
+          <div key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium tabular-nums">
+              {count} / {results.hands}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {results.failed > 0 && (
+        <p className="text-sm text-destructive">
+          {results.failed} statistics calculations could not finish.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+        {rates.map(([key, label]) => {
+          const row = results.rates[key];
+          const eligible = Number(row?.denominator ?? 0);
+          return (
+            <div key={key}>
+              <h4 className="text-muted-foreground">
+                {eligible > 0 ? (
+                  <Link
+                    className="text-primary underline"
+                    href={`/statistics?batch=${batch}&metric=${key}#statistics-drill`}
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  label
+                )}
+              </h4>
+              <p className="font-medium tabular-nums">
+                {row && eligible > 0
+                  ? `${((100 * Number(row.numerator)) / eligible).toFixed(1)}% · ${row.numerator}/${row.denominator}`
+                  : "No eligible observations yet"}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      {results.units.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Net and BB/100 are unavailable until a hand result reconciles.
+        </p>
+      )}
+      {results.units.map((unit) => {
+        const label = unit.currency ?? "tournament chips";
+        const scale = unit.minor_scale ?? 0;
+        return (
+          <div
+            key={unit.tournament_id ?? `${unit.currency}:${unit.minor_scale}`}
+            className="space-y-2 border-t border-border pt-3 text-sm"
+          >
+            <p className="font-medium">
+              Known net {amountText(unit.net, unit.minor_scale ?? 0)} {label} ·{" "}
+              {unit.hands} reconciled
+              {unit.bb_stakes.length > 0 &&
+                ` · ${bb100(unit.bb_stakes, String(unit.blind_count))} across ${unit.blind_count} hands with known blinds`}
+            </p>
+            {unit.curve.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-primary">
+                  Show cumulative dated-hand results
+                </summary>
+                <ProfitChart
+                  points={unit.curve.map((point) => ({
+                    day: point.day,
+                    delta: Number(point.increment) / 10 ** scale,
+                    total: Number(point.cumulative) / 10 ** scale,
+                    shownDelta: amountText(point.increment, scale),
+                    shownTotal: amountText(point.cumulative, scale),
+                    shownSpan: amountText(point.spanDelta, scale),
+                    spanCount: point.spanCount,
+                    count: 1,
+                    href: "/hand-history/" + point.id,
+                  }))}
+                  basis="Reconciled hands with known UTC timestamps"
+                  unit={label}
+                  style="cumulative"
+                />
+              </details>
+            )}
+            {unit.position_net.length > 0 && (
+              <p className="text-muted-foreground">
+                Known net by position ·{" "}
+                {unit.position_net
+                  .map(
+                    (row) =>
+                      `${row.position} ${amountText(row.net, scale)} (${row.hands})`,
+                  )
+                  .join(" · ")}
+              </p>
+            )}
+            {(
+              [
+                ["Largest wins", unit.winners],
+                ["Largest losses", unit.losers],
+              ] as const
+            ).map(([heading, hands]) =>
+              hands?.length ? (
+                <div key={heading} className="flex flex-wrap gap-3">
+                  <span className="text-muted-foreground">{heading}</span>
+                  {hands.map((hand) => (
+                    <Link
+                      key={hand.id}
+                      className="text-primary underline"
+                      href={"/hand-history/" + hand.id}
+                    >
+                      {amountText(hand.net, unit.minor_scale ?? 0)} {label}
+                    </Link>
+                  ))}
+                </div>
+              ) : null,
+            )}
+          </div>
+        );
+      })}
+      {results.positions.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          By position ·{" "}
+          {results.positions
+            .map(
+              (row) =>
+                `${row.position} ${row.hands} (${row.reconciled} reconciled)`,
+            )
+            .join(" · ")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link
+          className="text-primary underline"
+          href={`/?range=all&batch=${batch}`}
+        >
+          Open Overview
+        </Link>
+        <Link
+          className="text-primary underline"
+          href={`/statistics?batch=${batch}`}
+        >
+          Open Statistics
+        </Link>
+        <Link
+          className="text-primary underline"
+          href="/hand-history?source=import"
+        >
+          Browse imported hands
+        </Link>
+        <Link
+          className="text-primary underline"
+          href="/hand-history?source=import&undated=true"
+        >
+          Browse undated hands
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function RecordRecovery({
+  batch,
+  file,
+  record,
+}: {
+  batch: string;
+  file: number;
+  record: FileDiagnostic;
+}) {
+  const [preview, setPreview] = useState<RecoveryPreview | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  async function check(apply: boolean) {
+    setPending(true);
+    setError("");
+    try {
+      const action = apply ? "apply-record" : "preview-record";
+      setPreview(
+        await request<RecoveryPreview>(
+          `${endpoint}/${batch}?action=${action}&file=${file}&record=${record.index}`,
+          { method: "POST" },
+        ),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not check the private original.",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="mt-2 space-y-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={pending}
+        onClick={() => void check(false)}
+      >
+        {pending ? "Checking original…" : "Preview with current parser"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      {preview && (
+        <div role="status" className="space-y-1 text-sm">
+          <p>
+            Parser {preview.originalParser} →{" "}
+            {preview.currentParser ?? "unrecognized"} · {preview.before} →{" "}
+            {preview.after}
+          </p>
+          <p>
+            Hero {preview.hero ? "known" : "unknown"} · UTC{" "}
+            {preview.timestamp ? "known" : "unknown"} · result{" "}
+            {preview.financial ? "reconciled" : "unavailable"}
+          </p>
+          {Object.entries(preview.eligibility).length > 0 && (
+            <p>
+              Eligible metrics ·{" "}
+              {Object.entries(preview.eligibility)
+                .filter(([, yes]) => yes)
+                .map(([key]) => key.replaceAll("_", " "))
+                .join(", ") || "none"}
+            </p>
+          )}
+          {preview.issues.map((issue, index) => (
+            <p key={issue.code + index} className="text-muted-foreground">
+              {issue.message}
+            </p>
+          ))}
+          {preview.state === "available" && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={pending}
+              onClick={() => void check(true)}
+            >
+              Save recovered revision
+            </Button>
+          )}
+          {preview.state === "conflict" && (
+            <p>
+              The existing hand was kept. Review its active revision in Hand
+              History.
+            </p>
+          )}
+          {preview.state === "unchanged" && (
+            <p>
+              The current parser found no safe revision to save for this record.
+            </p>
+          )}
+          {(preview.state === "applied" ||
+            preview.state === "already_applied") && (
+            <p>
+              The recovered revision is saved. Reopen Import Details and select
+              Continue statistics.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BatchRecovery({
+  batch,
+  refresh,
+}: {
+  batch: BatchDetail;
+  refresh: () => void;
+}) {
+  type Candidate = { file: number; record: number; preview: RecoveryPreview };
+  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [unavailable, setUnavailable] = useState(0);
+  const [offset, setOffset] = useState("");
+  const operation = useRef<AbortController | null>(null);
+  useEffect(() => () => operation.current?.abort(), []);
+  async function review(apply: boolean) {
+    setPending(true);
+    setFeedback("");
+    const path = endpoint + "/" + batch.id;
+    let skipped = 0;
+    const reviewed: Candidate[] = [];
+    if (
+      offset.trim() &&
+      !/^[+-](?:0[0-9]|1[0-3]):[0-5][0-9]$|^[+-]14:00$/.test(offset.trim())
+    ) {
+      setFeedback(
+        "Enter a source offset such as -05:00, or leave the field empty.",
+      );
+      setPending(false);
+      return;
+    }
+    const task = new AbortController();
+    operation.current = task;
+    async function process(file: number, record: number) {
+      task.signal.throwIfAborted();
+      try {
+        const preview = await request<RecoveryPreview>(
+          `${path}?action=${apply ? "apply-record" : "preview-record"}&file=${file}&record=${record}${offset.trim() ? "&offset=" + encodeURIComponent(offset.trim()) : ""}`,
+          { method: "POST", signal: task.signal },
+        );
+        reviewed.push({ file, record, preview });
+      } catch (error) {
+        if (error instanceof RequestError && [404, 409].includes(error.status))
+          skipped++;
+        else throw error;
+      }
+    }
+    try {
+      if (apply && candidates) {
+        for (const item of candidates)
+          if (item.preview.state === "available")
+            await process(item.file, item.record);
+        const applied = new Map(
+          reviewed.map((item) => [`${item.file}:${item.record}`, item]),
+        );
+        setCandidates(
+          (old) =>
+            old?.map(
+              (item) => applied.get(`${item.file}:${item.record}`) ?? item,
+            ) ?? null,
+        );
+        setFeedback(
+          `${reviewed.filter((item) => item.preview.state === "applied").length} recovered revisions saved. Select Continue statistics to update the results.`,
+        );
+        refresh();
+      } else {
+        for (const file of batch.files) {
+          if (
+            !file.artifactId ||
+            (!file.counts.partial && !file.counts.rejected)
+          )
+            continue;
+          let cursor = 0;
+          while (cursor < file.processed) {
+            const indices = await request<number[]>(
+              `${path}?action=recovery-candidates&file=${file.index}&from=${cursor}`,
+              { method: "POST", signal: task.signal },
+            );
+            if (!indices.length) break;
+            for (const index of indices) await process(file.index, index);
+            cursor = indices[indices.length - 1] + 1;
+            setFeedback(
+              `${reviewed.length + skipped} affected records checked…`,
+            );
+          }
+        }
+        setCandidates(reviewed);
+        setUnavailable(skipped);
+        setFeedback(
+          "Preview ready. Your existing hands and revisions are unchanged.",
+        );
+      }
+    } catch (failure) {
+      setFeedback(
+        task.signal.aborted
+          ? "Paused. Saved revisions are retained."
+          : failure instanceof Error
+            ? failure.message
+            : "Recovery could not finish.",
+      );
+      if (apply) refresh();
+    } finally {
+      operation.current = null;
+      setPending(false);
+    }
+  }
+  const available =
+    candidates?.filter((item) => item.preview.state === "available") ?? [];
+  const parserVersions = candidates
+    ? [
+        ...new Set(
+          candidates.map(
+            ({ preview }) =>
+              `${preview.originalParser} → ${preview.currentParser ?? "unrecognized"}`,
+          ),
+        ),
+      ]
+    : [];
+  return (
+    <section
+      className="space-y-2 rounded-md border border-border p-3 text-sm"
+      aria-label="Recover this import"
+    >
+      <h3 className="font-semibold">Recover this import</h3>
+      <p className="text-muted-foreground">
+        Check partial and rejected records against the current parser using your
+        private originals. Review the preview before saving.
+      </p>
+      <label className="flex flex-wrap items-center gap-2">
+        Source UTC offset (optional)
+        <input
+          className="w-24 rounded-md border border-border bg-background p-1"
+          value={offset}
+          maxLength={6}
+          placeholder="-05:00"
+          disabled={pending}
+          onChange={(event) => {
+            setOffset(event.target.value);
+            setCandidates(null);
+            setFeedback("");
+          }}
+        />
+      </label>
+      <p className="text-muted-foreground">
+        Enter an offset only if it applies to these records on their original
+        dates. Explicit offsets in the file take precedence.
+      </p>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => void review(false)}
+        >
+          Preview affected records
+        </Button>
+        {pending && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => operation.current?.abort()}
+          >
+            Pause
+          </Button>
+        )}
+        {available.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            disabled={pending}
+            onClick={() => void review(true)}
+          >
+            Save {available.length} recovered{" "}
+            {available.length === 1 ? "revision" : "revisions"}
+          </Button>
+        )}
+      </div>
+      {feedback && <p role="status">{feedback}</p>}
+      {candidates && (
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
+          <li>Parser versions {parserVersions.join(", ") || "unavailable"}</li>
+          <li>{available.length} safe updates</li>
+          <li>
+            {
+              available.filter((item) => item.preview.before === "rejected")
+                .length
+            }{" "}
+            formerly rejected records can be saved
+          </li>
+          <li>
+            {
+              available.filter((item) => item.preview.before === "partial")
+                .length
+            }{" "}
+            partial hands can become complete
+          </li>
+          <li>
+            {
+              candidates.filter((item) => item.preview.diagnosticsChanged)
+                .length
+            }{" "}
+            with changed diagnostics
+          </li>
+          <li>
+            {
+              candidates.filter((item) => item.preview.state === "conflict")
+                .length
+            }{" "}
+            protected conflicts
+          </li>
+          <li>
+            {available.filter((item) => item.preview.financial).length} proposed
+            hands with reconciled results
+          </li>
+          <li>
+            {
+              available.filter((item) =>
+                Object.values(item.preview.eligibility).some(Boolean),
+              ).length
+            }{" "}
+            proposed hands qualify for tracked metrics
+          </li>
+          {unavailable > 0 && (
+            <li>{unavailable} originals or record ranges unavailable</li>
+          )}
+        </ul>
+      )}
+    </section>
   );
 }

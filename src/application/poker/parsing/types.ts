@@ -12,10 +12,12 @@ export type SourceRecord = {
   location: SourceLocation;
   raw: Uint8Array;
   lines: readonly SourceLine[];
+  localOffset?: string;
 };
 export type HandMetadata = {
   table: string | null;
   sourceTimestamp: string | null;
+  sourceOffsetAssertion: string | null;
   tournamentId: string | null;
   stakes: {
     smallBlind: bigint | null;

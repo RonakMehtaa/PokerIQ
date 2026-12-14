@@ -28,6 +28,7 @@ export function parseHistory(
   input: Uint8Array,
   registry: readonly HandHistoryAdapter[] = historyAdapters,
   baseOffset = 0,
+  localOffset?: string,
 ): { records: ParsedRecord[]; diagnostics: ValidationIssue[] } {
   const records: ParsedRecord[] = [];
   const diagnostics: ValidationIssue[] = [];
@@ -65,6 +66,7 @@ export function parseHistory(
       },
       raw: input.slice(start - baseOffset, end - baseOffset),
       lines,
+      localOffset,
     };
     let result;
     if (oversized || end - start > historyLimits.recordBytes)

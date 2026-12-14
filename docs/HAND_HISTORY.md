@@ -30,7 +30,7 @@ Cards use forms such as `As` and `Tc`. Runout zero is the single board or shared
 
 The adapter recognizes the English `Poker Hand #` signature with NLHE cash and tournament headers, seat and button lines, ordinary betting actions, and supported collection and settlement lines. Dollar signs in this grammar denote USD. Euro and pound signs denote EUR and GBP. Unmarked cash stakes without a parseable currency and local timestamps without explicit offsets stay unresolved. Raise-to is stored as an observation. A contribution inferred from the actor's previous commitment appears in the ledger, and the reported raise increment is checked against the previous table wager.
 
-Supported numbered board markers cover the first, second, and third runouts. Text that reports an award without a pot identifier stays unallocated if a single pot cannot be established. Repeat summary seat descriptions do not fill in missing actions, cards, or payouts. Locale variants, tournament summaries, cashout/promotion accounting, separate decks for runouts, and special forced-action rules are outside the supported grammar. PokerCraft coverage is based on original synthetic examples. The [platform-use constraints](PLATFORM_COMPLIANCE.md) apply to any future integration.
+Supported numbered board markers cover the first, second, and third runouts. Text that reports an award without a pot identifier stays unallocated if a single pot cannot be established. A concealed deal announcement in the hole-card section establishes participation without identifying the hero or supplying cards. Repeat summary seat descriptions do not fill in missing actions, cards, or payouts. Locale variants, tournament summaries, cashout/promotion accounting, separate decks for runouts, and special forced-action rules are outside the supported grammar. PokerCraft coverage is based on original synthetic examples. The [platform-use constraints](PLATFORM_COMPLIANCE.md) apply to any future integration.
 
 ## Ledger
 
@@ -69,3 +69,7 @@ To review a conflict, open its source comparison from the hand detail. Keep the 
 Select an actor and street. Fold and Check add directly to the current timeline. A preset amount adds the chosen action in one tap. For custom amounts, select **Custom amount**, enter the value, and select **Add action**. **Raise to** records the resulting street total, while **Call** records the additional amount paid. The logger suggests the other actor for two-player reconstruction and only suggests a call amount when recorded raise-to totals establish a difference. Use **Call amount** to override a suggestion or leave the amount unknown.
 
 Use **Save entire hand** to publish the draft or **Save hand and start next** to publish and clear the logger. Unadded actions trigger a warning. A hand-local opponent label creates neither a player identity nor an inferred fold. **Hand actions** in a session or the library provides edit, details, and confirmed permanent deletion. Hand detail also retains its confirmed deletion control. Deletion invalidates hand-based statistics without changing session financial records.
+
+## Recover an existing import
+
+See [import correctness and recovery](IMPORT_RECOVERY.md) for legacy calculation recovery, explicit timestamp offsets, revision-safe reparsing and grouping dated hands.

@@ -74,7 +74,7 @@ export class AdjustmentRepository {
       throw new Error("Adjustment evidence is temporarily unavailable.");
     return run.data ? { ...run.data, awards: awards.data } : null;
   }
-  async advance(retry = false) {
+  async advance(retry = false, batch?: string) {
     const key = process.env.POKERIQ_ADJUSTMENT_SIGNING_KEY;
     if (!key || !/^[0-9a-f]{64}$/.test(key))
       return {
@@ -84,10 +84,14 @@ export class AdjustmentRepository {
         more: false,
         configured: false,
       };
-    const queue = await this.db.rpc("all_in_queue", {
-      p_limit: 5,
-      p_retry: retry,
-    });
+    const queue = batch
+      ? await this.db.rpc("import_all_in_pending", {
+          p_batch: batch,
+          p_limit: 5,
+          p_engine: equityVersion,
+          p_definition: adjustmentVersion,
+        })
+      : await this.db.rpc("all_in_queue", { p_limit: 5, p_retry: retry });
     if (queue.error) throw new Error("Could not load the adjustment queue.");
     const jobs = queue.data ?? [];
     const reader = new SupabaseHandRepository(this.db);

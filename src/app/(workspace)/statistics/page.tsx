@@ -226,7 +226,19 @@ export default async function StatisticsPage({
           {advancedVersion}
         </p>
       </header>
+      {filters.batch && (
+        <p className="text-sm text-muted-foreground">
+          Showing this import.{" "}
+          <Link href="/statistics" className="text-primary underline">
+            Show all hands
+          </Link>
+        </p>
+      )}
       <form className="space-y-3 rounded-lg border border-border bg-card p-3">
+        {filters.batch && (
+          <input type="hidden" name="batch" value={filters.batch} />
+        )}
+
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {select(
             "player",
@@ -252,6 +264,7 @@ export default async function StatisticsPage({
             ["manual", "Manual"],
             ["live", "Live"],
           ])}
+          {select("undated", "Date coverage", [["true", "Undated only"]])}
           {input("from", "From (UTC)", "date")}
           {input("to", "Through (UTC)", "date")}
         </div>
@@ -383,7 +396,7 @@ export default async function StatisticsPage({
         <Recalculate advanced />
       </Card>
       {metric && (
-        <Card className="space-y-2 p-3">
+        <Card id="statistics-drill" className="space-y-2 p-3">
           <div className="flex flex-wrap justify-between gap-2">
             <h2 className="font-semibold">
               {definitions[metric].title} · {bucket}

@@ -1,8 +1,11 @@
+import { coreVersion } from "@/domain/poker/statistics/model";
+import { advancedVersion } from "@/domain/poker/statistics/advanced-model";
 import { createHash, randomUUID } from "node:crypto";
 import {
   ImportError,
   importLimits,
   type BatchDetail,
+  type FirstImportResults,
   type BatchStatus,
   type BatchSummary as ImportBatch,
   type BatchSummary,
@@ -12,12 +15,18 @@ import {
   type FileStatus,
   type FileSummary,
   type RecordStatus,
+  type RecoveryPreview,
 } from "@/application/poker/imports/model";
 import type {
   ImportRepository,
   StoredArtifact,
 } from "@/application/poker/imports/service";
-import type { ParsedRecord } from "@/application/poker/parsing";
+import {
+  historyLimits,
+  parseHistory,
+  type ParsedRecord,
+} from "@/application/poker/parsing";
+import { extractEvidence } from "@/domain/poker/statistics/evidence";
 import { derivePositions } from "@/domain/poker/context";
 import type { Hand, SourceLocation } from "@/domain/poker/hand";
 import {
@@ -149,13 +158,17 @@ export class SupabaseImportRepository implements ImportRepository {
     };
   }
 
-  async changeDerivation(id: string, expected: string, next: string) {
-    const result = await this.client
+  async changeDerivation(id: string, expected: string | null, next: string) {
+    const update = this.client
       .from("import_batches")
       .update({ checkpoint: next })
+      .eq("owner_id", this.owner)
       .eq("id", id)
       .eq("namespace", "hand-history")
-      .eq("checkpoint", expected);
+      .in("status", ["complete", "complete_with_issues", "failed"]);
+    const result = await (expected === null
+      ? update.is("checkpoint", null)
+      : update.eq("checkpoint", expected));
     if (result.error) throw readError();
   }
 
@@ -192,13 +205,20 @@ export class SupabaseImportRepository implements ImportRepository {
 
   async detail(id: string): Promise<BatchDetail> {
     const batch = await this.get(id);
+    const results = required(
+      await this.client.rpc("import_first_results", {
+        p_batch: id,
+        p_core: coreVersion,
+        p_advanced: advancedVersion,
+      }),
+    ) as unknown as FirstImportResults;
     const diagnostics = await Promise.all(
       batch.files.map(async (file) => {
         const results = required(
           await this.client
             .from("import_file_records")
             .select(
-              "record_index,status,source_records(id,byte_from,byte_to,import_diagnostics(code,path,message,severity))",
+              "record_index,status,source_records(id,hand_id,byte_from,byte_to,import_diagnostics(code,path,message,severity))",
             )
             .eq("file_id", file.id)
             .in("status", ["partial", "conflict", "rejected", "unsupported"])
@@ -213,6 +233,7 @@ export class SupabaseImportRepository implements ImportRepository {
           return {
             index: record.record_index,
             status: record.status as RecordStatus,
+            handId: source?.hand_id ?? null,
             byteFrom: source?.byte_from ?? null,
             byteTo: source?.byte_to ?? null,
             issues: (source?.import_diagnostics ?? [])
@@ -228,7 +249,209 @@ export class SupabaseImportRepository implements ImportRepository {
         return [file.id, entries] as const;
       }),
     );
-    return { ...batch, diagnostics: Object.fromEntries(diagnostics) };
+    return { ...batch, results, diagnostics: Object.fromEntries(diagnostics) };
+  }
+
+  async recoveryCandidates(id: string, fileIndex: number, from: number) {
+    const batch = await this.get(id);
+    const file = batch.files.find((entry) => entry.index === fileIndex);
+    if (!file?.artifactId)
+      throw new ImportError(
+        404,
+        "file_not_found",
+        "This original is unavailable.",
+      );
+    return required(
+      await this.client
+        .from("import_file_records")
+        .select("record_index")
+        .eq("owner_id", this.owner)
+        .eq("file_id", file.id)
+        .in("status", ["partial", "rejected"])
+        .gte("record_index", from)
+        .order("record_index")
+        .limit(24),
+    ).map((row) => row.record_index);
+  }
+
+  async recoverRecord(
+    id: string,
+    fileIndex: number,
+    index: number,
+    apply: boolean,
+    localOffset?: string,
+  ): Promise<RecoveryPreview> {
+    const batch = await this.get(id);
+    const file = batch.files.find((entry) => entry.index === fileIndex);
+    const missing = () =>
+      new ImportError(
+        404,
+        "record_not_found",
+        "This import record was not found.",
+      );
+    if (!file?.artifactId || index >= file.processed) throw missing();
+    const result = await this.client
+      .from("import_file_records")
+      .select(
+        "status,source_records(id,record_key,hand_id,parser,parser_version,record_sha256,byte_from,byte_to,import_diagnostics(code))",
+      )
+      .eq("owner_id", this.owner)
+      .eq("file_id", file.id)
+      .eq("record_index", index)
+      .maybeSingle();
+    if (result.error) throw readError();
+    const original = result.data?.source_records;
+    if (!original || !result.data) throw missing();
+    if (
+      original.byte_from === null ||
+      original.byte_to === null ||
+      original.byte_to - original.byte_from > historyLimits.recordBytes
+    )
+      throw new ImportError(
+        409,
+        "recovery_unavailable",
+        "The original record has no supported saved byte range.",
+      );
+    const bytes = Buffer.alloc(original.byte_to - original.byte_from);
+    let cursor = 0;
+    for await (const piece of this.open(file, {
+      from: original.byte_from,
+      to: original.byte_to,
+    })) {
+      bytes.set(piece, cursor);
+      cursor += piece.length;
+    }
+    if (cursor !== bytes.length || digest(bytes) !== original.record_sha256)
+      throw new ImportError(
+        409,
+        "recovery_mismatch",
+        "The original record could not be verified.",
+      );
+    const [record] = parseHistory(
+      bytes,
+      undefined,
+      original.byte_from,
+      localOffset,
+    ).records;
+    if (!record) throw missing();
+    const publication = this.publication(
+      record,
+      original.record_sha256,
+      original.hand_id ?? undefined,
+    );
+    const handResult = original.hand_id
+      ? await this.client
+          .from("hands")
+          .select("active_revision_id")
+          .eq("id", original.hand_id)
+          .maybeSingle()
+      : null;
+    if (handResult?.error) throw readError();
+    const existing = handResult?.data;
+    const revisionResult = existing?.active_revision_id
+      ? await this.client
+          .from("hand_revisions")
+          .select("source_record_id,origin")
+          .eq("id", existing.active_revision_id)
+          .maybeSingle()
+      : null;
+    if (revisionResult?.error) throw readError();
+    const active = revisionResult?.data;
+    const candidate =
+      (result.data.status === "partial" &&
+        publication.source.status === "accepted") ||
+      (result.data.status === "rejected" &&
+        ["accepted", "partial"].includes(publication.source.status));
+    const distinctVersion =
+      record.parser?.name === original.parser &&
+      record.parser.version !== original.parser_version;
+    const replayed =
+      distinctVersion && record.parser
+        ? await this.client
+            .from("source_records")
+            .select("id")
+            .eq("artifact_id", file.artifactId)
+            .eq(
+              "record_key",
+              "reparse:" + record.parser.version + ":" + original.record_key,
+            )
+            .maybeSingle()
+        : null;
+    if (replayed?.error) throw readError();
+    const protectedHand =
+      result.data.status === "partial"
+        ? !active ||
+          active.origin !== "import" ||
+          active.source_record_id !== original.id
+        : Boolean(existing);
+    let state: RecoveryPreview["state"] = replayed?.data
+      ? "already_applied"
+      : !distinctVersion || !candidate
+        ? "unchanged"
+        : protectedHand
+          ? "conflict"
+          : "available";
+    if (
+      apply &&
+      state === "available" &&
+      "evidence" in publication &&
+      publication.evidence
+    ) {
+      await this.capacity();
+      const write = await this.client.rpc("apply_import_record_recovery", {
+        p_source_id: original.id,
+        p_expected: existing?.active_revision_id ?? null,
+        p_source: jsonEvidence(publication.source),
+        p_evidence: jsonEvidence(publication.evidence),
+        p_players: jsonEvidence(publication.players),
+        p_tournament: publication.tournament ?? null,
+      });
+      if (
+        write.error ||
+        (write.data !== "applied" &&
+          write.data !== "already_applied" &&
+          write.data !== "conflict")
+      )
+        throw readError();
+      state = write.data;
+    }
+    const hero = record.hand?.heroSeat ?? null;
+    const eligibility =
+      record.hand && record.status === "valid"
+        ? Object.fromEntries(
+            extractEvidence({
+              id: record.hand.id,
+              hand: record.hand,
+              coverage: "complete_import",
+              settlement: record.settlement ?? undefined,
+            })
+              .filter(
+                (row) =>
+                  row.seat === hero &&
+                  ["vpip", "pfr", "three_bet", "net"].includes(row.metric),
+              )
+              .map((row) => [row.metric, row.qualified]),
+          )
+        : {};
+    return {
+      originalParser: original.parser_version,
+      currentParser: record.parser?.version ?? null,
+      before: result.data.status as RecordStatus,
+      after: publication.source.status,
+      hero: hero !== null,
+      timestamp: record.hand?.occurredAt != null,
+      financial: record.ledger?.net != null,
+      eligibility,
+      issues: record.diagnostics.slice(0, 20),
+      diagnosticsChanged:
+        [...new Set(record.diagnostics.map((issue) => issue.code))]
+          .sort()
+          .join(",") !==
+        [...new Set(original.import_diagnostics.map((issue) => issue.code))]
+          .sort()
+          .join(","),
+      state,
+    };
   }
 
   private async stored(
@@ -478,7 +701,11 @@ export class SupabaseImportRepository implements ImportRepository {
     if (result.error) throw readError();
   }
 
-  private publication(record: ParsedRecord, sha256: string) {
+  private publication(
+    record: ParsedRecord,
+    sha256: string,
+    handId: string = randomUUID(),
+  ) {
     const sourceId = randomUUID();
     const canonical =
       (record.status === "valid" || record.status === "partial") &&
@@ -502,6 +729,7 @@ export class SupabaseImportRepository implements ImportRepository {
       observed_metadata: {
         table: record.metadata?.table ?? null,
         sourceTimestamp: record.metadata?.sourceTimestamp ?? null,
+        sourceOffsetAssertion: record.metadata?.sourceOffsetAssertion ?? null,
         tournamentId: record.metadata?.tournamentId ?? null,
         settlement: record.settlement,
       },
@@ -513,7 +741,7 @@ export class SupabaseImportRepository implements ImportRepository {
       record,
       canonical,
       sourceId,
-      randomUUID(),
+      handId,
     );
     try {
       return {

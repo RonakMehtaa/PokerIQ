@@ -68,6 +68,12 @@ export function statsFilters(
       if (normalized?.length === value.length) result.starting = normalized;
     }
   }
+  if (input.undated === "true") {
+    result.undated = "true";
+    delete result.from;
+    delete result.through;
+  }
+  if (isUuid(input.batch)) result.batch = input.batch;
   if (input.player === "all" || isUuid(input.player))
     result.player = input.player;
   if (isUuid(input.session)) result.session = input.session;

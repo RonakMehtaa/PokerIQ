@@ -117,6 +117,7 @@ export default async function HandLibraryPage({
               More filters
             </summary>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+              {select("undated", "Date coverage", [["true", "Undated only"]])}
               {text("from", "From (UTC)", "date")}
               {text("to", "Through (UTC)", "date")}
               {select("mode", "Game", [

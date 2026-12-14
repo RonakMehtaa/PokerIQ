@@ -7,6 +7,9 @@ import {
   playersAtStreet,
 } from "@/domain/poker/context";
 import { exactAmount } from "./draft";
+import { acceptanceHistory } from "./fixtures/acceptance";
+import { extractEvidence } from "@/domain/poker/statistics/evidence";
+import { extractAdvancedEvidence } from "@/domain/poker/statistics/advanced-evidence";
 import { historyLimits, parseHistory, serializeHistoryValue } from "./index";
 
 const fixture = (name: string) =>
@@ -291,9 +294,34 @@ describe("batch isolation and diagnostics", () => {
 
   it("retains ambiguous local time without inventing a UTC instant", () => {
     const record = parse(fixture("six-max").replace(" -0500", ""));
-    expect(record.status).toBe("partial");
+    expect(record.status).toBe("valid");
     expect(record.hand?.occurredAt).toBeNull();
     expect(record.metadata?.sourceTimestamp).toBe("2026/01/14 19:00:00");
+  });
+
+  it("converts explicit offsets and applies a stated fallback without changing the original text", () => {
+    const raw = fixture("six-max");
+    const local = raw.replace(" -0500", "");
+    const offset = parseHistory(encode(local), undefined, 0, "+05:30")
+      .records[0];
+    expect(offset.hand).toMatchObject({
+      occurredAt: "2026-01-14T13:30:00.000Z",
+      sourceTimezone: null,
+      sourceOffsetMinutes: 330,
+    });
+    expect(offset.metadata).toMatchObject({
+      sourceTimestamp: "2026/01/14 19:00:00",
+      sourceOffsetAssertion: "+05:30",
+    });
+    const observed = parseHistory(encode(raw), undefined, 0, "+05:30")
+      .records[0];
+    expect(observed.hand?.occurredAt).toBe("2026-01-15T00:00:00.000Z");
+    expect(observed.metadata?.sourceOffsetAssertion).toBeNull();
+    expect(parse(raw.replace("01/14", "02/30")).diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "invalid_timestamp" }),
+      ]),
+    );
   });
 
   it("returns unsupported formats and variants and contains oversized records", () => {
@@ -326,5 +354,135 @@ describe("batch isolation and diagnostics", () => {
     );
     expect(count.records).toHaveLength(historyLimits.records);
     expect(count.diagnostics[0].code).toBe("record_count_limit");
+  });
+});
+
+describe("M12 independent 38-hand acceptance", () => {
+  it("keeps explicit concealed deals without assigning the hero to opponents", () => {
+    const original = fixture("six-max");
+    const history = original.replace(
+      "Dealt to Cedar [As Qs]",
+      "Dealt to Ash\nDealt to Birch [?? ??]\nDealt to Cedar [As Qs]",
+    );
+    const result = valid(history);
+    expect(result.hand.heroSeat).toBe(1);
+    expect(result.ledger.net?.get(1)).toBe(320n);
+    expect(
+      result.hand.cards.filter(
+        (card) => card.location === "hole" && card.card !== null,
+      ),
+    ).toHaveLength(2);
+    expect(
+      parse(history.replace("Dealt to Ash", "Dealt to Cedar [Ah Qs]")).status,
+    ).toBe("invalid");
+  });
+
+  it("matches hand-by-hand results and independently counted hero observations", () => {
+    const { records } = parseHistory(encode(acceptanceHistory()));
+    expect(records).toHaveLength(38);
+    const results = [
+      ...Array<bigint | null>(8).fill(320n),
+      ...Array<bigint | null>(8).fill(-50n),
+      ...Array<bigint | null>(8).fill(-700n),
+      ...Array<bigint | null>(6).fill(50n),
+      ...Array<bigint | null>(4).fill(-300n),
+      null,
+      null,
+      null,
+      null,
+    ];
+    const count = {
+      vpip: [0n, 0n],
+      pfr: [0n, 0n],
+      three_bet: [0n, 0n],
+      cbet_flop: [0n, 0n],
+      wtsd: [0n, 0n],
+      wsd: [0n, 0n],
+    };
+    for (const [index, record] of records.entries()) {
+      expect(record.status, `record ${index + 1}`).toBe(
+        index < 34 ? "valid" : index < 36 ? "partial" : "invalid",
+      );
+      if (index >= 36) continue;
+      const hand = record.hand!;
+      const hero = index >= 16 && index < 24 ? 2 : 1;
+      expect(hand.heroSeat, `record ${index + 1}`).toBe(hero);
+      expect(derivePositions(hand)?.get(hero)).toBe(
+        index >= 8 && index < 16
+          ? "BTN_SB"
+          : index >= 16 && index < 24
+            ? "BB"
+            : "BTN",
+      );
+      expect(record.ledger?.net?.get(hero) ?? null).toBe(results[index]);
+      const input = {
+        id: hand.id,
+        hand,
+        settlement: record.settlement ?? undefined,
+        coverage: (index < 34 ? "complete_import" : "partial_import") as
+          "complete_import" | "partial_import",
+      };
+      for (const row of [
+        ...extractEvidence(input),
+        ...extractAdvancedEvidence(input),
+      ]) {
+        if (
+          row.seat !== hero ||
+          !row.qualified ||
+          !Object.hasOwn(count, row.metric)
+        )
+          continue;
+        const metric = count[row.metric as keyof typeof count];
+        metric[0] += row.numerator;
+        metric[1] += row.denominator;
+      }
+    }
+    expect(
+      records.slice(0, 2).map((record) => record.hand?.occurredAt),
+    ).toEqual([null, null]);
+    expect(records[0].diagnostics.map((issue) => issue.code)).toContain(
+      "unknown_timezone",
+    );
+    expect(records[1].diagnostics.map((issue) => issue.code)).toContain(
+      "missing_timestamp",
+    );
+    expect(count).toEqual({
+      vpip: [28n, 36n],
+      pfr: [22n, 36n],
+      three_bet: [8n, 8n],
+      cbet_flop: [8n, 8n],
+      wtsd: [10n, 18n],
+      wsd: [10n, 10n],
+    });
+  });
+
+  it.each([
+    [
+      "duplicate_standard_blind",
+      "Maple: posts small blind $0.50\nMaple: posts small blind $0.50\nBirch: posts big blind $1.00",
+    ],
+    [
+      "same_seat_standard_blinds",
+      "Maple: posts small blind $0.50\nMaple: posts big blind $1.00",
+    ],
+    [
+      "standard_blind_order",
+      "Birch: posts big blind $1.00\nMaple: posts small blind $0.50",
+    ],
+    [
+      "standard_blind_amount",
+      "Maple: posts small blind $0.50\nBirch: posts big blind $2.00",
+    ],
+  ])("reports %s at a source byte offset", (code, posts) => {
+    const record = parse(
+      fixture("six-max").replace(
+        "Maple: posts small blind $0.50\nBirch: posts big blind $1.00",
+        posts,
+      ),
+    );
+    expect(record.status).toBe("invalid");
+    expect(
+      record.diagnostics.find((issue) => issue.code === code)?.path,
+    ).toMatch(/^bytes\.\d+$/);
   });
 });

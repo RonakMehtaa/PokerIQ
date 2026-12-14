@@ -42,6 +42,7 @@ export type FileSummary = FileManifest & {
 export type FileDiagnostic = {
   index: number;
   status: RecordStatus;
+  handId: string | null;
   byteFrom: number | null;
   byteTo: number | null;
   issues: ValidationIssue[];
@@ -55,6 +56,54 @@ export type BatchSummary = {
 };
 export type BatchDetail = BatchSummary & {
   diagnostics: Record<string, FileDiagnostic[]>;
+  results: FirstImportResults;
+};
+
+export type RecoveryPreview = {
+  originalParser: string;
+  currentParser: string | null;
+  before: RecordStatus;
+  after: string;
+  hero: boolean;
+  timestamp: boolean;
+  financial: boolean;
+  eligibility: Record<string, boolean>;
+  issues: ValidationIssue[];
+  diagnosticsChanged: boolean;
+  state: "available" | "conflict" | "unchanged" | "already_applied" | "applied";
+};
+export type FirstImportResults = {
+  hands: number;
+  hero: number;
+  position: number;
+  dated: number;
+  grouped: number;
+  reconciled: number;
+  coreReady: number;
+  advancedReady: number;
+  failed: number;
+  rates: Record<string, { numerator: string; denominator: string } | undefined>;
+  units: {
+    currency: string | null;
+    minor_scale: number | null;
+    tournament_id: string | null;
+    hands: number;
+    net: string;
+    bb_stakes: { blind: string; net: string }[];
+    blind_count: number;
+    curve: {
+      id: string;
+      day: string;
+      increment: string;
+      cumulative: string;
+      spanDelta: string;
+      spanCount: number;
+    }[];
+    position_net: { position: string; hands: number; net: string }[];
+    winners: { id: string; net: string }[] | null;
+    losers: { id: string; net: string }[] | null;
+  }[];
+  positions: { position: string; hands: number; reconciled: number }[];
 };
 
 export class ImportError extends Error {

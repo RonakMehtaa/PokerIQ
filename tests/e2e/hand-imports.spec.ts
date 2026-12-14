@@ -11,6 +11,7 @@ import type {
   BatchSummary,
 } from "../../src/application/poker/imports/model";
 import { registerTestUser, testEmail } from "./auth-mail";
+import { acceptanceHistory } from "../../src/application/poker/parsing/fixtures/acceptance";
 
 const origin = "http://127.0.0.1:3100";
 const supabase = "http://127.0.0.1:54321";
@@ -148,8 +149,8 @@ test("imports multiple files, shows useful diagnostics and downloads original by
     ["Imported", "3"],
     ["Duplicates skipped", "1"],
     ["Conflicts", "1"],
-    ["Partial", "1"],
-    ["Invalid", "1"],
+    ["Partially imported", "1"],
+    ["Rejected", "1"],
     ["Unsupported", "1"],
   ]) {
     await expect(
@@ -162,7 +163,7 @@ test("imports multiple files, shows useful diagnostics and downloads original by
   }
   await summary.locator("summary").filter({ hasText: "conflict" }).click();
   await expect(
-    summary.getByText("conflicting_hand", { exact: true }),
+    summary.getByText(/native hand ID already exists/),
   ).toBeVisible();
   const path = await summary
     .getByRole("link", { name: "Download original" })
@@ -611,25 +612,179 @@ test("uploads an original over the TUS threshold and derives evidence", async ({
       patched = true;
   });
   await page.goto("/import-data");
-  await page
-    .getByLabel("Hand history files")
-    .setInputFiles({
-      name: "large-tus.txt",
-      mimeType: "text/plain",
-      buffer: original,
-    });
+  await page.getByLabel("Hand history files").setInputFiles({
+    name: "large-tus.txt",
+    mimeType: "text/plain",
+    buffer: original,
+  });
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Import files", exact: true }).click();
   await expect(page.getByLabel("Import summary")).toContainText("Completed", {
     timeout: 30_000,
   });
   expect(patched).toBe(true);
-  const result = (await (
-    await assertOk(await page.request.get(api))
-  ).json()) as BatchSummary[];
-  const finished = result.find(
-    (batch) => batch.files[0]?.name === "large-tus.txt",
-  );
-  expect(finished?.derivation).toBe("ready");
-  expect(finished?.files[0].counts.accepted).toBe(1);
+  const finished = async () => {
+    const batches = (await (
+      await assertOk(await page.request.get(api))
+    ).json()) as BatchSummary[];
+    return batches.find((batch) => batch.files[0]?.name === "large-tus.txt");
+  };
+  await expect.poll(async () => (await finished())?.derivation).toBe("ready");
+  expect((await finished())?.files[0].counts.accepted).toBe(1);
+});
+
+test("renders the 38-hand import results, grouped sessions and supporting hands", async ({
+  page,
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const clean = await context.newPage();
+    await registerTestUser(clean, clean.request, testEmail());
+    const content = Buffer.from(acceptanceHistory(randomUUID()));
+    await clean.goto(origin + "/import-data");
+    await clean.locator('input[type="file"]').setInputFiles({
+      name: "synthetic-m12-38.txt",
+      mimeType: "text/plain",
+      buffer: content,
+    });
+    await clean.getByRole("checkbox").check();
+    await clean
+      .getByRole("button", { name: "Import files", exact: true })
+      .click();
+    const output = process.env.POKERIQ_M12_SCREENSHOTS;
+    if (output) {
+      await expect(
+        clean
+          .getByRole("status")
+          .filter({ has: clean.getByRole("progressbar") }),
+      ).toBeVisible();
+      await clean.screenshot({ path: output + "/01-progress.png" });
+    }
+    const results = clean.getByRole("region", { name: "First results" });
+    await expect(results).toBeVisible({ timeout: 60_000 });
+    await expect(results).toContainText("36 unique saved hands");
+    await expect(results).toContainText("77.8% · 28/36");
+    await expect(results).toContainText("61.1% · 22/36");
+    await expect(results).toContainText("100.0% · 8/8");
+    await expect(results).toContainText("55.6% · 10/18");
+    await expect(results).toContainText("100.0% · 10/10");
+    await expect(results).toContainText("−31.40 USD");
+    await expect(results).toContainText("−1200 tournament chips");
+    if (output) {
+      await results.scrollIntoViewIfNeeded();
+      await clean.screenshot({ path: output + "/02-first-results.png" });
+    }
+    const recovery = clean.getByRole("region", { name: "Recover this import" });
+    await recovery
+      .getByRole("button", { name: "Preview affected records" })
+      .click();
+    await expect(recovery).toContainText("0 safe updates");
+    await expect(recovery).toContainText("1.1.0 → 1.1.0");
+    const drill = results.getByRole("link", { name: "VPIP", exact: true });
+    const drillPage = await context.newPage();
+    const scoped = await drill.getAttribute("href");
+    await drillPage.goto(origin + scoped);
+    await expect(drillPage.getByText("Showing this import.")).toBeVisible();
+    await expect(
+      drillPage.getByRole("heading", { name: "VPIP · denominator" }),
+    ).toBeVisible();
+    await drillPage.close();
+    const invalid = clean.getByText(/Hand record 38 · rejected/);
+    await invalid.click();
+    await expect(
+      clean.getByText(/One seat cannot post both standard blinds/),
+    ).toBeVisible();
+    if (output) await clean.screenshot({ path: output + "/03-rejection.png" });
+    await clean
+      .getByRole("button", { name: "Group dated hands into sessions" })
+      .click();
+    await expect(clean.getByText("5 imported sessions created.")).toBeVisible();
+    const session = clean.getByRole("link", {
+      name: "Open session 1",
+      exact: true,
+    });
+    const sessionLink = await session.getAttribute("href");
+    await clean.goto(origin + sessionLink);
+    await expect(clean.locator("main h1")).toContainText("Imported");
+    if (output)
+      await clean.screenshot({
+        path: output + "/04-session.png",
+        fullPage: true,
+      });
+    await clean.goto(origin + "/");
+    await expect(
+      clean.getByRole("heading", { name: "Overview", exact: true }),
+    ).toBeVisible();
+    if (output)
+      await clean.screenshot({
+        path: output + "/05-overview.png",
+        fullPage: true,
+      });
+    await clean.goto(origin + "/statistics");
+    await expect(clean.locator("main h1")).toContainText("Statistics");
+    if (output)
+      await clean.screenshot({
+        path: output + "/06-statistics.png",
+        fullPage: true,
+      });
+    await clean.goto(origin + "/import-data");
+    const entry = clean
+      .getByRole("row")
+      .filter({ hasText: "synthetic-m12-38.txt" });
+    await entry.getByRole("button", { name: "Details" }).click();
+    const hand = clean
+      .getByRole("region", { name: "First results" })
+      .getByRole("link", { name: "3.20 USD" })
+      .first();
+    await hand.click();
+    await expect(clean.locator("main h1")).toContainText("Hand");
+    if (output)
+      await clean.screenshot({
+        path: output + "/07-supporting-hand.png",
+        fullPage: true,
+      });
+
+    const main = page.request;
+    const batch = (
+      await (await clean.request.get(api)).json()
+    )[0] as BatchSummary;
+    for (const action of [
+      "recover",
+      "preview-record&file=0&record=37",
+      "apply-record&file=0&record=37",
+      "group-sessions",
+    ]) {
+      expect(
+        (
+          await main.post(api + "/" + batch.id + "?action=" + action, {
+            headers: { origin },
+          })
+        ).status(),
+      ).toBe(404);
+    }
+    const duplicate = await start(
+      clean.request,
+      content,
+      "synthetic-m12-copy.txt",
+    );
+    await upload(clean.request, duplicate, content);
+    const completed = await complete(clean.request, duplicate);
+    expect(completed.files[0].counts).toMatchObject({
+      duplicate: 36,
+      rejected: 2,
+    });
+    const duplicateResults = (await (
+      await clean.request.get(api + "/" + duplicate)
+    ).json()) as BatchDetail;
+    expect(duplicateResults.results).toMatchObject({
+      hands: 36,
+      reconciled: 34,
+    });
+  } finally {
+    await context.close();
+  }
 });

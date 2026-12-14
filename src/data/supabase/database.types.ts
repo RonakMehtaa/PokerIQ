@@ -3955,6 +3955,38 @@ export type Database = {
         Args: { p_file: string; p_start: number };
         Returns: number[];
       };
+      apply_import_record_recovery: {
+        Args: {
+          p_source_id: string;
+          p_expected: string | null;
+          p_source: Json;
+          p_evidence: Json;
+          p_players: Json;
+          p_tournament: string | null;
+        };
+        Returns: string;
+      };
+      retry_import_evidence: { Args: { p_batch: string }; Returns: undefined };
+      group_imported_hands: { Args: { p_batch: string }; Returns: string[] };
+      import_all_in_pending: {
+        Args: {
+          p_batch: string;
+          p_limit: number;
+          p_engine: string;
+          p_definition: string;
+        };
+        Returns: {
+          hand_id: string;
+          revision_id: string;
+          coverage: string;
+          observed_metadata: Json;
+          observation: Json;
+        }[];
+      };
+      import_first_results: {
+        Args: { p_batch: string; p_core: string; p_advanced: string };
+        Returns: Json;
+      };
       import_statistics_pending: {
         Args: { p_batch: string; p_limit: number; p_version: string };
         Returns: {

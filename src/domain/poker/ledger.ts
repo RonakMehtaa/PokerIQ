@@ -353,14 +353,23 @@ export function reduceHand(
           const small = event.forcedBet === "small_blind";
           const previous = small ? smallPost : bigPost;
           const nominal = small ? hand.smallBlind : hand.bigBlind;
-          if (
-            previous !== null ||
-            (small ? bigPost !== null : smallPost === seat)
-          )
+          if (previous !== null)
             fail(
               path,
-              "invalid_blind_post",
-              "Standard blinds must be unique, in order, and from different seats.",
+              "duplicate_standard_blind",
+              `The source reports a second standard ${small ? "small" : "big"} blind. An additional or dead post needs a distinct label.`,
+            );
+          else if (small ? bigPost === seat : smallPost === seat)
+            fail(
+              path,
+              "same_seat_standard_blinds",
+              "One seat cannot post both standard blinds.",
+            );
+          else if (small && bigPost !== null)
+            fail(
+              path,
+              "standard_blind_order",
+              "The standard small blind is recorded after the big blind.",
             );
           if (small) smallPost = seat;
           else bigPost = seat;
@@ -374,8 +383,8 @@ export function reduceHand(
           )
             fail(
               path,
-              "invalid_blind_post",
-              "Blind amount disagrees with the reported stakes.",
+              "standard_blind_amount",
+              "The blind differs from the stated stakes and is not a supported short all-in.",
             );
         }
         if (["straddle", "dead_blind", "other"].includes(event.forcedBet)) {

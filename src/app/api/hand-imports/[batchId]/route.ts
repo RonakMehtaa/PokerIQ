@@ -63,6 +63,80 @@ export function POST(request: Request, { params }: Context) {
       );
     if (action === "verify")
       return responseJson(await service.verify(id, fileIndex(request)));
+    if (action === "group-sessions") {
+      await repo.get(id);
+      const grouped = await supabase.rpc("group_imported_hands", {
+        p_batch: id,
+      });
+      if (grouped.error)
+        throw new ImportError(
+          409,
+          "grouping_unavailable",
+          "Finish importing before grouping dated hands.",
+        );
+      return responseJson({ sessions: grouped.data });
+    }
+    if (action === "recovery-candidates") {
+      const from = new URL(request.url).searchParams.get("from") ?? "0";
+      if (!/^\d{1,5}$/.test(from))
+        throw new ImportError(
+          400,
+          "recovery_cursor",
+          "Invalid recovery position.",
+        );
+      return responseJson(
+        await repo.recoveryCandidates(id, fileIndex(request), Number(from)),
+      );
+    }
+    if (action === "preview-record" || action === "apply-record") {
+      const record = new URL(request.url).searchParams.get("record");
+      if (record === null || !/^\d{1,5}$/.test(record))
+        throw new ImportError(
+          404,
+          "record_not_found",
+          "This import record was not found.",
+        );
+      const offset =
+        new URL(request.url).searchParams.get("offset") ?? undefined;
+      if (
+        offset !== undefined &&
+        !/^[+-](?:0[0-9]|1[0-3]):[0-5][0-9]$|^[+-]14:00$/.test(offset)
+      )
+        throw new ImportError(
+          400,
+          "invalid_timezone",
+          "Enter a UTC offset between −14:00 and +14:00 using the format -05:00.",
+        );
+      return responseJson(
+        await repo.recoverRecord(
+          id,
+          fileIndex(request),
+          Number(record),
+          action === "apply-record",
+          offset,
+        ),
+      );
+    }
+    if (action === "recover") {
+      const batch = await repo.get(id);
+      if (
+        (!batch.derivation || batch.derivation === "ready") &&
+        batch.files.every(
+          (file) => file.status === "complete" || file.status === "failed",
+        )
+      ) {
+        const retry = await supabase.rpc("retry_import_evidence", {
+          p_batch: id,
+        });
+        if (retry.error)
+          throw new ImportError(
+            409,
+            "evidence_unavailable",
+            "Calculations could not be restarted for this import.",
+          );
+      }
+      return responseJson(await repo.get(id));
+    }
     if (action === "derive") {
       const batch = await repo.get(id);
       if (
@@ -72,10 +146,10 @@ export function POST(request: Request, { params }: Context) {
       )
         return responseJson({ batch, saved: 0, failed: 0 });
       if (batch.derivation === "all-in") {
-        const result = await new AdjustmentRepository(
-          supabase,
-          owner,
-        ).advance();
+        const result = await new AdjustmentRepository(supabase, owner).advance(
+          false,
+          id,
+        );
         if (!result.more) await repo.changeDerivation(id, "all-in", "ready");
         return responseJson({
           batch: await repo.get(id),

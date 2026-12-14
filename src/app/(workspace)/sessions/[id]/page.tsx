@@ -56,6 +56,7 @@ export default async function Session({
       Math.max(0, settings.additional.length - logged),
     ) ?? [];
   const basis = "Recorded session ledger";
+  const imported = s.source === "online" && !settings;
   const report = study.totals;
   return (
     <div className="mx-auto min-w-0 max-w-7xl space-y-4">
@@ -72,6 +73,7 @@ export default async function Session({
           {zone}
         </p>
         <p className="mt-1 text-sm">
+          {imported && "First and last recorded hands · "}
           {stamp(s.started_at)} – {stamp(s.ended_at)}
         </p>
       </header>
@@ -100,108 +102,132 @@ export default async function Session({
           Export session
         </a>
       </div>
-      <Summary
-        entries={[
-          { label: "Net session result", value: money(s.net, s.unit), basis },
-          {
-            label: "Poker result before adjustments",
-            value: money(s.before, s.unit),
-            basis: `Cash-out or payout less buy-ins · ${unitText(s.unit)}`,
-          },
-          {
-            label: "Hourly result",
-            value: hourly(s.net, s.sec, s.unit),
-            basis,
-          },
-          {
-            label: "Playing time",
-            value: hours(s.sec),
-            basis: `Recorded breaks ${hours(settings?.breakSeconds ?? null)}`,
-          },
-          {
-            label: "Recorded hands",
-            value: String(s.recorded),
-            basis: `${s.eligible} qualified representative hands`,
-          },
-          {
-            label: "Reported partial hand result",
-            value: money(report.reported_net, study.unit),
-            basis: "User-reported hand outcomes",
-          },
-        ]}
-      />
-      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-        <Card className="space-y-2 p-3">
-          <h2 className="font-semibold">Financial timeline</h2>
-          {settings ? (
-            <div className="space-y-2 text-sm">
-              <p>
-                {stamp(s.started_at)} · Initial buy-in{" "}
-                {money(minor(settings.initial, settings.scale), s.unit)}
-              </p>
-              {unlogged.map((value, i) => (
-                <p key={i}>
-                  Time unavailable · Additional buy-in{" "}
-                  {money(minor(value, settings.scale), s.unit)}
-                </p>
-              ))}
-              {entries.map((entry, i) => (
-                <p key={i}>
-                  {stamp(entry.at)} ·{" "}
-                  {entry.kind === "levels"
-                    ? `Blinds changed to ${entry.small}/${entry.big}`
-                    : entry.kind === "stack"
-                      ? `Stack checkpoint ${entry.amount} ${cash ? unitText(s.unit) : "chips"}`
-                      : `Additional buy-in ${money(minor(entry.amount, settings.scale), s.unit)}`}
-                </p>
-              ))}
-              {s.ended_at && (
+      {imported ? (
+        <Summary
+          entries={[
+            {
+              label: "Recorded hands",
+              value: String(s.recorded),
+              basis: "Imported hand group",
+            },
+            {
+              label: "Known hand net",
+              value: money(report.net, study.unit),
+              basis: `${report.reconciled ?? 0} reconciled hands`,
+            },
+            {
+              label: "Playing time",
+              value: "Unavailable",
+              basis: "Only hand timestamps were recorded",
+            },
+          ]}
+        />
+      ) : (
+        <Summary
+          entries={[
+            { label: "Net session result", value: money(s.net, s.unit), basis },
+            {
+              label: "Poker result before adjustments",
+              value: money(s.before, s.unit),
+              basis: `Cash-out or payout less buy-ins · ${unitText(s.unit)}`,
+            },
+            {
+              label: "Hourly result",
+              value: hourly(s.net, s.sec, s.unit),
+              basis,
+            },
+            {
+              label: "Playing time",
+              value: hours(s.sec),
+              basis: `Recorded breaks ${hours(settings?.breakSeconds ?? null)}`,
+            },
+            {
+              label: "Recorded hands",
+              value: String(s.recorded),
+              basis: `${s.eligible} qualified representative hands`,
+            },
+            {
+              label: "Reported partial hand result",
+              value: money(report.reported_net, study.unit),
+              basis: "User-reported hand outcomes",
+            },
+          ]}
+        />
+      )}
+      {!imported && (
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+          <Card className="space-y-2 p-3">
+            <h2 className="font-semibold">Financial timeline</h2>
+            {settings ? (
+              <div className="space-y-2 text-sm">
                 <p>
-                  {stamp(s.ended_at)} · {cash ? "Cash-out" : "Payout"}{" "}
-                  {money(s.returned, s.unit)}
+                  {stamp(s.started_at)} · Initial buy-in{" "}
+                  {money(minor(settings.initial, settings.scale), s.unit)}
                 </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Stack checkpoints describe chips on the table. Cash-flow totals
-                use recorded buy-ins and payouts.
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              A session financial timeline is unavailable.
-            </p>
-          )}
-        </Card>
-        <Card className="space-y-2 p-3">
-          <h2 className="font-semibold">Session adjustments</h2>
-          <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">
-            <dt>Total buy-ins</dt>
-            <dd>{money(s.invested, s.unit)}</dd>
-            {(cash
-              ? [
-                  ["Expenses", s.expenses],
-                  ["Tips", s.tips],
-                  ["Rewards", s.rewards],
-                ]
-              : [
-                  ["Fees", s.fees],
-                  ["Bounties", s.bounties],
-                  ["Refunds", s.refunds],
-                ]
-            ).map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt>{label}</dt>
-                <dd>{money(value, s.unit)}</dd>
+                {unlogged.map((value, i) => (
+                  <p key={i}>
+                    Time unavailable · Additional buy-in{" "}
+                    {money(minor(value, settings.scale), s.unit)}
+                  </p>
+                ))}
+                {entries.map((entry, i) => (
+                  <p key={i}>
+                    {stamp(entry.at)} ·{" "}
+                    {entry.kind === "levels"
+                      ? `Blinds changed to ${entry.small}/${entry.big}`
+                      : entry.kind === "stack"
+                        ? `Stack checkpoint ${entry.amount} ${cash ? unitText(s.unit) : "chips"}`
+                        : `Additional buy-in ${money(minor(entry.amount, settings.scale), s.unit)}`}
+                  </p>
+                ))}
+                {s.ended_at && (
+                  <p>
+                    {stamp(s.ended_at)} · {cash ? "Cash-out" : "Payout"}{" "}
+                    {money(s.returned, s.unit)}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Stack checkpoints describe chips on the table. Cash-flow
+                  totals use recorded buy-ins and payouts.
+                </p>
               </div>
-            ))}
-          </dl>
-          {settings?.notes && (
-            <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-              {settings.notes}
-            </p>
-          )}
-        </Card>
-      </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                A session financial timeline is unavailable.
+              </p>
+            )}
+          </Card>
+          <Card className="space-y-2 p-3">
+            <h2 className="font-semibold">Session adjustments</h2>
+            <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">
+              <dt>Total buy-ins</dt>
+              <dd>{money(s.invested, s.unit)}</dd>
+              {(cash
+                ? [
+                    ["Expenses", s.expenses],
+                    ["Tips", s.tips],
+                    ["Rewards", s.rewards],
+                  ]
+                : [
+                    ["Fees", s.fees],
+                    ["Bounties", s.bounties],
+                    ["Refunds", s.refunds],
+                  ]
+              ).map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt>{label}</dt>
+                  <dd>{money(value, s.unit)}</dd>
+                </div>
+              ))}
+            </dl>
+            {settings?.notes && (
+              <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                {settings.notes}
+              </p>
+            )}
+          </Card>
+        </div>
+      )}
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Hand review</h2>

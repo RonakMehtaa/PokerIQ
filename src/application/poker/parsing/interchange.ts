@@ -41,7 +41,7 @@ const yesNo = (value: string | undefined) =>
 
 export const interchangeAdapter: HandHistoryAdapter = {
   name: "pokeriq-interchange",
-  version: "1.0.0",
+  version: "1.1.0",
   identifies: (line) => /^PokerIQ\//.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
