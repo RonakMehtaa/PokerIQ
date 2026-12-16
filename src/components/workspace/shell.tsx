@@ -10,24 +10,35 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { sectionIcons } from "./section-icons";
 import { getSection, overview, sectionHref } from "./sections";
 import { toggleTheme } from "./theme";
+import { analyticalUrl } from "@/application/poker/analytics/scope";
 
 const groups = [
-  { label: "Overview", slugs: [] },
-  { label: "Live Poker", slugs: ["live-poker"] },
-  { label: "Hands and Sessions", slugs: ["sessions", "hand-history"] },
-  { label: "Analysis", slugs: ["players", "statistics", "reports"] },
   {
-    label: "Study and Review",
-    slugs: ["hand-replayer", "leak-analysis", "calculators"],
+    label: "Analysis",
+    slugs: ["statistics", "hand-history", "sessions", "leak-analysis"],
   },
-  { label: "Settings and Data", slugs: ["import-data", "settings"] },
+  {
+    label: "Study tools",
+    slugs: ["hand-replayer", "reports", "calculators", "players"],
+  },
+  { label: "Management", slugs: ["import-data", "settings"] },
+  { label: "Live", slugs: ["live-poker"] },
 ] as const;
+
+const analyticalRoutes = [
+  "/",
+  "/statistics",
+  "/hand-history",
+  "/sessions",
+  "/reports",
+  "/leak-analysis",
+];
 
 function Navigation({
   pathname,
@@ -38,6 +49,8 @@ function Navigation({
   compact?: boolean;
   onNavigate?: () => void;
 }) {
+  const search = useSearchParams();
+  const query = Object.fromEntries(search.entries());
   return (
     <nav
       aria-label="Workspace navigation"
@@ -47,7 +60,7 @@ function Navigation({
         const links = slugs
           .map(getSection)
           .filter((section) => section !== undefined);
-        const items = label === "Overview" ? [overview, ...links] : links;
+        const items = label === "Analysis" ? [overview, ...links] : links;
 
         return (
           <div
@@ -77,7 +90,11 @@ function Navigation({
               return (
                 <Link
                   key={href}
-                  href={href}
+                  href={
+                    analyticalRoutes.includes(href) && search.size > 0
+                      ? analyticalUrl(href, query)
+                      : href
+                  }
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   title={compact ? section.label : undefined}

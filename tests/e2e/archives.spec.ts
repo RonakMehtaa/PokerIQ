@@ -401,8 +401,8 @@ test("downloads a mobile backup and restores an isolated account without duplica
       expect(b.failed).toBe(0);
       expect(b.saved).toBe(a.saved);
     }
-    await original.goto("/statistics");
-    await restored.goto("/statistics");
+    await original.goto("/statistics?view=evidence");
+    await restored.goto("/statistics?view=evidence");
     const vpip = (page: typeof restored) =>
       page.getByText("VPIP", { exact: true }).locator("../..");
     expect(await vpip(restored).textContent()).toBe(

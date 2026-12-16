@@ -788,3 +788,212 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
     await context.close();
   }
 });
+
+test("analytical workspace reconciles the golden import, scoped replay and undated results", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  const output = process.env.POKERIQ_ANALYTICAL_SCREENSHOTS;
+  const screenshot = async (name: string) => {
+    if (output) await page.screenshot({ path: `${output}/${name}.png` });
+  };
+  try {
+    await registerTestUser(page, page.request, testEmail());
+    await expect(
+      page.getByRole("heading", { name: "Start with your hand history" }),
+    ).toBeVisible();
+    await screenshot("empty");
+    const fixture = Buffer.from(acceptanceHistory(randomUUID()));
+    const id = await start(
+      page.request,
+      fixture,
+      "synthetic-analytical-38.txt",
+    );
+    await upload(page.request, id, fixture);
+    await complete(page.request, id);
+    const scope = `scope=1&batch=${id}`;
+    await page.goto("/?" + scope);
+    await expect(
+      page.getByRole("region", { name: "Data readiness" }),
+    ).toContainText("36 awaiting calculation");
+    await screenshot("pending");
+    await page.getByRole("button", { name: "Continue calculations" }).click();
+    await expect(
+      page.getByRole("region", { name: "Data readiness" }),
+    ).toContainText("36 core ready", { timeout: 60_000 });
+    const money = page.getByText("Net winnings", { exact: true }).locator("..");
+    await expect(money).toContainText("−31.40 USD");
+    await expect(
+      page.getByText("28 / 36 opportunities", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("22 / 36 opportunities", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("8 / 8 opportunities", { exact: true }),
+    ).toBeVisible();
+    await screenshot("overview-small");
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(
+        page.getByRole("heading", { name: "Cumulative recorded result" }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      if (width !== 1440) await screenshot("overview-" + width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page
+      .getByRole("navigation", { name: "Workspace navigation" })
+      .getByRole("link", { name: "My Statistics" })
+      .click();
+    await expect(page).toHaveURL(new RegExp("batch=" + id));
+    await expect(
+      page
+        .getByRole("row")
+        .filter({ has: page.getByRole("link", { name: "VPIP", exact: true }) }),
+    ).toContainText("28 / 36");
+    for (const [tab, file] of [
+      ["Overall", "statistics-overall"],
+      ["Preflop", "statistics-preflop"],
+      ["Flop", "statistics-flop"],
+      ["Turn", "statistics-turn"],
+      ["River", "statistics-river"],
+      ["Showdown", "statistics-showdown"],
+      ["Position", "statistics-position"],
+      ["Starting Hands", "starting-hands"],
+    ]) {
+      await page
+        .getByRole("navigation", { name: "Statistics views" })
+        .getByRole("link", { name: tab, exact: true })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "My Statistics", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("navigation", { name: "Statistics views" })
+          .getByRole("link", { name: tab, exact: true }),
+      ).toHaveAttribute("aria-current", "page");
+      await screenshot(file);
+    }
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/statistics?" + scope + "&metric=vpip&bucket=numerator");
+    await expect(
+      page.getByRole("heading", { name: "VPIP · numerator", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("28 matching opportunities in scope."),
+    ).toBeVisible();
+    await screenshot("supporting-hands");
+    await page.getByRole("link", { name: "Non-success", exact: true }).click();
+    await expect(
+      page.getByText("8 matching opportunities in scope."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Replay", exact: true }),
+    ).toHaveCount(8);
+    await page
+      .getByRole("link", { name: "Replay", exact: true })
+      .first()
+      .click();
+    await page.getByRole("link", { name: "Return to report" }).click();
+    await expect(page).toHaveURL(new RegExp("batch=" + id));
+    await expect(page).toHaveURL(/bucket=misses/);
+
+    await page.goto("/?" + scope + "&undated=true");
+    await expect(
+      page.getByText(
+        "Sequence follows the original file. UTC dates are unavailable.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Net winnings", { exact: true }).locator(".."),
+    ).toContainText("6.40 USD");
+    await page
+      .getByRole("navigation", { name: "Workspace navigation" })
+      .getByRole("link", { name: "Hand History" })
+      .click();
+    await expect(page).toHaveURL(/undated=true/);
+    await expect(page.getByText("2 hands", { exact: true })).toBeVisible();
+
+    await page.goto("/?" + scope);
+    await page.getByText("Edit filters", { exact: true }).click();
+    const unit = page.getByRole("combobox", {
+      name: "Financial unit",
+      exact: true,
+    });
+    const chips = await unit
+      .locator("option")
+      .filter({ hasText: "Tournament chips" })
+      .getAttribute("value");
+    await unit.selectOption(chips!);
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(
+      page.getByText("Net winnings", { exact: true }).locator(".."),
+    ).toContainText("−1200 chips");
+    await expect(
+      page.getByText("Hands observed", { exact: true }).locator(".."),
+    ).toContainText("4");
+
+    await page.goto(
+      "/?" +
+        scope +
+        "&unit=USD%3A2&from=2026-01-14&to=2026-01-15&small=50&big=100&position=BTN",
+    );
+    await page.getByText("Edit filters", { exact: true }).click();
+    const player = page.getByRole("combobox", {
+      name: "Hero / player",
+      exact: true,
+    });
+    const cedar = await player
+      .locator("option")
+      .filter({ hasText: /^Cedar$/ })
+      .getAttribute("value");
+    await player.selectOption(cedar!);
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(
+      page.getByText("Hands observed", { exact: true }).locator(".."),
+    ).toContainText("8");
+    await page
+      .getByRole("navigation", { name: "Workspace navigation" })
+      .getByRole("link", { name: "My Statistics" })
+      .click();
+    for (const part of [
+      "small=50",
+      "position=BTN",
+      "from=2026-01-14",
+      "player=" + cedar,
+    ])
+      await expect(page).toHaveURL(new RegExp(part));
+    await expect(
+      page.getByRole("region", { name: "Statistics coverage" }),
+    ).toContainText("8 observed hands");
+    await page.getByRole("link", { name: "VPIP", exact: true }).click();
+    await expect(
+      page.getByText("8 matching opportunities in scope."),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

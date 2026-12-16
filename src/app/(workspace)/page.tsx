@@ -1,344 +1,461 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireIdentity } from "@/application/auth/session";
 import { GettingStarted } from "@/components/workspace/getting-started";
-import { variance, varianceUrl } from "@/application/poker/math/http";
-import { VarianceChart } from "@/components/math/variance";
-import Link from "next/link";
-import type { Metadata } from "next";
-import { financeData } from "@/application/poker/finance/http";
 import {
-  financeUrl,
-  periodParam,
-  localDay,
-} from "@/application/poker/finance/filters";
+  analyticalScope,
+  analyticalUrl,
+} from "@/application/poker/analytics/scope";
+import { statistics } from "@/application/poker/statistics/http";
+import { addFraction, fraction } from "@/domain/poker/statistics/model";
+import { decimal } from "@/application/poker/statistics/format";
 import {
-  average,
   bb100,
-  hourly,
-  hours,
-  labelBasis,
   money,
-  plot,
   rate,
   unitText,
 } from "@/application/poker/finance/report";
-import type { Query } from "@/application/poker/statistics/study";
-import { financeDrillDates } from "@/application/poker/finance/links";
-import { StudyStatus } from "@/components/study/shared";
 import {
-  Calendar,
-  ChartOptions,
-  FinanceFilters,
-  FinanceNav,
-  SessionHistoryTable,
-  Summary,
-} from "@/components/finance/shared";
-import { ProfitChart } from "@/components/finance/chart";
-import { buttonVariants } from "@/components/ui/button";
+  positionsInOrder,
+  type Query,
+} from "@/application/poker/statistics/study";
+import {
+  AnalyticalHeader,
+  ScopeControls,
+  financialColor,
+  tableStyles,
+} from "@/components/analytics/scope";
+import { PerformanceChart } from "@/components/analytics/performance-chart";
+import { DataReadiness } from "@/components/analytics/readiness";
 import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { replayUrl } from "@/application/poker/replay/queue";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata = { title: "Overview" };
+const count = (n: number) => n.toLocaleString("en-US");
+const pct = (n: string | null, d: string | null) =>
+  d && d !== "0" ? rate(n, d) : "—";
+const panelLink =
+  "text-xs font-medium text-primary underline-offset-4 hover:underline";
+
 export default async function Overview({
   searchParams,
 }: {
   searchParams: Promise<Query>;
 }) {
   const query = await searchParams;
-  const period = periodParam(query.period);
-  const measure = query.measurement === "bb" ? "bb" : "money";
-  const style = query.style === "period" ? "period" : "cumulative";
-  const [result, varianceData] = await Promise.all([
-    financeData(query, "venue", period, measure),
-    query.variance === "1"
-      ? variance(query).then((v) => v.repo.report(v.filter, v.group))
-      : null,
-  ]);
-  const { sessions, hands, options, state, zone } = result;
-  const month =
-    typeof query.month === "string" &&
-    /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(query.month)
-      ? query.month
-      : localDay(new Date(), zone).slice(0, 7);
-
-  const basis =
-    query.basis === "hand" ||
-    measure === "bb" ||
-    (query.basis !== "session" &&
-      sessions.totals.net === null &&
-      Number(hands.totals.recorded) > 0)
-      ? "hand"
-      : "session";
-  const unit = basis === "session" ? sessions.unit : hands.unit;
-  const values = basis === "session" ? sessions.series : hands.series;
-  const points = plot(values, unit, measure).map((point) => ({
-    ...point,
-    href: point.ref
-      ? basis === "session"
-        ? financeUrl("/sessions/" + point.ref, query)
-        : "/hand-history/" + point.ref
-      : financeUrl(
-          basis === "session" ? "/sessions" : "/reports/profitability/hands",
-          query,
-          {
-            ...financeDrillDates(point.day, period, state.scope),
-            reconciled: basis === "hand" ? "true" : undefined,
-            unit: unit ?? undefined,
-          },
-        ),
-  }));
-  const status = {
-    recorded: hands.totals.recorded ?? "0",
-    known: "0",
-    partial: "0",
-    unknown: "0",
-    core_pending: hands.progress.pending,
-    core_failed: hands.progress.failed,
-    advanced_pending: hands.progress.class_pending,
-    advanced_failed: hands.progress.class_failed,
-  };
-  const t = sessions.totals,
-    h = hands.totals;
-  const entries = [
-    {
-      label: "Net profit / loss",
-      value: money(basis === "session" ? t.net : h.net, unit),
-      basis: labelBasis(basis),
-    },
-    {
-      label: "Total sessions",
-      value: String(sessions.status.sessions),
-      basis: `${sessions.status.completed} completed · ${sessions.status.active} active`,
-    },
-    {
-      label: "Recorded hands",
-      value: h.recorded ?? "0",
-      basis: `${h.eligible ?? "0"} evidence-qualified · ${unitText(hands.unit)}`,
-    },
-    {
-      label: "Playing time",
-      value: hours(t.sec),
-      basis: "Completed sessions with observed duration",
-    },
-    {
-      label: "Hourly profit",
-      value: hourly(t.timed_net, t.timed_sec, sessions.unit),
-      basis: "Finalized session net ÷ eligible hours",
-    },
-    {
-      label: "Cash BB/100",
-      value: bb100(hands.bbStakes, h.bb_count),
-      basis: "Reconciled cash hand ledger",
-    },
-  ];
-  if (query.cards === "extended")
-    entries.push(
-      {
-        label: "Average session result",
-        value: average(t.net, t.qualified, sessions.unit),
-        basis: "Finalized session ledger",
-      },
-      {
-        label: "Winning sessions",
-        value: rate(t.wins, t.qualified),
-        basis: "Sessions with a known net result",
-      },
-      {
-        label: "Largest winning session",
-        value: money(t.largest_win, sessions.unit),
-        basis: "Finalized session ledger",
-      },
-      {
-        label: "Largest losing session",
-        value: money(t.largest_loss, sessions.unit),
-        basis: "Finalized session ledger",
-      },
-      {
-        label: "Known expenses",
-        value: money(t.expenses, sessions.unit),
-        basis: "Recorded session adjustments",
-      },
-      {
-        label: "Known rewards",
-        value: money(t.rewards, sessions.unit),
-        basis: "Recorded session adjustments",
-      },
+  if (query.variance === "1")
+    redirect(analyticalUrl("/reports/variance", query));
+  if (query.basis === "session")
+    redirect(
+      analyticalUrl("/reports/profitability", query, { basis: "session" }),
     );
-  const hasActivity = sessions.status.sessions > 0 || Number(h.recorded) > 0;
+  const scope = analyticalScope(query);
+  const measure =
+    query.measurement === "bb" &&
+    scope.params.mode !== "tournament" &&
+    !scope.params.unit?.startsWith("chips:")
+      ? "bb"
+      : "money";
+  const period =
+    query.period === "month" || query.period === "week" ? query.period : "day";
+  const repo = await statistics();
+  const [report, options] = await Promise.all([
+    repo.analyticalOverview({ ...scope.filters, period }, measure),
+    repo.analyticalOptions(),
+  ]);
+  const { totals, financial, unit } = report;
+  const url = (path: string, extra: Record<string, string | undefined> = {}) =>
+    analyticalUrl(path, query, extra);
+  const frequency = [
+    ["VPIP", "vpip", totals.vpip_n, totals.vpip_d],
+    ["Preflop raise", "pfr", totals.pfr_n, totals.pfr_d],
+    ["Three-bet", "three_bet", totals.three_bet_n, totals.three_bet_d],
+    ["Went to showdown", "wtsd", totals.wtsd_n, totals.wtsd_d],
+    ["Won at showdown", "wsd", totals.wsd_n, totals.wsd_d],
+  ] as const;
+  const cards = [
+    {
+      label: "Hands observed",
+      value: count(totals.observed),
+      detail: `${count(totals.complete)} complete · ${count(totals.partial)} partial or selective`,
+    },
+    {
+      label: "Net winnings",
+      value: financial.net === null ? "—" : money(financial.net, unit),
+      detail: `${count(financial.reconciled)} reconciled · ${unitText(unit)}`,
+      color: financialColor(financial.net),
+    },
+    {
+      label: "BB/100",
+      value: financial.bb_count
+        ? bb100(report.bb_stakes, String(financial.bb_count))
+        : "—",
+      detail: `${count(financial.bb_count)} cash hands with known blinds`,
+    },
+    ...frequency.map(([label, key, n, d]) => ({
+      label,
+      value: pct(n, d),
+      detail:
+        d && d !== "0"
+          ? `${n ?? "0"} / ${d} opportunities`
+          : totals.pending
+            ? "Calculation pending or no eligible opportunities"
+            : "No eligible opportunities",
+      href:
+        url("/statistics", {
+          metric: key,
+          tab: key === "wtsd" || key === "wsd" ? "showdown" : "overall",
+        }) + "#statistics-drill",
+    })),
+  ];
+  const noHands = totals.observed === 0;
+  const isFiltered = Object.keys(scope.params).length > 0;
   const onboarding =
-    hasActivity || options.sessions.length
-      ? null
-      : (await requireIdentity()).id;
+    noHands && !isFiltered && !options.sessions.length
+      ? (await requireIdentity()).id
+      : null;
+  const chart = (params: Record<string, string | undefined>) =>
+    url("/", { measurement: measure, period, ...params });
+  const positions = [...report.positions].sort(
+    (a, b) =>
+      positionsInOrder.findIndex((p) => p === a.pos) -
+      positionsInOrder.findIndex((p) => p === b.pos),
+  );
+
   return (
-    <div className="mx-auto min-w-0 max-w-7xl space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Overview</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your recorded sessions and reconciled hand results.
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <div className="mx-auto min-w-0 max-w-[1560px] space-y-3.5">
+      <AnalyticalHeader
+        title="Overview"
+        description="Your recorded sessions and reconciled hand results."
+        action={
           <Link
-            className={buttonVariants("outline", "min-h-10")}
             href="/import-data"
+            className={buttonVariants("outline", "min-h-9")}
           >
             Import hands
           </Link>
-          <Link
-            className={buttonVariants("default", "min-h-10")}
-            href="/live-poker"
-          >
-            Open Live Poker
-          </Link>
-        </div>
-      </header>
+        }
+      />
+      <ScopeControls
+        path="/"
+        query={query}
+        options={options}
+        units={report.units}
+        view={{ measurement: measure, period }}
+      />
       {onboarding && <GettingStarted owner={onboarding} />}
-      <FinanceNav path="/" query={query} />
-      <div className="flex flex-col gap-3">
-        <div className="order-2 md:order-1">
-          <FinanceFilters
-            path="/"
-            query={query}
-            range={state.range}
-            dateTitle={state.dateTitle}
-            zone={zone}
-            venues={[...new Set([...sessions.venues, ...hands.venues])]}
-            units={[...new Set([...sessions.units, ...hands.units])]}
-            sessions={options.sessions.map((s) => [
-              s.id,
-              s.label ?? "Unnamed session",
-            ])}
-          >
-            <ChartOptions
-              period={period}
-              style={style}
-              basis={basis}
-              measure={measure}
-            />
-            <label className="grid gap-1 text-xs font-medium">
-              Summary layout
-              <select
-                name="cards"
-                defaultValue={
-                  query.cards === "extended" ? "extended" : "compact"
-                }
-                className="min-h-10 rounded border border-border bg-background px-2 text-sm"
-              >
-                <option value="compact">Compact</option>
-                <option value="extended">Extended</option>
-              </select>
-            </label>
-          </FinanceFilters>
-        </div>
-        <div className="order-1 md:order-2">
-          <Summary entries={entries} />
-        </div>
-      </div>
-      {!hasActivity && (
-        <Card className="space-y-2 p-4">
-          <h2 className="font-semibold">
-            No recorded activity matches these filters
+      {noHands ? (
+        <Card className="space-y-3 p-6">
+          <h2 className="text-lg font-semibold">
+            {isFiltered
+              ? "No hands match this scope"
+              : "Start with your hand history"}
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Import completed hand histories or record a live session to start
-            building your reports.
+          <p className="max-w-xl text-sm text-muted-foreground">
+            {isFiltered
+              ? "Reset filters or choose a wider date range. All dates includes undated hands."
+              : "Import completed hands to see your results, playing frequencies, and supporting decisions here."}
           </p>
+          <div className="flex gap-3">
+            <Link
+              href={isFiltered ? "/" : "/import-data"}
+              className={buttonVariants("default")}
+            >
+              {isFiltered ? "Reset filters" : "Import hand histories"}
+            </Link>
+            <Link href="/demo" className={buttonVariants("outline")}>
+              View sample dashboard
+            </Link>
+          </div>
         </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 min-[1400px]:grid-cols-8">
+            {cards.map((card) => (
+              <Card className="min-w-0 space-y-1 p-3" key={card.label}>
+                <p className="text-xs font-medium text-muted-foreground">
+                  {"href" in card ? (
+                    <Link
+                      href={card.href!}
+                      className="hover:text-primary hover:underline"
+                    >
+                      {card.label}
+                    </Link>
+                  ) : (
+                    card.label
+                  )}
+                </p>
+                <p
+                  className={`text-xl font-semibold tracking-tight tabular-nums ${"color" in card ? (card.color ?? "") : ""}`}
+                >
+                  {card.value}
+                </p>
+                <p className="text-xs leading-4 text-muted-foreground">
+                  {card.detail}
+                </p>
+              </Card>
+            ))}
+          </div>
+          <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <Card className="min-w-0 space-y-2.5 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold">Cumulative recorded result</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {unitText(unit)} · reconciled hands
+                  </p>
+                </div>
+                <div className="flex gap-1 text-xs">
+                  {(
+                    [
+                      ["money", "Money / chips"],
+                      ["bb", "Big blinds"],
+                    ] as const
+                  ).map(([value, label]) =>
+                    unit?.startsWith("chips:") && value === "bb" ? null : (
+                      <Link
+                        key={value}
+                        aria-current={measure === value ? "true" : undefined}
+                        className={`rounded border border-border px-2 py-1.5 ${measure === value ? "bg-primary/10 text-primary" : ""}`}
+                        href={chart({ measurement: value })}
+                      >
+                        {label}
+                      </Link>
+                    ),
+                  )}
+                </div>
+              </div>
+              {unit && (
+                <PerformanceChart
+                  points={report.series}
+                  unit={unit}
+                  measure={measure}
+                  adjusted={
+                    report.source_ordered
+                      ? financial.adjusted
+                      : financial.dated_adjusted
+                  }
+                  sourceOrdered={report.source_ordered}
+                  split
+                />
+              )}
+              {report.series.length > 0 && (
+                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                  {(["day", "week", "month"] as const).map((p) => (
+                    <Link
+                      key={p}
+                      href={chart({ period: p })}
+                      aria-current={p === period ? "true" : undefined}
+                      className={
+                        p === period
+                          ? "font-semibold text-primary"
+                          : "hover:text-foreground"
+                      }
+                    >
+                      {p === "day"
+                        ? "Daily"
+                        : p === "week"
+                          ? "Weekly"
+                          : "Monthly"}
+                    </Link>
+                  ))}
+                  {financial.adjusted > 0 && (
+                    <span>
+                      {financial.adjusted} covered all-ins · remaining hands use
+                      actual results
+                    </span>
+                  )}
+                </div>
+              )}
+              {report.source_ordered && (
+                <p className="text-xs text-muted-foreground">
+                  Sequence follows the original file. UTC dates are unavailable.
+                </p>
+              )}
+              {!report.source_ordered && financial.undated_net > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {financial.undated_net} reconciled undated hands are included
+                  in totals and omitted from the timeline.
+                </p>
+              )}
+            </Card>
+            <Card className="min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 p-3.5">
+                <div>
+                  <h2 className="font-semibold">Result by position</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {scope.params.capacity
+                      ? scope.params.capacity + "-max"
+                      : "All table sizes"}{" "}
+                    · {unitText(unit)}
+                  </p>
+                </div>
+                <Link
+                  className={panelLink}
+                  href={url("/statistics", { tab: "position" })}
+                >
+                  Position report
+                </Link>
+              </div>
+              {positions.length ? (
+                <div className="overflow-x-auto">
+                  <table className={tableStyles + " [&_td]:px-2 [&_th]:px-2"}>
+                    <thead>
+                      <tr>
+                        <th>Position</th>
+                        <th>Hands</th>
+                        <th>Net BB</th>
+                        <th>BB/100</th>
+                        <th>VPIP</th>
+                        <th>PFR</th>
+                        <th>3-bet</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {positions.map((row) => {
+                        const net = row.bb_stakes.reduce(
+                          (total, s) =>
+                            addFraction(
+                              total,
+                              fraction(BigInt(s.net), BigInt(s.blind)),
+                            ),
+                          fraction(0n, 1n),
+                        );
+                        return (
+                          <tr key={row.pos}>
+                            <td>
+                              <Link
+                                className={panelLink}
+                                href={url("/statistics", {
+                                  tab: "position",
+                                  position: row.pos,
+                                })}
+                              >
+                                {row.pos === "BTN_SB"
+                                  ? "BTN/SB (HU)"
+                                  : row.pos === "unknown"
+                                    ? "Unknown"
+                                    : row.pos}
+                              </Link>
+                            </td>
+                            <td>{count(row.hands)}</td>
+                            <td>{row.bb_count ? decimal(net) : "—"}</td>
+                            <td>
+                              {row.bb_count
+                                ? decimal(
+                                    fraction(
+                                      net.numerator * 100n,
+                                      net.denominator * BigInt(row.bb_count),
+                                    ),
+                                  )
+                                : "—"}
+                            </td>
+                            <td>{pct(row.vpip_n, row.vpip_d)}</td>
+                            <td>{pct(row.pfr_n, row.pfr_d)}</td>
+                            <td>{pct(row.three_bet_n, row.three_bet_d)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-4 pb-4 text-sm text-muted-foreground">
+                  No positional results for this unit.
+                </p>
+              )}
+            </Card>
+          </div>
+          <DataReadiness
+            totals={totals}
+            financial={financial}
+            issues={report.issues}
+            batch={scope.params.batch}
+          />
+          <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <Card className="min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 p-3.5">
+                <h2 className="font-semibold">Recent imported sessions</h2>
+                <Link href={url("/sessions")} className={panelLink}>
+                  All sessions
+                </Link>
+              </div>
+              {report.sessions.length ? (
+                <div className="overflow-x-auto">
+                  <table className={tableStyles}>
+                    <thead>
+                      <tr>
+                        <th>Session</th>
+                        <th>Hands</th>
+                        <th>Hand net</th>
+                        <th>VPIP</th>
+                        <th>PFR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.sessions.map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <Link
+                              className={panelLink}
+                              href={url("/sessions/" + s.id)}
+                            >
+                              {s.label ?? "Imported session"}
+                            </Link>
+                          </td>
+                          <td>{s.hands}</td>
+                          <td className={financialColor(s.net)}>
+                            {money(s.net, unit)}
+                          </td>
+                          <td>{pct(s.vpip_n, s.vpip_d)}</td>
+                          <td>{pct(s.pfr_n, s.pfr_d)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-3.5 pb-3.5 text-sm text-muted-foreground">
+                  No imported sessions in this scope. You can group dated hands
+                  from Import Data.
+                </p>
+              )}
+            </Card>
+            <Card className="space-y-2.5 p-3.5">
+              <h2 className="font-semibold">Largest recorded results</h2>
+              {(
+                [
+                  ["Largest wins", report.wins],
+                  ["Largest losses", report.losses],
+                ] as const
+              ).map(([label, rows]) => (
+                <div key={label} className="flex flex-wrap gap-2 text-sm">
+                  <span className="text-muted-foreground">{label}</span>
+                  {rows.length ? (
+                    rows.map((row, i) => (
+                      <Link
+                        key={row.hand_id}
+                        aria-label={label + " · hand " + (i + 1)}
+                        className={`underline ${financialColor(row.net)}`}
+                        href={replayUrl(scope.params, {
+                          hand: row.hand_id,
+                          origin: "overview",
+                          scope: "1",
+                        })}
+                      >
+                        {money(row.net, unit)}
+                      </Link>
+                    ))
+                  ) : (
+                    <span>—</span>
+                  )}
+                </div>
+              ))}
+            </Card>
+          </div>
+        </>
       )}
-      <StudyStatus status={status} />
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="order-2 md:order-1">
-          <ProfitChart
-            points={points}
-            basis={labelBasis(basis, measure)}
-            unit={measure === "bb" ? "Cash big blinds" : unitText(unit)}
-            style={style}
-          />
-        </div>
-        <section className="order-1 space-y-2 md:order-2">
-          <div className="flex justify-between gap-2">
-            <h2 className="font-semibold">Recent sessions</h2>
-            <Link
-              href={financeUrl("/sessions", query, { unit: undefined })}
-              className="text-sm text-primary underline"
-            >
-              Session history
-            </Link>
-          </div>
-          <SessionHistoryTable
-            rows={sessions.history.slice(0, 6)}
-            query={query}
-            compact
-          />
-        </section>
-      </div>
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
-        <Calendar report={sessions} month={month} path="/" query={query} />
-        <Card className="space-y-2 p-3">
-          <h2 className="font-semibold">Hand result coverage</h2>
-          <p className="text-sm">
-            {h.reconciled} of {h.sample_count} sampled hands reconciled ·{" "}
-            {unitText(hands.unit)}
-          </p>
-          <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">
-            <dt>Showdown</dt>
-            <dd>{money(h.showdown, hands.unit)}</dd>
-            <dt>Non-showdown</dt>
-            <dd>{money(h.non_showdown, hands.unit)}</dd>
-            <dt>Unclassified showdown status</dt>
-            <dd>{money(h.unclassified, hands.unit)}</dd>
-            <dt>Reported partial results</dt>
-            <dd>{money(h.reported_net, hands.unit)}</dd>
-          </dl>
-          <p className="text-xs text-muted-foreground">
-            Reported partial results stay separate from reconciled hand results
-            and session profit.
-          </p>
-          <div className="flex flex-wrap gap-3 text-sm">
-            <Link
-              className="text-primary underline"
-              href={financeUrl("/reports/profitability", query, {
-                unit: undefined,
-              })}
-            >
-              Profitability breakdowns
-            </Link>
-            <Link
-              className="text-primary underline"
-              href={financeUrl("/reports/positions", query, {
-                unit: undefined,
-              })}
-            >
-              Positions
-            </Link>
-            <Link
-              className="text-primary underline"
-              href={financeUrl("/reports/starting-hands", query, {
-                unit: undefined,
-              })}
-            >
-              Starting hands
-            </Link>
-          </div>
-        </Card>
-      </div>
-      <Card className="space-y-3 p-3">
-        {varianceData ? (
-          <VarianceChart report={varianceData} query={query} linkPath="/" />
-        ) : (
-          <Link
-            className="text-sm text-primary underline"
-            href={varianceUrl(query, { variance: "1" }, "/")}
-          >
-            Show all-in adjusted profitability
-          </Link>
-        )}
-        <Link
-          className="block text-sm text-primary underline"
-          href={varianceUrl(query, { variance: undefined })}
-        >
-          Open all-in variance report
-        </Link>
-      </Card>
     </div>
   );
 }

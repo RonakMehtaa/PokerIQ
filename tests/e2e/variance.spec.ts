@@ -119,6 +119,17 @@ test("derives and restores private adjustment evidence without mixing reporting 
     await expect(page.getByText(/49\.0000%/)).toBeVisible();
     await expect(page.getByText(/exact · flop lock at action/)).toBeVisible();
     const privateReplay = page.url();
+    await page.goto("/?scope=1&unit=USD%3A2");
+    await expect(
+      page.getByText("1 covered all-ins", { exact: false }),
+    ).toBeVisible();
+    await page
+      .getByRole("checkbox", { name: "All-in adjusted", exact: true })
+      .check();
+    await page.getByText("Chart data", { exact: true }).click();
+    await expect(
+      page.getByRole("columnheader", { name: "All-in adjusted", exact: true }),
+    ).toBeVisible();
     await page.goto("/?variance=1");
     await expect(
       page.getByRole("region", { name: "All-in variance chart" }),

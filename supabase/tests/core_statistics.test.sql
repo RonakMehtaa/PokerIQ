@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(60);
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');
@@ -52,6 +52,11 @@ select is((select j->>'n' from jsonb_array_elements(public.statistics_totals('co
 select is((select j->>'blind' from jsonb_array_elements(public.statistics_totals('core-nlhe-1','{}')->'tallies') j where j->>'metric'='bb100'),'100','SQL preserves exact per-stake denominator input');
 select is((select outcome from public.statistics_drill('core-nlhe-1','{}','vpip','exclusions',0)),'no_voluntary_decision','Drill-down returns the source exclusion');
 select is((public.statistics_totals('core-nlhe-1','{"position":"BTN"}')->>'selected'),'0','Position filter excludes the entire player-hand');
+select is(public.poker_workspace_overview('{}','money')#>>'{totals,observed}','1','Overview counts the active hero hand');
+select is(public.poker_workspace_overview('{}','money')#>>'{financial,net}','50','Overview reads exact reconciled cash net');
+select is(public.poker_workspace_overview('{"scopeUnit":"USD:2"}','money')#>>'{totals,observed}','0','Overview respects the selected unit');
+select is((select count(*) from public.poker_scoped_hand_library('{"scopeUnit":"USD:2"}')),0::bigint,'Scoped Hand History uses the same unit');
+select is((select count(*) from public.poker_scoped_hand_library('{"scopeUnit":"CAD:2"}')),1::bigint,'Scoped Hand History returns the compatible hand');
 select is((public.statistics_totals('core-nlhe-next','{}')->>'pending'),'1','A different calculation version invalidates the current report');
 select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,unclassified}','50','Without advanced evidence, reconciled net is unclassified');
 select is(public.finance_hand_report('{}','source','item','money')#>>'{series,-1,cumulative}','50','Hand chart endpoint matches reconciled net');
@@ -124,6 +129,8 @@ select is((select (t->>'net')::numeric=coalesce((t->>'showdown')::numeric,0)+
   true,'Showdown categories reconcile to known net and use observed non-showdown evidence');
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select is(public.finance_hand_report('{}','source','item','money')#>>'{totals,net}',null,'Other owners cannot read hand financial data');
+select is(public.poker_workspace_overview('{}','money')#>>'{totals,observed}','0','Other owners cannot read Overview data');
+select is((select count(*) from public.poker_scoped_hand_library('{}')),0::bigint,'Other owners cannot read scoped Hand History');
 select is((public.statistics_totals('core-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot query these hands');
 select is(public.study_report('{}','starting',array['all'],array['hands'])->'rows','[]'::jsonb,'Other owners cannot access grouped study rows');
 select is((public.statistics_totals('advanced-nlhe-1','{"player":"all"}')->>'recorded'),'0','Other owners cannot read advanced evidence or context');

@@ -3983,6 +3983,20 @@ export type Database = {
           observation: Json;
         }[];
       };
+      poker_scoped_hand_library: {
+        Args: { p_filters: Json };
+        Returns: Database["public"]["Views"]["hand_library"]["Row"][];
+        SetofOptions: {
+          from: "*";
+          to: "hand_library";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      poker_workspace_overview: {
+        Args: { p_filters: Json; p_measure: string };
+        Returns: Json;
+      };
       import_first_results: {
         Args: { p_batch: string; p_core: string; p_advanced: string };
         Returns: Json;

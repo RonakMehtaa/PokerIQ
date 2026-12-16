@@ -223,7 +223,7 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   const sessionId = new URL(sessionHref!, "http://localhost").searchParams.get(
     "session",
   );
-  await page.goto("/statistics?session=" + sessionId);
+  await page.goto("/statistics?view=evidence&session=" + sessionId);
   await expect(page.getByText(/1 recorded hands/)).toBeVisible();
   await page
     .getByRole("button", { name: "Calculate next batch", exact: true })
@@ -237,7 +237,7 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     .click();
   await expect(page.getByText("No recorded hands yet.")).toBeVisible();
   await expect(page.getByText("CAD 40.10", { exact: true })).toBeVisible();
-  await page.goto("/statistics?session=" + sessionId);
+  await page.goto("/statistics?view=evidence&session=" + sessionId);
   await expect(page.getByText(/0 recorded hands/)).toBeVisible();
   await page.goto("/live-poker?session=" + sessionId);
   for (const width of [320, 390, 430, 1440]) {

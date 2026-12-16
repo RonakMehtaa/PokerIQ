@@ -1,3 +1,4 @@
+import type { AnalyticalOverview } from "@/application/poker/analytics/model";
 import type {
   HandReport,
   SessionDetail,
@@ -270,6 +271,35 @@ export class StatisticsRepository {
         p_offset: offset,
       }),
     );
+  }
+  async analyticalOverview(filters: StatsFilters, measure: "bb" | "money") {
+    return check(
+      await this.db.rpc("poker_workspace_overview", {
+        p_filters: jsonEvidence(filters),
+        p_measure: measure,
+      }),
+    ) as unknown as AnalyticalOverview;
+  }
+  async analyticalOptions() {
+    const [options, heroes, files] = await Promise.all([
+      this.options(),
+      this.db.from("hero_mappings").select("player_id").limit(250),
+      this.db
+        .from("import_batches")
+        .select("id,created_at,import_batch_files(file_name)")
+        .eq("namespace", "hand-history")
+        .order("created_at", { ascending: false })
+        .limit(25),
+    ]);
+    return {
+      ...options,
+      heroIds: check(heroes).map(({ player_id }) => player_id),
+      batches: check(files).map((row) => ({
+        id: row.id,
+        label:
+          row.import_batch_files[0]?.file_name ?? row.created_at.slice(0, 10),
+      })),
+    };
   }
   async options() {
     const [players, sessions] = await Promise.all([

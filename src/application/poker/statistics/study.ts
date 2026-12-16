@@ -357,8 +357,10 @@ export function parameters(query: Query) {
   for (const key of Object.keys(filters)) {
     if (key === "through") result.to = String(query.to);
     else if (key === "from") result.from = String(query.from);
+    else if (key === "scopeUnit") result.unit = filters.scopeUnit;
     else result[key] = filters[key];
   }
+  if (query.scope === "1") result.scope = "1";
   if (isUuid(query.player)) result.player = query.player;
   return result;
 }

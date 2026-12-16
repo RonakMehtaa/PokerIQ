@@ -116,7 +116,7 @@ export async function reviewQueue(
       p_filters: jsonEvidence(filters),
       p_player: player,
       p_metric: metric ?? "",
-      p_bucket: ["numerator", "exclusions"].includes(f.bucket)
+      p_bucket: ["numerator", "exclusions", "misses"].includes(f.bucket)
         ? f.bucket
         : "denominator",
       p_offset: offset,
@@ -210,6 +210,7 @@ export function originLink(query: Query) {
   if (f.queue === "session" && isUuid(f.session))
     return "/sessions/" + f.session;
   if (f.queue === "stats") return replayUrl(query, extras, "/statistics");
+  if (f.origin === "overview") return replayUrl(query, extras, "/");
   if (f.queue === "study") {
     if (f.origin === "player")
       return studyUrl("/players/" + selectedPlayer(f.player), query, {

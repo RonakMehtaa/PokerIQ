@@ -25,19 +25,19 @@ export const sections = [
   },
   {
     slug: "statistics",
-    label: "Statistics",
+    label: "My Statistics",
     description: "Explore performance by position, game type, and opportunity.",
     empty: "No statistics available",
   },
   {
     slug: "reports",
-    label: "Reports",
+    label: "Advanced Reports",
     description: "Keep recurring reviews and report filters in one place.",
     empty: "No saved reports",
   },
   {
     slug: "hand-replayer",
-    label: "Hand Replayer",
+    label: "Review Queue",
     description: "Step through the actions in a completed hand.",
     empty: "No hand selected",
   },
@@ -49,7 +49,7 @@ export const sections = [
   },
   {
     slug: "leak-analysis",
-    label: "Study Diagnostics",
+    label: "Leak Analysis",
     description: "Review patterns across comparable samples of your own play.",
     empty: "No analysis available",
   },

@@ -144,7 +144,7 @@ function totals(files: FileSummary[]) {
   );
 }
 
-export function ImportWorkspace() {
+export function ImportWorkspace({ batchId }: { batchId?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const requestId = useRef<string | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -176,6 +176,21 @@ export function ImportWorkspace() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!batchId) return;
+    let alive = true;
+    request<BatchDetail>(endpoint + "/" + batchId)
+      .then((value) => {
+        if (alive) setDetail(value);
+      })
+      .catch((failure: Error) => {
+        if (alive) setHistoryError(failure.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [batchId]);
 
   useEffect(() => {
     if (!busy) return;
@@ -1120,7 +1135,7 @@ function FirstResults({
       <div className="flex flex-wrap gap-4 text-sm">
         <Link
           className="text-primary underline"
-          href={`/?range=all&batch=${batch}`}
+          href={`/?scope=1&batch=${batch}`}
         >
           Open Overview
         </Link>
@@ -1132,13 +1147,13 @@ function FirstResults({
         </Link>
         <Link
           className="text-primary underline"
-          href="/hand-history?source=import"
+          href={`/hand-history?scope=1&source=import&batch=${batch}`}
         >
           Browse imported hands
         </Link>
         <Link
           className="text-primary underline"
-          href="/hand-history?source=import&undated=true"
+          href={`/hand-history?scope=1&source=import&batch=${batch}&undated=true`}
         >
           Browse undated hands
         </Link>

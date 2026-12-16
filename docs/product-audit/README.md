@@ -37,3 +37,5 @@ Open the [interactive prototype](proposed/index.html) in a browser. Use its navi
 [Product audit](../PRODUCT_AUDIT.md) · [Revamp plan](../DESKTOP_REVAMP_PLAN.md)
 
 [M12 verified implementation screenshots](m12/README.md)
+
+[M12.2 desktop verification and before-and-after comparisons](m12-2/README.md)

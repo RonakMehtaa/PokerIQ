@@ -61,3 +61,7 @@ Stop after design review. Implementation order is determined by the first user j
 ## M12 delivery checkpoint
 
 The first-results and recovery work follows this proposal without replacing the existing workspace. The exact condition behind the production source's blind failures and the text of the unrecognized lines remain open. See [import recovery and acceptance](IMPORT_RECOVERY.md) before starting the broad desktop changes.
+
+## Desktop analytics implementation
+
+The first Overview and My Statistics implementation uses the shared analytical scope and existing evidence drill-down. Review the [desktop workspace guide and measured results](ANALYTICAL_WORKSPACE.md).

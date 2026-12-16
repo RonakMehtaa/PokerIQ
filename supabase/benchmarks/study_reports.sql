@@ -6,10 +6,19 @@ begin;
 insert into auth.users(id,email) values('98000000-0000-4000-8000-000000000001','study-bench@example.test');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','98000000-0000-4000-8000-000000000001',true);
-create temp table actors as select i,gen_random_uuid() id from generate_series(1,3) i;
+\if :{?workspace}
+\set seat_count 1
+\else
+\set seat_count 3
+\endif
+\if :{?hands}
+\else
+\set hands 10000
+\endif
+create temp table actors as select i,gen_random_uuid() id from generate_series(1,:seat_count) i;
 insert into public.player_identities(id,namespace,source_key,alias)
   select id,'manual','study:'||i,'Synthetic player '||i from actors;
-create temp table sample as select i,gen_random_uuid() hand,gen_random_uuid() rev from generate_series(1,10000) i;
+create temp table sample as select i,gen_random_uuid() hand,gen_random_uuid() rev from generate_series(1,:hands) i;
 insert into public.hands(id,namespace,idempotency_key,mode)
   select hand,'manual','study:'||i,'cash' from sample;
 insert into public.hand_revisions(id,hand_id,namespace,mode,revision_no,status,origin,capacity,occurred_at,hero_seat,currency,minor_scale,small_blind,big_blind)
@@ -78,6 +87,21 @@ analyze public.hand_seats;
 analyze public.metric_revision_runs;
 analyze public.metric_evidence;
 set local role authenticated;
+\if :{?workspace}
+set local statement_timeout='60s';
+\timing on
+\echo Analytical Overview with :hands revisions and one synthetic hero seat each
+select report.value#>>'{totals,observed}' observed,pg_column_size(report.value) bytes
+from (select public.poker_workspace_overview('{"sample":"descriptive"}','money') value) report;
+\echo Scoped Overview for USD in the first calendar month
+select report.value#>>'{totals,observed}' observed,pg_column_size(report.value) bytes
+from (select public.poker_workspace_overview('{"sample":"descriptive","from":"2026-01-01T00:00:00Z","through":"2026-02-01T00:00:00Z","scopeUnit":"USD:2"}','money') value) report;
+\echo Core and advanced My Statistics queries on that same USD scope
+select public.statistics_totals('core-nlhe-1','{"sample":"descriptive","from":"2026-01-01T00:00:00Z","through":"2026-02-01T00:00:00Z","scopeUnit":"USD:2"}')->>'selected';
+select public.statistics_totals('advanced-nlhe-1','{"sample":"descriptive","from":"2026-01-01T00:00:00Z","through":"2026-02-01T00:00:00Z","scopeUnit":"USD:2"}')->>'selected';
+rollback;
+\quit
+\endif
 \if :{?diagnostics}
 create function pg_temp.d(p_from text,p_to text) returns jsonb language sql as $$
 select jsonb_build_object('version',1,'population','descriptive','filter',jsonb_build_object('join','and','nodes',

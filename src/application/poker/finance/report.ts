@@ -170,7 +170,7 @@ function quotient(n: Value, d: Value, multiplier = 1n) {
     ? null
     : fraction(BigInt(n) * multiplier, denom);
 }
-function unitScale(unit: Value) {
+export function unitScale(unit: Value) {
   return unit?.startsWith("chips:") ? 0 : Number(unit?.split(":").at(-1) ?? 0);
 }
 export function unitText(unit: Value) {

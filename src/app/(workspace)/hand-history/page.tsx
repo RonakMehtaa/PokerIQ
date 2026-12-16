@@ -97,6 +97,26 @@ export default async function HandLibraryPage({
       </header>
       <Card className="p-3">
         <form className="space-y-3">
+          {[
+            "scope",
+            "player",
+            "batch",
+            "unit",
+            "pot",
+            "depth",
+            "tableSize",
+            "flopCohort",
+            "flopPlayers",
+            "flopPosition",
+            "aggressor",
+            "cardCoverage",
+            "capacity",
+          ].map(
+            (key) =>
+              f[key] && (
+                <input key={key} name={key} type="hidden" value={f[key]} />
+              ),
+          )}
           <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
             {text("q", "Search hand ID, alias, venue or notes")}
             {select("sort", "Sort", [

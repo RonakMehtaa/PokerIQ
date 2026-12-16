@@ -29,9 +29,7 @@ test("keeps completed cash sessions, selective hands and online winnings separat
   try {
     await registerTestUser(page, request, testEmail());
     await page.goto("/");
-    await expect(
-      page.getByText("No recorded activity matches these filters"),
-    ).toBeVisible();
+    await expect(page.getByText("Start with your hand history")).toBeVisible();
     const post = async (url: string, data?: unknown) => {
       const result = await page.request.post(url, {
         headers: { origin },
@@ -123,15 +121,17 @@ test("keeps completed cash sessions, selective hands and online winnings separat
     expect(upload.ok(), await upload.text()).toBe(true);
     await post("/api/hand-imports/" + id);
     await page.goto("/?unit=USD%3A2&basis=hand");
-    await expect(page.getByText(/Core 1 pending/)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Data readiness" }),
+    ).toContainText("1 awaiting calculation");
     await post("/api/statistics");
     await post("/api/statistics?version=advanced");
 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/?unit=CAD%3A2");
+      await page.goto("/?scope=1&unit=USD%3A2");
       await expect(
-        page.getByText("110.00 CAD", { exact: true }).first(),
+        page.getByText("3.20 USD", { exact: true }).first(),
       ).toBeVisible();
       await expect(page.locator(".recharts-surface").first()).toBeVisible();
       await expect(

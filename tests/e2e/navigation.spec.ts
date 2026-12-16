@@ -4,11 +4,11 @@ const destinations = [
   ["Sessions", "/sessions"],
   ["Hand History", "/hand-history"],
   ["Players", "/players"],
-  ["Statistics", "/statistics"],
-  ["Reports", "/reports"],
-  ["Hand Replayer", "/hand-replayer"],
+  ["My Statistics", "/statistics"],
+  ["Advanced Reports", "/reports", "Reports"],
+  ["Review Queue", "/hand-replayer", "Hand Replayer"],
   ["Calculators", "/calculators"],
-  ["Study Diagnostics", "/leak-analysis"],
+  ["Leak Analysis", "/leak-analysis", "Study Diagnostics"],
   ["Import Data", "/import-data"],
   ["Settings", "/settings"],
 ] as const;
@@ -30,11 +30,13 @@ test("desktop sidebar opens every section and marks the current page", async ({
     0,
   );
 
-  for (const [name, path] of destinations) {
+  for (const [name, path, heading] of destinations) {
     const link = navigation.getByRole("link", { name, exact: true });
     await link.click();
     await expect(page).toHaveURL(path);
-    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: heading ?? name, level: 1 }),
+    ).toBeVisible();
     await expect(link).toHaveAttribute("aria-current", "page");
   }
 

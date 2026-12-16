@@ -39,7 +39,7 @@ test("calculates persisted evidence from a completed hand and drills into a coun
     headers: { origin },
   });
   expect(step.ok(), await step.text()).toBe(true);
-  await page.goto("/statistics");
+  await page.goto("/statistics?view=evidence");
   await page
     .getByRole("combobox", { name: "Player", exact: true })
     .selectOption({ label: "Metric hero " + id + " · pokercraft" });

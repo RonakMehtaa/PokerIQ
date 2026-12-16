@@ -73,6 +73,13 @@ export function statsFilters(
     delete result.from;
     delete result.through;
   }
+  if (
+    input.scope === "1" &&
+    typeof input.unit === "string" &&
+    (/^[A-Z]{3}:[0-6]$/.test(input.unit) ||
+      (input.unit.startsWith("chips:") && isUuid(input.unit.slice(6))))
+  )
+    result.scopeUnit = input.unit;
   if (isUuid(input.batch)) result.batch = input.batch;
   if (input.player === "all" || isUuid(input.player))
     result.player = input.player;

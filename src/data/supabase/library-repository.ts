@@ -1,3 +1,4 @@
+import { analyticalScope } from "@/application/poker/analytics/scope";
 import type { Tables } from "./database.types";
 import { createHash } from "node:crypto";
 import { ImportError, isUuid } from "@/application/poker/imports/model";
@@ -68,12 +69,39 @@ export class LibraryRepository {
     this.reader = new SupabaseHandRepository(db);
   }
   async list(f: Filters, replay?: { offset: number; limit: number }) {
-    let query = this.db
+    const analytical = analyticalScope(f).filters;
+    const scoped =
+      !replay &&
+      f.scope === "1" &&
+      [
+        "batch",
+        "player",
+        "scopeUnit",
+        "pot",
+        "depth",
+        "tableSize",
+        "flopCohort",
+        "flopPlayers",
+        "flopPosition",
+        "aggressor",
+        "starting",
+        "cardCoverage",
+      ].some((key) => analytical[key]);
+    const projection =
+      "id,revision_id,native_hand_id,namespace,mode,origin,status,occurred_at,capacity,currency,tournament,small,big,minor_scale,position,hero_cards,board,board_runouts,session_name,tags,net,net_kind,coverage";
+    const base = this.db
       .from(replay ? "replay_library" : "hand_library")
-      .select(
-        "id,revision_id,native_hand_id,namespace,mode,origin,status,occurred_at,capacity,currency,tournament,small,big,minor_scale,position,hero_cards,board,board_runouts,session_name,tags,net,net_kind,coverage",
-        { count: "exact" },
-      );
+      .select(projection, { count: "exact" });
+    // The scoped RPC returns hand_library rows. Replay-only filters remain on the separate replay view.
+    let query = scoped
+      ? (this.db
+          .rpc(
+            "poker_scoped_hand_library",
+            { p_filters: jsonEvidence(analytical) },
+            { count: "exact" },
+          )
+          .select(projection) as unknown as typeof base)
+      : base;
     if (f.q)
       query = query.ilike(
         "search_text",
@@ -91,6 +119,8 @@ export class LibraryRepository {
     if (f.source === "live") query = query.eq("namespace", "live-logger");
     if (f.source === "manual")
       query = query.eq("origin", "manual").eq("namespace", "manual");
+    if (f.scope === "1" && /^[2-9]$|^10$/.test(f.capacity ?? ""))
+      query = query.eq("capacity", Number(f.capacity));
     if (f.status === "complete") query = query.eq("status", "complete");
     if (f.status === "partial")
       query = query.in("status", ["partial", "incomplete"]);
