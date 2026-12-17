@@ -14,7 +14,7 @@ M12.2 introduces a desktop study home and My Statistics. The reporting screens u
 
 Overview prefers imported cash history when no format, source, batch, session, currency or financial unit is explicitly selected and matching imported cash hands are available. Its default date range includes undated hands, and it reads the recorded hero across stakes. Cash and tournament units stay separate. The performance summary identifies the reconciled sample used for net winnings.
 
-The primary chart uses the cumulative count of financially reconciled hands that can be ordered. In a single verified file, the recorded order can include undated hands alongside dated ones. Across unrelated files without chronology, the account total includes all eligible results and the chart uses only the dated sample. The plotted net and all reconciled net are shown separately when the monetary samples differ. Chart data exposes the exact displayed values behind the plotted line.
+The primary chart uses the cumulative count of financially reconciled hands that can be ordered. In a single verified file, the recorded order can include undated hands alongside dated ones. Across unrelated files without chronology, the cumulative chart uses any dated sample. When no common timeline can be plotted, Overview shows net results by verified source file, counting each reconciled hand once. The plotted net and all reconciled net are shown separately when the monetary samples differ. Chart data exposes the exact displayed values behind the plotted line.
 
 When a result is missing, the page identifies pending calculations or unreconciled settlement from the existing evidence and links directly to the relevant import where available. Use **Review affected import → Preview affected records** to inspect potential revisions from saved originals. Same-file upload alone cannot repair an unsupported parser variant. Recovery requires verified source semantics and an approved preview. Keep the page open when resuming calculations. [Overview screenshots](product-audit/m12-2-1/README.md)
 
@@ -31,7 +31,7 @@ All dates includes undated hands. The cumulative chart normally orders by UTC. A
 
 ## Verification
 
-The 38-hand fixture contains 36 saved hands, 34 reconciled hands, 28/36 VPIP, 22/36 PFR, and 8/8 three-bet. The Overview shows USD −31.40 across 30 settled USD hands and −1200 chips across four settled tournament hands. The browser checks that the eight VPIP misses match eight replay links, the selected hero and stake scope survives navigation, and two undated reconciled hands contribute USD +6.40.
+The 38-hand fixture contains 36 saved hands, 34 complete and reconciled hands, 26/34 VPIP, 20/34 PFR, and 8/8 three-bet. The Overview shows USD −31.40 across 30 settled USD hands and −1200 chips across four settled tournament hands. The browser checks that the eight VPIP misses match eight replay links, the selected hero and stake scope survives navigation, and two undated reconciled hands contribute USD +6.40.
 
 Warm local Chromium measurements used a production Next.js build, loopback Supabase, and 5,000 active synthetic cash records with core and advanced evidence. Overview displayed verified counts in **960–1265 ms** over four runs. My Statistics displayed verified counts in **998–1144 ms** over four runs. An authenticated standalone SQL call for the same Overview returned in **1.91 s**. The measurements are local and do not determine production capacity.
 

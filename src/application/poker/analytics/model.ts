@@ -71,6 +71,14 @@ export type AnalyticalOverview = {
   series: CurvePoint[];
   default_cash: boolean;
   recovery_batch: string | null;
+  excluded_incomplete: number;
+  by_file: {
+    batch_id: string | null;
+    label: string | null;
+    hands: number;
+    net: string;
+    ord: number;
+  }[];
   plotted: number;
   plotted_adjusted: number;
   plotted_showdown: boolean;

@@ -689,8 +689,8 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
     const results = clean.getByRole("region", { name: "First results" });
     await expect(results).toBeVisible({ timeout: 60_000 });
     await expect(results).toContainText("36 unique saved hands");
-    await expect(results).toContainText("77.8% · 28/36");
-    await expect(results).toContainText("61.1% · 22/36");
+    await expect(results).toContainText("76.5% · 26/34");
+    await expect(results).toContainText("58.8% · 20/34");
     await expect(results).toContainText("100.0% · 8/8");
     await expect(results).toContainText("55.6% · 10/18");
     await expect(results).toContainText("100.0% · 10/10");
@@ -847,7 +847,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await page.goto("/?" + scope);
     await expect(
       page.getByRole("region", { name: "Data readiness" }),
-    ).toContainText("36 awaiting calculation");
+    ).toContainText("34 awaiting calculation");
     await expect(
       page.getByRole("heading", { name: "Winnings calculations are pending" }),
     ).toBeVisible();
@@ -856,13 +856,13 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await page.getByRole("button", { name: "Continue calculations" }).click();
     await expect(
       page.getByRole("region", { name: "Data readiness" }),
-    ).toContainText("36 core ready", { timeout: 60_000 });
+    ).toContainText("34 core ready", { timeout: 60_000 });
     const money = page
       .getByRole("region", { name: "Performance summary" })
       .getByText("Net winnings", { exact: true })
       .locator("..");
     await expect(money).toContainText("−31.40 USD");
-    await expect(money).toContainText("30 of 32 reconciled");
+    await expect(money).toContainText("30 of 30 reconciled");
     await expect(
       page.getByText("BB/100", { exact: true }).first().locator(".."),
     ).toContainText("−104.67 bb/100");
@@ -873,8 +873,10 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await expect(
       page.getByText("30 of 30 reconciled hands plotted"),
     ).toBeVisible();
-    await expect(page.getByText("Winnings exclude 2 hands")).toBeVisible();
-    await expect(page.getByRole("row", { name: /^BTN 16 / })).toContainText(
+    await expect(
+      page.getByText(/Excluded from analysis · 2 hands/),
+    ).toBeVisible();
+    await expect(page.getByRole("row", { name: /^BTN 14 / })).toContainText(
       "+28.60 USD",
     );
     await page.getByText("Chart data", { exact: true }).click();
@@ -883,10 +885,10 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     ).toBeVisible();
     await page.getByText("Chart data", { exact: true }).click();
     await expect(
-      page.getByText("28 / 36 opportunities", { exact: true }),
+      page.getByText("26 / 34 opportunities", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("22 / 36 opportunities", { exact: true }),
+      page.getByText("20 / 34 opportunities", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText("8 / 8 opportunities", { exact: true }),
@@ -920,7 +922,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       page
         .getByRole("row")
         .filter({ has: page.getByRole("link", { name: "VPIP", exact: true }) }),
-    ).toContainText("28 / 36");
+    ).toContainText("26 / 34");
     for (const [tab, file] of [
       ["Overall", "statistics-overall"],
       ["Preflop", "statistics-preflop"],
@@ -961,7 +963,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       page.getByRole("heading", { name: "VPIP · numerator", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("28 matching opportunities in scope."),
+      page.getByText("26 matching opportunities in scope."),
     ).toBeVisible();
     await screenshot("supporting-hands");
     await page.getByRole("link", { name: "Non-success", exact: true }).click();
@@ -1036,7 +1038,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(
       page.getByText("Hands played", { exact: true }).locator(".."),
-    ).toContainText("8");
+    ).toContainText("6");
     await page
       .getByRole("navigation", { name: "Workspace navigation" })
       .getByRole("link", { name: "My Statistics" })
@@ -1050,10 +1052,10 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       await expect(page).toHaveURL(new RegExp(part));
     await expect(
       page.getByRole("region", { name: "Statistics coverage" }),
-    ).toContainText("8 observed hands");
+    ).toContainText("6 observed hands");
     await page.getByRole("link", { name: "VPIP", exact: true }).click();
     await expect(
-      page.getByText("8 matching opportunities in scope."),
+      page.getByText("6 matching opportunities in scope."),
     ).toBeVisible();
   } finally {
     await context.close();
@@ -1091,6 +1093,7 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
       await upload(page.request, id, file);
       await complete(page.request, id);
       await page.goto("/?scope=1&batch=" + id);
+      if (gap) return id;
       await page.getByRole("button", { name: "Continue calculations" }).click();
       await expect(
         page.getByRole("region", { name: "Data readiness" }),
@@ -1100,23 +1103,26 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
     test.setTimeout(110_000);
     const incomplete = await importHands("synthetic-m12-proof.txt", 38, true);
     await expect(
-      page.getByRole("heading", { name: "No reconciled winnings yet" }),
+      page.getByRole("heading", {
+        name: "No complete imported hands match this scope",
+      }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Review affected import" }),
+      page.getByRole("link", { name: "Import details", exact: true }),
     ).toHaveAttribute("href", "/import-data?batch=" + incomplete);
     const net = page
       .getByRole("region", { name: "Performance summary" })
       .getByText("Net winnings", { exact: true })
       .locator("..");
-    await expect(net).toContainText("0 of 38 reconciled");
     await expect(
-      page.getByText("Settlement could not be reconciled for 38 of 38 hands"),
+      page.getByText(/Excluded from analysis · 38 hands/),
     ).toBeVisible();
     const output = process.env.POKERIQ_OVERVIEW_SCREENSHOTS;
     if (output)
       await page.screenshot({ path: output + "/after-unreconciled.png" });
-    await page.getByRole("link", { name: "Review affected import" }).click();
+    await page
+      .getByRole("link", { name: "Import details", exact: true })
+      .click();
     await expect(
       page.getByRole("region", { name: "Recover this import" }),
     ).toBeVisible();
@@ -1150,11 +1156,13 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
     const second = await importHands("second-undated.txt");
     await page.goto("/");
     await expect(net).toContainText("+124.80 USD");
-    await expect(
-      page.getByRole("heading", {
-        name: "No verified sequence for this chart",
-      }),
-    ).toBeVisible();
+    const byFile = page.getByRole("group", {
+      name: "Winnings by source file chart",
+    });
+    await expect(byFile).toContainText("first-undated.txt");
+    await expect(byFile).toContainText("+121.60 USD");
+    await expect(byFile).toContainText("second-undated.txt");
+    await expect(byFile).toContainText("+3.20 USD");
     await expect(chart).toHaveCount(0);
     await page.goto("/?scope=1&batch=" + second);
     await expect(net).toContainText("+3.20 USD");
