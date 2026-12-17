@@ -38,6 +38,7 @@ export function ScopeControls({
   view,
   defaultLabel,
   allowOpponents = false,
+  allowStealPosition = false,
 }: {
   path: string;
   query: Query;
@@ -46,6 +47,7 @@ export function ScopeControls({
   view?: Record<string, string | undefined>;
   defaultLabel?: string;
   allowOpponents?: boolean;
+  allowStealPosition?: boolean;
 }) {
   const { params } = analyticalScope(query);
   const recognized = options.players.filter((p) =>
@@ -96,6 +98,9 @@ export function ScopeControls({
       : []),
     ...(params.small || params.big
       ? [`Blinds ${params.small ?? "any"}/${params.big ?? "any"}`]
+      : []),
+    ...(params.stealPosition && allowStealPosition
+      ? [`Steal opener · ${positionNames[params.stealPosition]}`]
       : []),
     ...(params.starting ? [params.starting] : []),
     ...(params.currency ? [params.currency] : []),
@@ -257,6 +262,14 @@ export function ScopeControls({
               (v) => [v, names[v] ?? human(v)] as const,
             ),
           )}
+          {allowStealPosition &&
+            select(
+              "stealPosition",
+              "Steal opener position",
+              analyticalDimensions.stealPosition.map(
+                (position) => [position, positionNames[position]] as const,
+              ),
+            )}
           {select(
             "sample",
             "Sample selection",
@@ -267,15 +280,17 @@ export function ScopeControls({
           {input("starting", "Starting-hand class")}
         </div>
         {Object.entries(params)
-          .filter(([key]) =>
-            [
-              "coverage",
-              "tableSize",
-              "flopPlayers",
-              "street",
-              "stealPosition",
-              "cardCoverage",
-            ].includes(key),
+          .filter(
+            ([key]) =>
+              (!allowStealPosition || key !== "stealPosition") &&
+              [
+                "coverage",
+                "tableSize",
+                "flopPlayers",
+                "street",
+                "stealPosition",
+                "cardCoverage",
+              ].includes(key),
           )
           .map(([key, value]) => (
             <input key={key} type="hidden" name={key} value={value} />

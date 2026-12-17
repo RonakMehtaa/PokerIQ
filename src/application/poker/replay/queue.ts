@@ -61,6 +61,7 @@ const allowed = new Set([
   "back",
   "view",
   "matrix",
+  "compare",
   "selectedUnit",
   "opponent1",
   "opponent2",

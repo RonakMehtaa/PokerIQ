@@ -14,9 +14,11 @@ type Cell = {
 export function StartingMatrix({
   cells,
   selected,
+  scrollOnSelect = false,
 }: {
   cells: Cell[];
   selected?: string;
+  scrollOnSelect?: boolean;
 }) {
   const active = cells.findIndex((cell) => cell.name === selected);
   const [focus, setFocus] = useState(Math.max(0, active));
@@ -60,7 +62,7 @@ export function StartingMatrix({
                   <Link
                     href={c.href}
                     prefetch={false}
-                    scroll={false}
+                    scroll={scrollOnSelect}
                     tabIndex={focus === i ? 0 : -1}
                     aria-label={c.spoken}
                     onKeyDown={(event) => move(event, i)}

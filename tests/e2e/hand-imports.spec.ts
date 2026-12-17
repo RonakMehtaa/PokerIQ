@@ -834,6 +834,10 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await expect(
       page.getByRole("heading", { name: "Start with your hand history" }),
     ).toBeVisible();
+    await page.goto("/statistics");
+    await expect(
+      page.getByRole("heading", { name: "No hands in this scope" }),
+    ).toBeVisible();
     await screenshot("empty");
     const fixture = Buffer.from(acceptanceHistory(randomUUID()));
     const id = await start(
@@ -852,7 +856,12 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       page.getByRole("heading", { name: "Winnings calculations are pending" }),
     ).toBeVisible();
     await overviewScreenshot("pending");
+    await page.goto("/statistics?" + scope);
+    await expect(
+      page.getByText("Evidence pending", { exact: true }),
+    ).toBeVisible();
     await screenshot("pending");
+    await page.goto("/?" + scope);
     await page.getByRole("button", { name: "Continue calculations" }).click();
     await expect(
       page.getByRole("region", { name: "Data readiness" }),
@@ -918,35 +927,30 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       .getByRole("link", { name: "My Statistics" })
       .click();
     await expect(page).toHaveURL(new RegExp("batch=" + id));
+    const summary = page.getByRole("region", { name: "Summary metrics" });
+    await expect(summary.getByRole("link", { name: /^VPIP/ })).toContainText(
+      "76.47%",
+    );
+    await expect(summary.getByRole("link", { name: /^VPIP/ })).toContainText(
+      "26 / 34",
+    );
+    await expect(summary.getByRole("link", { name: /^PFR/ })).toContainText(
+      "20 / 34",
+    );
+    await expect(summary.getByRole("link", { name: /^3-bet/ })).toContainText(
+      "8 / 8",
+    );
     await expect(
-      page
-        .getByRole("row")
-        .filter({ has: page.getByRole("link", { name: "VPIP", exact: true }) }),
-    ).toContainText("26 / 34");
-    for (const [tab, file] of [
-      ["Overall", "statistics-overall"],
-      ["Preflop", "statistics-preflop"],
-      ["Flop", "statistics-flop"],
-      ["Turn", "statistics-turn"],
-      ["River", "statistics-river"],
-      ["Showdown", "statistics-showdown"],
-      ["Position", "statistics-position"],
-      ["Starting Hands", "starting-hands"],
-    ]) {
-      await page
-        .getByRole("navigation", { name: "Statistics views" })
-        .getByRole("link", { name: tab, exact: true })
-        .click();
-      await expect(
-        page.getByRole("heading", { name: "My Statistics", exact: true }),
-      ).toBeVisible();
-      await expect(
-        page
-          .getByRole("navigation", { name: "Statistics views" })
-          .getByRole("link", { name: tab, exact: true }),
-      ).toHaveAttribute("aria-current", "page");
-      await screenshot(file);
-    }
+      page.getByRole("heading", { name: "Notable observations" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "VPIP / PFR by position" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("row").filter({
+        has: page.getByRole("link", { name: "Button", exact: true }),
+      }),
+    ).toContainText("18");
     for (const [width, height] of [
       [1280, 800],
       [1440, 900],
@@ -954,22 +958,73 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     ]) {
       await page.setViewportSize({ width, height });
       expect(
+        (await summary.boundingBox())!.y +
+          (await summary.boundingBox())!.height,
+      ).toBeLessThan(height);
+      expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      await screenshot("summary-" + width);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [tab, file, mobileNav] of [
+      ["Summary", "statistics-overall", false],
+      ["Preflop", "statistics-preflop", false],
+      ["Postflop", "statistics-flop", false],
+      ["Turn", "statistics-turn", true],
+      ["River", "statistics-river", true],
+      ["Showdown", "statistics-showdown", false],
+      ["Position report", "statistics-position", false],
+      ["Starting Hands", "starting-hands", false],
+    ] as const) {
+      const nav = page.getByRole("navigation", {
+        name: mobileNav ? "Postflop street" : "Statistics views",
+      });
+      const link = nav.getByRole("link", { name: tab, exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      if (tab === "Postflop") {
+        await expect(
+          page.getByRole("heading", { name: "Flop context comparison" }),
+        ).toBeVisible();
+        await page
+          .getByRole("link", { name: "Flop players", exact: true })
+          .click();
+        await expect(page).toHaveURL(/compare=flopCohort/);
+        await expect(
+          page.getByRole("cell", { name: "Multiway", exact: true }),
+        ).toBeVisible();
+      }
+      if (tab === "Starting Hands") {
+        await expect(page.getByRole("gridcell")).toHaveCount(169);
+        await page
+          .getByRole("navigation", { name: "Starting-hand measure" })
+          .getByRole("link", { name: "RFI", exact: true })
+          .click();
+        await page
+          .getByRole("gridcell")
+          .getByRole("link", { name: /^AQs,/ })
+          .click();
+        await expect(
+          page.getByRole("heading", { name: /^AQs · / }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Positions for this class" }),
+        ).toBeVisible();
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(1440);
+      await screenshot(file);
+    }
     await page.goto("/statistics?" + scope + "&metric=vpip&bucket=numerator");
     await expect(
-      page.getByRole("heading", { name: "VPIP · numerator", exact: true }),
+      page.getByRole("heading", { name: "VPIP · Successful", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText("26 matching opportunities in scope."),
-    ).toBeVisible();
+    await expect(page.getByText("26 matching hands in scope.")).toBeVisible();
     await screenshot("supporting-hands");
     await page.getByRole("link", { name: "Non-success", exact: true }).click();
-    await expect(
-      page.getByText("8 matching opportunities in scope."),
-    ).toBeVisible();
+    await expect(page.getByText("8 matching hands in scope.")).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Replay", exact: true }),
     ).toHaveCount(8);
@@ -1053,10 +1108,11 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await expect(
       page.getByRole("region", { name: "Statistics coverage" }),
     ).toContainText("7 observed hands");
-    await page.getByRole("link", { name: "VPIP", exact: true }).click();
-    await expect(
-      page.getByText("7 matching opportunities in scope."),
-    ).toBeVisible();
+    await page
+      .getByRole("region", { name: "Summary metrics" })
+      .getByRole("link", { name: /^VPIP/ })
+      .click();
+    await expect(page.getByText("7 matching hands in scope.")).toBeVisible();
   } finally {
     await context.close();
   }
