@@ -712,7 +712,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
     await drillPage.goto(origin + scoped);
     await expect(drillPage.getByText("Showing this import.")).toBeVisible();
     await expect(
-      drillPage.getByRole("heading", { name: "VPIP · denominator" }),
+      drillPage.getByRole("heading", { name: "VPIP · Eligible" }),
     ).toBeVisible();
     await drillPage.close();
     const invalid = clean.getByText(/Hand record 38 · rejected/);
