@@ -13,7 +13,12 @@ import {
 } from "./model";
 
 const voluntary = new Set(["fold", "check", "call", "bet", "raise", "all_in"]);
-const forcedExceptions = new Set(["straddle", "dead_blind", "other"]);
+const forcedExceptions = new Set([
+  "posted_blind",
+  "straddle",
+  "dead_blind",
+  "other",
+]);
 export type Decision = ActionContext & {
   seat: number;
   kind: "call" | "aggressive" | "check" | "fold";

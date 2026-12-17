@@ -5,6 +5,7 @@ const boardStreets = ["flop", "turn", "river"] as const;
 const forced = [
   "small_blind",
   "big_blind",
+  "posted_blind",
   "ante",
   "straddle",
   "dead_blind",

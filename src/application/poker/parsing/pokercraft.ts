@@ -1,4 +1,5 @@
 import { isCard } from "@/domain/poker/validate";
+import { derivePositions } from "@/domain/poker/context";
 import { Draft } from "./draft";
 import { rejected, type HandHistoryAdapter } from "./types";
 
@@ -18,7 +19,7 @@ const boardLine =
 
 export const pokerCraftAdapter: HandHistoryAdapter = {
   name: "pokercraft-nlhe",
-  version: "1.3.0",
+  version: "1.4.0",
   identifies: (line) => /^Poker Hand #/.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
@@ -263,7 +264,32 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
           "A betting or card observation occurs after the summary.",
         );
     }
-    return draft.finish();
+    const result = draft.finish();
+    const extra = result.hand?.events.find(
+      (event) => event.kind === "post" && event.forcedBet === "posted_blind",
+    );
+    if (
+      extra &&
+      result.hand &&
+      result.status !== "invalid" &&
+      !derivePositions(result.hand)
+    )
+      return {
+        ...result,
+        status: "invalid",
+        ledger: null,
+        diagnostics: [
+          ...result.diagnostics,
+          {
+            code: "invalid_posted_blind",
+            path: extra.source ? "bytes." + extra.source.byteFrom : "hand",
+            severity: "error",
+            message:
+              "The standard blind seats cannot be verified for this extra post.",
+          },
+        ],
+      };
+    return result;
   },
 };
 
@@ -315,15 +341,34 @@ function parseAction(
     );
   const seat = draft.actor(name, line);
   if (seat === null) return;
-  if (post)
+  if (post) {
+    const amount = draft.amount(post[2], line);
+    const blind = forcedBets[post[1] as keyof typeof forcedBets];
+    const eligibleExtra =
+      blind === "big_blind" &&
+      draft.unit?.kind === "currency" &&
+      amount !== null &&
+      amount === draft.bigBlind &&
+      draft.events.some(
+        (event) => event.kind === "post" && event.forcedBet === "small_blind",
+      ) &&
+      draft.events.some(
+        (event) => event.kind === "post" && event.forcedBet === "big_blind",
+      ) &&
+      !draft.events.some(
+        (event) =>
+          event.kind === "post" &&
+          (event.forcedBet === "posted_blind" ||
+            (event.seat === seat && event.forcedBet !== "ante")),
+      );
     draft.post(
       seat,
-      forcedBets[post[1] as keyof typeof forcedBets],
-      draft.amount(post[2], line),
+      eligibleExtra ? "posted_blind" : blind,
+      amount,
       allIn ? true : null,
       line,
     );
-  else if (raise)
+  } else if (raise)
     draft.wager(
       seat,
       "raise",

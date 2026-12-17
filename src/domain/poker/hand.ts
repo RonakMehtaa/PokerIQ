@@ -74,6 +74,7 @@ export type Event = EventBase &
         forcedBet:
           | "small_blind"
           | "big_blind"
+          | "posted_blind"
           | "ante"
           | "straddle"
           | "dead_blind"

@@ -41,7 +41,7 @@ type Observe = (
   },
 ) => void;
 type Exclude = (metric: AdvancedMetric, reason: string) => void;
-const exceptions = new Set(["straddle", "dead_blind", "other"]);
+const exceptions = new Set(["posted_blind", "straddle", "dead_blind", "other"]);
 const facing = (decision: Decision) =>
   decision.toCall !== null && decision.toCall > 0n;
 const raised = (decision: Decision) => decision.increase;

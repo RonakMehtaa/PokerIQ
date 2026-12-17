@@ -169,6 +169,7 @@ export function buildManual(
       else if (
         kind === "small_blind" ||
         kind === "big_blind" ||
+        kind === "posted_blind" ||
         kind === "ante" ||
         kind === "dead_blind" ||
         kind === "straddle"

@@ -4377,7 +4377,8 @@ export type Database = {
         | "ante"
         | "straddle"
         | "dead_blind"
-        | "other";
+        | "other"
+        | "posted_blind";
       poker_hand_status: "complete" | "partial" | "incomplete";
       poker_mode: "cash" | "tournament";
       poker_street:
@@ -4530,6 +4531,7 @@ export const Constants = {
         "straddle",
         "dead_blind",
         "other",
+        "posted_blind",
       ],
       poker_hand_status: ["complete", "partial", "incomplete"],
       poker_mode: ["cash", "tournament"],

@@ -387,7 +387,27 @@ export function reduceHand(
               "The blind differs from the stated stakes and is not a supported short all-in.",
             );
         }
-        if (["straddle", "dead_blind", "other"].includes(event.forcedBet)) {
+        if (
+          event.forcedBet === "posted_blind" &&
+          (hand.unit.kind !== "currency" ||
+            smallPost === null ||
+            bigPost === null ||
+            seat === smallPost ||
+            seat === bigPost ||
+            player.street !== 0n ||
+            hand.bigBlind === null ||
+            event.contributed !== hand.bigBlind)
+        )
+          fail(
+            path,
+            "invalid_posted_blind",
+            "A posted blind needs a separate cash-game seat and the full big-blind amount.",
+          );
+        if (
+          ["posted_blind", "straddle", "dead_blind", "other"].includes(
+            event.forcedBet,
+          )
+        ) {
           standard = false;
           if (event.forcedBet === "other")
             unresolved(

@@ -31,6 +31,37 @@ function valid(text: string) {
 }
 
 describe("PokerCraft synthetic regressions", () => {
+  it("credits a separate posted blind without moving the standard BB", () => {
+    const text = fixture("six-max")
+      .replace(
+        "Birch: posts big blind $1.00",
+        "Birch: posts big blind $1.00\nAsh: posts big blind $1.00",
+      )
+      .replace("Ash: folds", "Ash: checks")
+      .replace("Birch: calls $2.00", "Birch: calls $2.00\nAsh: folds")
+      .replace("collected $6.20", "collected $7.20")
+      .replace("Total pot $6.50", "Total pot $7.50");
+    const { hand, ledger } = valid(text);
+    expect(hand.events[2]).toMatchObject({
+      kind: "post",
+      forcedBet: "posted_blind",
+      contributed: 100n,
+      seat: 4,
+    });
+    expect(derivePositions(hand)?.get(3)).toBe("BB");
+    expect(derivePositions(hand)?.get(4)).toBe("UTG");
+    expect(ledger.net?.get(1)).toBe(420n);
+    expect(ledger.net?.get(4)).toBe(-100n);
+    const wrongAmount = parse(
+      text.replace("Ash: posts big blind $1.00", "Ash: posts big blind $1.50"),
+    );
+    expect(wrongAmount.status).toBe("invalid");
+    const repeatedRegularBlind = parse(
+      text.replace("Ash: posts big blind", "Birch: posts big blind"),
+    );
+    expect(repeatedRegularBlind.status).toBe("invalid");
+  });
+
   it("records a preflop all-in reveal without moving the betting ledger to showdown", () => {
     const { hand, ledger } =
       valid(`Poker Hand #SYN-early-reveal: Hold'em No Limit ($0.50/$1.00) - 2026/01/01 00:00:00 UTC

@@ -46,9 +46,11 @@ Existing partial records can be previewed with the new parser using their saved 
 
 ## All-in card reveals and importing a saved file again
 
-Parser 1.3.0 records a show before the remaining board is dealt as a card observation on the current street when an all-in has already been recorded. The existing betting ledger still validates the runout and settlement. Unlabeled extra standard blinds continue to require review because their effect on the betting price is ambiguous.
+Parser 1.3.0 records a show before the remaining board is dealt as a card observation on the current street when an all-in has already been recorded. The existing betting ledger still validates the runout and settlement.
 
 Choosing to upload the same file again reuses its verified private original. PokerIQ skips a record as a duplicate only when it links to an existing active hand. It reparses records without a current hand, including deleted hands and previous rejections. Restored hands have new canonical revisions and retain the earlier source attempts as provenance. A repeat upload after restoration counts the current hands as duplicates. Import counters describe each attempt.
+
+Parser 1.4.0 recognizes a single additional cash-game big-blind-sized post after both standard blinds, provided the standard blind positions are verifiable and the extra post comes from a different seat. The betting ledger credits the extra post as a live wager and verifies the action sequence and settlement. Standard-blind checks and metrics that require standard forced bets still use the regular blinds. Same-seat repeats, incorrectly ordered standard blinds, and ambiguous extra posts continue to require review.
 
 ## Recovery on an existing account
 

@@ -705,7 +705,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
       .getByRole("button", { name: "Preview affected records" })
       .click();
     await expect(recovery).toContainText("0 safe updates");
-    await expect(recovery).toContainText("1.3.0 → 1.3.0");
+    await expect(recovery).toContainText("1.4.0 → 1.4.0");
     const drill = results.getByRole("link", { name: "VPIP", exact: true });
     const drillPage = await context.newPage();
     const scoped = await drill.getAttribute("href");

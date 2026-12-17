@@ -608,6 +608,7 @@ export function DetailedBuilder({
                     ![
                       "small_blind",
                       "big_blind",
+                      "posted_blind",
                       "ante",
                       "dead_blind",
                       "straddle",
