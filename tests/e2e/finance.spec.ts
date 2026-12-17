@@ -131,9 +131,15 @@ test("keeps completed cash sessions, selective hands and online winnings separat
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/?scope=1&unit=USD%3A2");
       await expect(
-        page.getByText("3.20 USD", { exact: true }).first(),
+        page
+          .getByRole("region", { name: "Performance summary" })
+          .getByText("+3.20 USD", { exact: true }),
       ).toBeVisible();
-      await expect(page.locator(".recharts-surface").first()).toBeVisible();
+      await expect(
+        page
+          .getByRole("group", { name: "Cumulative winnings chart" })
+          .locator("path.recharts-line-curve"),
+      ).toBeVisible();
       await expect(
         page.getByText("Synthetic data", { exact: true }),
       ).toHaveCount(0);
