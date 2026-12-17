@@ -799,6 +799,11 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
   });
   const page = await context.newPage();
   const output = process.env.POKERIQ_ANALYTICAL_SCREENSHOTS;
+  const overviewOutput = process.env.POKERIQ_OVERVIEW_SCREENSHOTS;
+  const overviewScreenshot = async (name: string) => {
+    if (overviewOutput)
+      await page.screenshot({ path: `${overviewOutput}/${name}.png` });
+  };
   const screenshot = async (name: string) => {
     if (output) await page.screenshot({ path: `${output}/${name}.png` });
   };
@@ -821,13 +826,40 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await expect(
       page.getByRole("region", { name: "Data readiness" }),
     ).toContainText("36 awaiting calculation");
+    await expect(
+      page.getByRole("heading", { name: "Winnings calculations are pending" }),
+    ).toBeVisible();
+    await overviewScreenshot("pending");
     await screenshot("pending");
     await page.getByRole("button", { name: "Continue calculations" }).click();
     await expect(
       page.getByRole("region", { name: "Data readiness" }),
     ).toContainText("36 core ready", { timeout: 60_000 });
-    const money = page.getByText("Net winnings", { exact: true }).locator("..");
+    const money = page
+      .getByRole("region", { name: "Performance summary" })
+      .getByText("Net winnings", { exact: true })
+      .locator("..");
     await expect(money).toContainText("−31.40 USD");
+    await expect(money).toContainText("30 of 32 reconciled");
+    await expect(
+      page.getByText("BB/100", { exact: true }).first().locator(".."),
+    ).toContainText("−104.67 bb/100");
+    const chart = page.getByRole("group", {
+      name: "Cumulative winnings chart",
+    });
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await expect(
+      page.getByText("30 of 30 reconciled hands plotted"),
+    ).toBeVisible();
+    await expect(page.getByText("Winnings exclude 2 hands")).toBeVisible();
+    await expect(page.getByRole("row", { name: /^BTN 16 / })).toContainText(
+      "+28.60 USD",
+    );
+    await page.getByText("Chart data", { exact: true }).click();
+    await expect(
+      page.getByRole("row", { name: /^30 .*−31.40 USD/ }),
+    ).toBeVisible();
+    await page.getByText("Chart data", { exact: true }).click();
     await expect(
       page.getByText("28 / 36 opportunities", { exact: true }),
     ).toBeVisible();
@@ -838,6 +870,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       page.getByText("8 / 8 opportunities", { exact: true }),
     ).toBeVisible();
     await screenshot("overview-small");
+    await overviewScreenshot("after-partial");
     for (const [width, height] of [
       [1280, 800],
       [1440, 900],
@@ -845,12 +878,15 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     ]) {
       await page.setViewportSize({ width, height });
       await expect(
-        page.getByRole("heading", { name: "Cumulative recorded result" }),
+        page.getByRole("heading", { name: "Cumulative winnings" }),
       ).toBeVisible();
+      const bounds = (await chart.boundingBox())!;
+      expect(bounds.y + bounds.height).toBeLessThan(height);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       if (width !== 1440) await screenshot("overview-" + width);
+      await overviewScreenshot("after-" + width);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page
@@ -923,12 +959,13 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
 
     await page.goto("/?" + scope + "&undated=true");
     await expect(
-      page.getByText(
-        "Sequence follows the original file. UTC dates are unavailable.",
-      ),
+      page.getByText(/Sequence follows the original file/),
     ).toBeVisible();
     await expect(
-      page.getByText("Net winnings", { exact: true }).locator(".."),
+      page
+        .getByRole("region", { name: "Performance summary" })
+        .getByText("Net winnings", { exact: true })
+        .locator(".."),
     ).toContainText("6.40 USD");
     await page
       .getByRole("navigation", { name: "Workspace navigation" })
@@ -950,10 +987,13 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await unit.selectOption(chips!);
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(
-      page.getByText("Net winnings", { exact: true }).locator(".."),
+      page
+        .getByRole("region", { name: "Performance summary" })
+        .getByText("Net winnings", { exact: true })
+        .locator(".."),
     ).toContainText("−1200 chips");
     await expect(
-      page.getByText("Hands observed", { exact: true }).locator(".."),
+      page.getByText("Hands played", { exact: true }).locator(".."),
     ).toContainText("4");
 
     await page.goto(
@@ -973,7 +1013,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await player.selectOption(cedar!);
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(
-      page.getByText("Hands observed", { exact: true }).locator(".."),
+      page.getByText("Hands played", { exact: true }).locator(".."),
     ).toContainText("8");
     await page
       .getByRole("navigation", { name: "Workspace navigation" })
@@ -992,6 +1032,120 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await page.getByRole("link", { name: "VPIP", exact: true }).click();
     await expect(
       page.getByText("8 matching opportunities in scope."),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("displays honest winnings coverage for unresolved and unrelated undated imports", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await registerTestUser(page, page.request, testEmail());
+    const importHands = async (
+      name: string,
+      copies = 1,
+      gap = false,
+      dated = false,
+    ) => {
+      const records = Array.from({ length: copies }, () => {
+        const record = acceptanceHistory(randomUUID()).split("\n\n")[0];
+        if (dated) return record.replace("\n", " UTC\n");
+        return gap
+          ? record.replace(
+              "*** HOLE CARDS ***",
+              "A synthetic unsupported observation\n*** HOLE CARDS ***",
+            )
+          : record;
+      });
+      const file = Buffer.from(records.join("\n\n"));
+      const id = await start(page.request, file, name);
+      await upload(page.request, id, file);
+      await complete(page.request, id);
+      await page.goto("/?scope=1&batch=" + id);
+      await page.getByRole("button", { name: "Continue calculations" }).click();
+      await expect(
+        page.getByRole("region", { name: "Data readiness" }),
+      ).toContainText(`${copies} core ready`, { timeout: 45_000 });
+      return id;
+    };
+    test.setTimeout(110_000);
+    const incomplete = await importHands("synthetic-m12-proof.txt", 38, true);
+    await expect(
+      page.getByRole("heading", { name: "No reconciled winnings yet" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Review affected import" }),
+    ).toHaveAttribute("href", "/import-data?batch=" + incomplete);
+    const net = page
+      .getByRole("region", { name: "Performance summary" })
+      .getByText("Net winnings", { exact: true })
+      .locator("..");
+    await expect(net).toContainText("0 of 38 reconciled");
+    await expect(
+      page.getByText("Settlement could not be reconciled for 38 of 38 hands"),
+    ).toBeVisible();
+    const output = process.env.POKERIQ_OVERVIEW_SCREENSHOTS;
+    if (output)
+      await page.screenshot({ path: output + "/after-unreconciled.png" });
+    await page.getByRole("link", { name: "Review affected import" }).click();
+    await expect(
+      page.getByRole("region", { name: "Recover this import" }),
+    ).toBeVisible();
+    await importHands("first-undated.txt", 38);
+    const chart = page.getByRole("group", {
+      name: "Cumulative winnings chart",
+    });
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await expect(
+      page.getByText("38 of 38 reconciled hands plotted"),
+    ).toBeVisible();
+    await expect(net).toContainText("+121.60 USD");
+    await expect(page.getByRole("row", { name: /^BTN 38 / })).toContainText(
+      "+121.60 USD",
+    );
+    await expect(
+      page.getByRole("region", { name: "Performance summary" }),
+    ).toContainText("320.00 bb/100");
+    await page.getByText("Chart data", { exact: true }).click();
+    await expect(
+      page.getByRole("row", { name: /^38 .*121.60 USD/ }),
+    ).toBeVisible();
+    await page.getByText("Chart data", { exact: true }).click();
+    if (output) await page.screenshot({ path: output + "/after-undated.png" });
+    await page.goto("/");
+    await expect(
+      page.getByText("Imported cash games", { exact: true }),
+    ).toBeVisible();
+    await expect(net).toContainText("+121.60 USD");
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    const second = await importHands("second-undated.txt");
+    await page.goto("/");
+    await expect(net).toContainText("+124.80 USD");
+    await expect(
+      page.getByRole("heading", {
+        name: "No verified sequence for this chart",
+      }),
+    ).toBeVisible();
+    await expect(chart).toHaveCount(0);
+    await page.goto("/?scope=1&batch=" + second);
+    await expect(net).toContainText("+3.20 USD");
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await importHands("third-dated.txt", 1, false, true);
+    await page.goto("/");
+    await expect(net).toContainText("+128.00 USD");
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await expect(
+      page.getByText("1 of 40 reconciled hands plotted"),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Plotted net +3.20 USD · all reconciled net +128.00 USD"),
     ).toBeVisible();
   } finally {
     await context.close();

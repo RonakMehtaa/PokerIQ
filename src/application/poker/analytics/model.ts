@@ -33,7 +33,11 @@ export type AnalyticalOverview = {
     wsd_d: RateValue;
   };
   financial: {
+    observed: number;
     reconciled: number;
+    unreconciled: number;
+    core_pending: number;
+    core_failed: number;
     bb_count: number;
     undated_net: number;
     adjusted: number;
@@ -49,6 +53,8 @@ export type AnalyticalOverview = {
   positions: (Rates & {
     pos: string;
     hands: number;
+    net: RateValue;
+    reconciled: number;
     bb_count: number;
     bb_stakes: BlindResult[];
   })[];
@@ -63,6 +69,13 @@ export type AnalyticalOverview = {
   wins: { hand_id: string; net: string }[];
   losses: { hand_id: string; net: string }[];
   series: CurvePoint[];
+  default_cash: boolean;
+  recovery_batch: string | null;
+  plotted: number;
+  plotted_adjusted: number;
+  plotted_showdown: boolean;
+  plotted_nonshowdown: boolean;
+  plotted_unclassified: boolean;
   source_ordered: boolean;
   issues: number;
 };

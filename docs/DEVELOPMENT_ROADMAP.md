@@ -26,6 +26,7 @@
 | M11 | Large-volume historical imports | Direct uploads, bounded processing, derivation, recovery, and account data management. See [large-import limits and workflows](LARGE_IMPORTS.md). |
 | M12.0–M12.1 | Parser correctness, import recovery and first results | Timestamp coverage, evidence-qualified results, versioned recovery, session grouping and synthetic end-to-end verification. Compatibility for the production export remains under investigation. See [M12 recovery](IMPORT_RECOVERY.md). |
 | M12.2 | Desktop Overview and My Statistics | Shared analytical scope, cumulative results, evidence-linked statistics, and local desktop performance measurements. [Desktop analytical workspace](ANALYTICAL_WORKSPACE.md) |
+| M12.2.1 | Overview winnings and recovery | Hand-count graph, reconciled positional cash totals, and a direct import recovery path. PokerCraft settlement recovery remains dependent on the affected source syntax. [Overview verification](product-audit/m12-2-1/README.md) |
 | P1 | Tournament financials and ICM | R17–R18. Ship event/entry accounting, results, ROI/ITM, and a bounded ICM calculator. Validate fees, reentries, refunds, independent currency totals and total prize equity. |
 | Deferred | Additional variants and import adapters | Evaluate each source under current terms before adoption. Expand multiway settlement, side pots and multi-runout adjusted calculations only with original regression cases and enough evidence to reconcile each pot. |
 

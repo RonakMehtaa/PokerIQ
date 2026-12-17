@@ -104,11 +104,13 @@ export function DataReadiness({
   financial,
   issues,
   batch,
+  showContinuation = true,
 }: {
   totals: AnalyticalOverview["totals"];
   financial: AnalyticalOverview["financial"];
   issues: number;
   batch?: string;
+  showContinuation?: boolean;
 }) {
   return (
     <section
@@ -156,7 +158,7 @@ export function DataReadiness({
           Import details and recovery
         </Link>
       </details>
-      {(totals.pending > 0 || totals.failed > 0) && (
+      {showContinuation && (totals.pending > 0 || totals.failed > 0) && (
         <div className="mt-2">
           <ContinueEvidence batch={batch} />
         </div>

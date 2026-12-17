@@ -121,7 +121,9 @@ test("derives and restores private adjustment evidence without mixing reporting 
     const privateReplay = page.url();
     await page.goto("/?scope=1&unit=USD%3A2");
     await expect(
-      page.getByText("1 covered all-ins", { exact: false }),
+      page.getByText("The adjustment covers 1 historical all-in", {
+        exact: false,
+      }),
     ).toBeVisible();
     await page
       .getByRole("checkbox", { name: "All-in adjusted", exact: true })

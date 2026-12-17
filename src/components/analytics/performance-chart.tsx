@@ -23,6 +23,11 @@ const lines = {
   unclassified: ["Unclassified", "var(--chart-5)", "2 3"],
 } as const;
 type Series = keyof typeof lines;
+const axisFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const compactAxisFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 2,
+  notation: "compact",
+});
 function label(value: string, unit: string, bb: boolean) {
   const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
   const numerator =
@@ -46,22 +51,30 @@ export function PerformanceChart({
   unit,
   measure,
   adjusted,
-  split,
-  sourceOrdered,
+  splits,
 }: {
   points: CurvePoint[];
   unit: string;
   measure: "money" | "bb";
   adjusted: number;
-  split: boolean;
-  sourceOrdered: boolean;
+  splits: Record<"showdown" | "nonshowdown" | "unclassified", boolean>;
 }) {
   const [selected, setSelected] = useState<Series[]>(["actual"]);
   const series = (Object.keys(lines) as Series[]).filter(
-    (key) => key === "actual" || (key === "adjusted" ? adjusted > 0 : split),
+    (key) =>
+      key === "actual" || (key === "adjusted" ? adjusted > 0 : splits[key]),
   );
   const active = series.filter((key) => selected.includes(key));
-  const values = points.map((point) => ({
+  const origin = {
+    label: "Before first plotted hand",
+    hands: 0,
+    actual: "0",
+    adjusted: "0",
+    showdown: "0",
+    nonshowdown: "0",
+    unclassified: "0",
+  };
+  const values = [origin, ...points].map((point) => ({
     ...point,
     ...Object.fromEntries(
       series.map((key) => [
@@ -112,13 +125,14 @@ export function PerformanceChart({
         ))}
       </fieldset>
       <div
-        className="h-58 min-w-0"
-        aria-label="Cumulative historical results chart"
+        className="h-72 min-w-0 lg:h-[322px] [@media(max-height:850px)]:h-64"
+        role="group"
+        aria-label="Cumulative winnings chart"
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={values}
-            margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
+            margin={{ top: 12, right: 22, left: 0, bottom: 16 }}
           >
             <CartesianGrid
               vertical={false}
@@ -126,12 +140,28 @@ export function PerformanceChart({
               strokeDasharray="3 4"
             />
             <XAxis
-              dataKey="label"
+              dataKey="hands"
+              type="number"
+              domain={[0, points[points.length - 1].hands]}
+              allowDecimals={false}
+              label={{
+                value: "Reconciled hands plotted",
+                position: "bottom",
+                offset: 4,
+                fill: "var(--muted-foreground)",
+                fontSize: 11,
+              }}
               minTickGap={28}
               tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             />
             <YAxis
-              width={52}
+              width={74}
+              tickFormatter={(value: number) =>
+                (Math.abs(value) >= 1_000
+                  ? compactAxisFormat
+                  : axisFormat
+                ).format(value)
+              }
               tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             />
             <ReferenceLine
@@ -146,8 +176,8 @@ export function PerformanceChart({
                 return (
                   <div className="rounded border border-border bg-card p-2.5 text-xs shadow-sm">
                     <p className="mb-1 font-medium">
+                      {point.hands.toLocaleString("en-US")} hands ·{" "}
                       {point.label}
-                      {sourceOrdered ? "" : " UTC"} · {point.hands} settled
                     </p>
                     {active.map((key) => (
                       <p key={key}>
@@ -167,7 +197,7 @@ export function PerformanceChart({
                 strokeDasharray={lines[key][2]}
                 strokeWidth={2}
                 isAnimationActive={false}
-                dot={values.length === 1 ? { r: 3 } : false}
+                dot={points.length === 1 ? { r: 3 } : false}
               />
             ))}
           </LineChart>
@@ -179,7 +209,8 @@ export function PerformanceChart({
           <table className="w-full text-left tabular-nums">
             <thead>
               <tr>
-                <th>{sourceOrdered ? "Source record" : "Date (UTC)"}</th>
+                <th>Hands plotted</th>
+                <th>Source or UTC time</th>
                 {active.map((key) => (
                   <th key={key}>{lines[key][0]}</th>
                 ))}
@@ -187,8 +218,9 @@ export function PerformanceChart({
             </thead>
             <tbody>
               {points.map((point) => (
-                <tr className="border-t border-border" key={point.label}>
-                  <td className="py-1.5">{point.label}</td>
+                <tr className="border-t border-border" key={point.hands}>
+                  <td className="py-1.5">{point.hands}</td>
+                  <td>{point.label}</td>
                   {active.map((key) => (
                     <td key={key} className="py-1.5">
                       {label(point[key], unit, measure === "bb")}

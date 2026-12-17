@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(60);
+select plan(64);
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');
@@ -54,6 +54,10 @@ select is((select outcome from public.statistics_drill('core-nlhe-1','{}','vpip'
 select is((public.statistics_totals('core-nlhe-1','{"position":"BTN"}')->>'selected'),'0','Position filter excludes the entire player-hand');
 select is(public.poker_workspace_overview('{}','money')#>>'{totals,observed}','1','Overview counts the active hero hand');
 select is(public.poker_workspace_overview('{}','money')#>>'{financial,net}','50','Overview reads exact reconciled cash net');
+select is(public.poker_workspace_overview('{}','money')#>>'{series,-1,actual}','50','The last chart point reconciles to the displayed money net');
+select is(public.poker_workspace_overview('{}','money')#>>'{series,-1,hands}','1','The horizontal axis counts reconciled hands');
+select is((public.poker_workspace_overview('{}','bb')#>>'{series,-1,actual}')::numeric,0.5::numeric,'The big blind chart uses the actual hand blind');
+select is(public.poker_workspace_overview('{}','money')#>>'{positions,0,net}','50','The positional cash net uses the same active financial evidence');
 select is(public.poker_workspace_overview('{"scopeUnit":"USD:2"}','money')#>>'{totals,observed}','0','Overview respects the selected unit');
 select is((select count(*) from public.poker_scoped_hand_library('{"scopeUnit":"USD:2"}')),0::bigint,'Scoped Hand History uses the same unit');
 select is((select count(*) from public.poker_scoped_hand_library('{"scopeUnit":"CAD:2"}')),1::bigint,'Scoped Hand History returns the compatible hand');

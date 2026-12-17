@@ -36,6 +36,7 @@ export function ScopeControls({
   options,
   units,
   view,
+  defaultLabel,
   allowOpponents = false,
 }: {
   path: string;
@@ -43,6 +44,7 @@ export function ScopeControls({
   options: Options;
   units: string[];
   view?: Record<string, string | undefined>;
+  defaultLabel?: string;
   allowOpponents?: boolean;
 }) {
   const { params } = analyticalScope(query);
@@ -69,6 +71,7 @@ export function ScopeControls({
     ...new Set([...units, ...(params.unit ? [params.unit] : [])]),
   ];
   const chips = [
+    ...(defaultLabel ? [defaultLabel] : []),
     params.undated
       ? "Undated only"
       : params.from || params.to

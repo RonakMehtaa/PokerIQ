@@ -26,15 +26,25 @@ import {
   tableStyles,
 } from "@/components/analytics/scope";
 import { PerformanceChart } from "@/components/analytics/performance-chart";
-import { DataReadiness } from "@/components/analytics/readiness";
+import {
+  ContinueEvidence,
+  DataReadiness,
+} from "@/components/analytics/readiness";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { replayUrl } from "@/application/poker/replay/queue";
 
 export const metadata = { title: "Overview" };
 const count = (n: number) => n.toLocaleString("en-US");
+const handCount = (n: number) => `${count(n)} ${n === 1 ? "hand" : "hands"}`;
 const pct = (n: string | null, d: string | null) =>
   d && d !== "0" ? rate(n, d) : "—";
+function signedMoney(value: string | null, unit: string | null) {
+  return (value && BigInt(value) > 0n ? "+" : "") + money(value, unit);
+}
+function signedDecimal(value: ReturnType<typeof fraction>) {
+  return (value.numerator > 0n ? "+" : "") + decimal(value);
+}
 const panelLink =
   "text-xs font-medium text-primary underline-offset-4 hover:underline";
 
@@ -51,21 +61,38 @@ export default async function Overview({
       analyticalUrl("/reports/profitability", query, { basis: "session" }),
     );
   const scope = analyticalScope(query);
-  const measure =
+  const requestedMeasure =
     query.measurement === "bb" &&
     scope.params.mode !== "tournament" &&
     !scope.params.unit?.startsWith("chips:")
       ? "bb"
       : "money";
-  const period =
-    query.period === "month" || query.period === "week" ? query.period : "day";
+  const preferImportedCash = !(
+    scope.params.mode ||
+    scope.params.source ||
+    scope.params.batch ||
+    scope.params.session ||
+    scope.params.unit ||
+    scope.params.currency
+  );
   const repo = await statistics();
+  const filters = preferImportedCash
+    ? { ...scope.filters, overviewDefault: "true" }
+    : scope.filters;
   const [report, options] = await Promise.all([
     repo
-      .analyticalOverview({ ...scope.filters, period }, measure)
+      .analyticalOverview(filters, requestedMeasure)
+      .then((result) =>
+        requestedMeasure === "bb" && result.unit?.startsWith("chips:")
+          ? repo.analyticalOverview(filters, "money")
+          : result,
+      )
       .catch(() => null),
     repo.analyticalOptions(),
   ]);
+  const measure = report?.unit?.startsWith("chips:")
+    ? "money"
+    : requestedMeasure;
   const header = (
     <AnalyticalHeader
       title="Overview"
@@ -86,7 +113,8 @@ export default async function Overview({
       query={query}
       options={options}
       units={report?.units ?? []}
-      view={{ measurement: measure, period }}
+      defaultLabel={report?.default_cash ? "Imported cash games" : undefined}
+      view={measure === "bb" ? { measurement: "bb" } : undefined}
     />
   );
   if (!report)
@@ -107,32 +135,36 @@ export default async function Overview({
     );
   const { totals, financial, unit } = report;
   const url = (path: string, extra: Record<string, string | undefined> = {}) =>
-    analyticalUrl(path, query, extra);
+    analyticalUrl(path, query, {
+      ...(report.default_cash &&
+      (path === "/statistics" || path === "/hand-history")
+        ? { mode: "cash", source: "import" }
+        : {}),
+      ...extra,
+    });
   const frequency = [
     ["VPIP", "vpip", totals.vpip_n, totals.vpip_d],
     ["Preflop raise", "pfr", totals.pfr_n, totals.pfr_d],
     ["Three-bet", "three_bet", totals.three_bet_n, totals.three_bet_d],
-    ["Went to showdown", "wtsd", totals.wtsd_n, totals.wtsd_d],
-    ["Won at showdown", "wsd", totals.wsd_n, totals.wsd_d],
   ] as const;
   const cards = [
     {
-      label: "Hands observed",
-      value: count(totals.observed),
-      detail: `${count(totals.complete)} complete · ${count(totals.partial)} partial or selective`,
+      label: "Net winnings",
+      value: financial.net === null ? "—" : signedMoney(financial.net, unit),
+      detail: `${count(financial.reconciled)} of ${count(financial.observed)} reconciled · ${unitText(unit)}`,
+      color: financialColor(financial.net),
     },
     {
-      label: "Net winnings",
-      value: financial.net === null ? "—" : money(financial.net, unit),
-      detail: `${count(financial.reconciled)} reconciled · ${unitText(unit)}`,
-      color: financialColor(financial.net),
+      label: "Hands played",
+      value: count(totals.observed),
+      detail: `${count(totals.complete)} complete · ${count(totals.partial)} partial or selective`,
     },
     {
       label: "BB/100",
       value: financial.bb_count
         ? bb100(report.bb_stakes, String(financial.bb_count))
         : "—",
-      detail: `${count(financial.bb_count)} cash hands with known blinds`,
+      detail: `${handCount(financial.bb_count)} with reconciled net and known blinds`,
     },
     ...frequency.map(([label, key, n, d]) => ({
       label,
@@ -146,7 +178,7 @@ export default async function Overview({
       href:
         url("/statistics", {
           metric: key,
-          tab: key === "wtsd" || key === "wsd" ? "showdown" : "overall",
+          tab: "overall",
         }) + "#statistics-drill",
     })),
   ];
@@ -156,8 +188,11 @@ export default async function Overview({
     noHands && !isFiltered && !options.sessions.length
       ? (await requireIdentity()).id
       : null;
-  const chart = (params: Record<string, string | undefined>) =>
-    url("/", { measurement: measure, period, ...params });
+  const recovery = report.recovery_batch ?? options.batches[0]?.id;
+  const recoveryHref = recovery
+    ? `/import-data?batch=${recovery}`
+    : "/import-data";
+  const chartTotal = report.series.at(-1)?.actual;
   const positions = [...report.positions].sort(
     (a, b) =>
       positionsInOrder.findIndex((p) => p === a.pos) -
@@ -195,9 +230,15 @@ export default async function Overview({
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 min-[1400px]:grid-cols-8">
+          <section
+            aria-label="Performance summary"
+            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
+          >
             {cards.map((card) => (
-              <Card className="min-w-0 space-y-1 p-3" key={card.label}>
+              <Card
+                className={`min-w-0 space-y-1 p-3 ${card.label === "Net winnings" ? "border-primary/30" : ""}`}
+                key={card.label}
+              >
                 <p className="text-xs font-medium text-muted-foreground">
                   {"href" in card ? (
                     <Link
@@ -211,7 +252,7 @@ export default async function Overview({
                   )}
                 </p>
                 <p
-                  className={`text-xl font-semibold tracking-tight tabular-nums ${"color" in card ? (card.color ?? "") : ""}`}
+                  className={`${card.label === "Net winnings" ? "text-2xl" : "text-xl"} font-semibold tracking-tight tabular-nums ${"color" in card ? (card.color ?? "") : ""}`}
                 >
                   {card.value}
                 </p>
@@ -220,16 +261,18 @@ export default async function Overview({
                 </p>
               </Card>
             ))}
-          </div>
-          <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <Card className="min-w-0 space-y-2.5 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold">Cumulative recorded result</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {unitText(unit)} · reconciled hands
-                  </p>
-                </div>
+          </section>
+          <Card className="min-w-0 space-y-2.5 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">Cumulative winnings</h2>
+                <p className="text-xs text-muted-foreground">
+                  {report.plotted
+                    ? `${count(report.plotted)} of ${count(financial.reconciled)} reconciled hands plotted · ${measure === "bb" ? "Big blinds" : unitText(unit)}`
+                    : unitText(unit)}
+                </p>
+              </div>
+              {financial.reconciled > 0 && (
                 <div className="flex gap-1 text-xs">
                   {(
                     [
@@ -237,166 +280,184 @@ export default async function Overview({
                       ["bb", "Big blinds"],
                     ] as const
                   ).map(([value, label]) =>
-                    unit?.startsWith("chips:") && value === "bb" ? null : (
+                    value === "bb" && !financial.bb_count ? null : (
                       <Link
                         key={value}
                         aria-current={measure === value ? "true" : undefined}
                         className={`rounded border border-border px-2 py-1.5 ${measure === value ? "bg-primary/10 text-primary" : ""}`}
-                        href={chart({ measurement: value })}
+                        href={url("/", { measurement: value })}
                       >
                         {label}
                       </Link>
                     ),
                   )}
                 </div>
-              </div>
-              {unit && (
+              )}
+            </div>
+            {unit && report.plotted > 0 ? (
+              <>
                 <PerformanceChart
                   points={report.series}
                   unit={unit}
                   measure={measure}
-                  adjusted={
-                    report.source_ordered
-                      ? financial.adjusted
-                      : financial.dated_adjusted
-                  }
-                  sourceOrdered={report.source_ordered}
-                  split
+                  adjusted={report.plotted_adjusted}
+                  splits={{
+                    showdown: report.plotted_showdown,
+                    nonshowdown: report.plotted_nonshowdown,
+                    unclassified: report.plotted_unclassified,
+                  }}
                 />
-              )}
-              {report.series.length > 0 && (
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  {(["day", "week", "month"] as const).map((p) => (
-                    <Link
-                      key={p}
-                      href={chart({ period: p })}
-                      aria-current={p === period ? "true" : undefined}
-                      className={
-                        p === period
-                          ? "font-semibold text-primary"
-                          : "hover:text-foreground"
-                      }
-                    >
-                      {p === "day"
-                        ? "Daily"
-                        : p === "week"
-                          ? "Weekly"
-                          : "Monthly"}
-                    </Link>
-                  ))}
-                  {financial.adjusted > 0 && (
-                    <span>
-                      {financial.adjusted} covered all-ins · remaining hands use
-                      actual results
-                    </span>
+                <p className="text-xs text-muted-foreground">
+                  {report.source_ordered
+                    ? "Sequence follows the original file. UTC dates are unavailable for some or all plotted hands."
+                    : "Sequence follows recorded UTC times."}{" "}
+                  {report.plotted < financial.reconciled
+                    ? "Hands without a verified order or a known big blind for this view still count in the supported totals above."
+                    : "The graph includes every reconciled result in this view."}
+                  {report.plotted_adjusted > 0 &&
+                    ` The adjustment covers ${count(report.plotted_adjusted)} historical all-ins. Other hands use actual results.`}
+                </p>
+                {measure === "money" &&
+                  chartTotal !== undefined &&
+                  report.plotted < financial.reconciled && (
+                    <p className="text-xs text-muted-foreground">
+                      Plotted net {signedMoney(chartTotal, unit)} · all
+                      reconciled net {signedMoney(financial.net, unit)}
+                    </p>
                   )}
-                </div>
-              )}
-              {report.source_ordered && (
-                <p className="text-xs text-muted-foreground">
-                  Sequence follows the original file. UTC dates are unavailable.
+              </>
+            ) : (
+              <div className="space-y-2 rounded-md border border-dashed border-border p-5">
+                <h3 className="text-sm font-medium">
+                  {financial.reconciled > 0
+                    ? "No verified sequence for this chart"
+                    : financial.core_pending > 0
+                      ? "Winnings calculations are pending"
+                      : "No reconciled winnings yet"}
+                </h3>
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                  {financial.reconciled > 0
+                    ? "The net total above includes supported undated hands. Select a single verified import or switch to money if this view requires known big blinds."
+                    : financial.core_pending > 0
+                      ? `Calculation is pending on ${handCount(financial.core_pending)}. Keep this page open while work finishes.`
+                      : financial.unreconciled > 0
+                        ? `Settlement could not be reconciled for ${count(financial.unreconciled)} of ${count(financial.observed)} hands in this scope. PokerIQ needs a confirmed record of wagers, returns and pot awards to plot winnings.`
+                        : financial.core_failed > 0
+                          ? `${handCount(financial.core_failed)} could not finish calculation. Review the import and recheck calculations.`
+                          : "This scope has no exact financial result to plot. Review the recorded hands and import details."}
                 </p>
-              )}
-              {!report.source_ordered && financial.undated_net > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {financial.undated_net} reconciled undated hands are included
-                  in totals and omitted from the timeline.
-                </p>
-              )}
-            </Card>
-            <Card className="min-w-0 overflow-hidden">
-              <div className="flex items-center justify-between gap-2 p-3.5">
-                <div>
-                  <h2 className="font-semibold">Result by position</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {scope.params.capacity
-                      ? scope.params.capacity + "-max"
-                      : "All table sizes"}{" "}
-                    · {unitText(unit)}
-                  </p>
-                </div>
-                <Link
-                  className={panelLink}
-                  href={url("/statistics", { tab: "position" })}
-                >
-                  Position report
+                {financial.core_pending > 0 && (
+                  <ContinueEvidence batch={scope.params.batch} />
+                )}
+                <Link className={panelLink} href={recoveryHref}>
+                  Review affected import
                 </Link>
               </div>
-              {positions.length ? (
-                <div className="overflow-x-auto">
-                  <table className={tableStyles + " [&_td]:px-2 [&_th]:px-2"}>
-                    <thead>
-                      <tr>
-                        <th>Position</th>
-                        <th>Hands</th>
-                        <th>Net BB</th>
-                        <th>BB/100</th>
-                        <th>VPIP</th>
-                        <th>PFR</th>
-                        <th>3-bet</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {positions.map((row) => {
-                        const net = row.bb_stakes.reduce(
-                          (total, s) =>
-                            addFraction(
-                              total,
-                              fraction(BigInt(s.net), BigInt(s.blind)),
-                            ),
-                          fraction(0n, 1n),
-                        );
-                        return (
-                          <tr key={row.pos}>
-                            <td>
-                              <Link
-                                className={panelLink}
-                                href={url("/statistics", {
-                                  tab: "position",
-                                  position: row.pos,
-                                })}
-                              >
-                                {row.pos === "BTN_SB"
-                                  ? "BTN/SB (HU)"
-                                  : row.pos === "unknown"
-                                    ? "Unknown"
-                                    : row.pos}
-                              </Link>
-                            </td>
-                            <td>{count(row.hands)}</td>
-                            <td>{row.bb_count ? decimal(net) : "—"}</td>
-                            <td>
-                              {row.bb_count
-                                ? decimal(
-                                    fraction(
-                                      net.numerator * 100n,
-                                      net.denominator * BigInt(row.bb_count),
-                                    ),
-                                  )
-                                : "—"}
-                            </td>
-                            <td>{pct(row.vpip_n, row.vpip_d)}</td>
-                            <td>{pct(row.pfr_n, row.pfr_d)}</td>
-                            <td>{pct(row.three_bet_n, row.three_bet_d)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="px-4 pb-4 text-sm text-muted-foreground">
-                  No positional results for this unit.
+            )}
+            {financial.reconciled > 0 &&
+              financial.reconciled < financial.observed && (
+                <p className="text-xs text-muted-foreground">
+                  Winnings exclude{" "}
+                  {handCount(financial.observed - financial.reconciled)}
+                  {" without an exact result. "}
+                  <Link className={panelLink} href={recoveryHref}>
+                    Review affected import
+                  </Link>
                 </p>
               )}
-            </Card>
-          </div>
-          <DataReadiness
-            totals={totals}
-            financial={financial}
-            issues={report.issues}
-            batch={scope.params.batch}
-          />
+          </Card>
+          <Card className="min-w-0 overflow-hidden">
+            <div className="flex items-center justify-between gap-2 p-3.5">
+              <div>
+                <h2 className="font-semibold">Result by position</h2>
+                <p className="text-xs text-muted-foreground">
+                  {scope.params.capacity
+                    ? scope.params.capacity + "-max"
+                    : "All table sizes"}{" "}
+                  · {unitText(unit)}
+                </p>
+              </div>
+              <Link
+                className={panelLink}
+                href={url("/statistics", {
+                  tab: "position",
+                  unit: unit ?? undefined,
+                })}
+              >
+                Position report
+              </Link>
+            </div>
+            {positions.length ? (
+              <div className="overflow-x-auto">
+                <table className={tableStyles + " [&_td]:px-2 [&_th]:px-2"}>
+                  <thead>
+                    <tr>
+                      <th>Position</th>
+                      <th>Hands</th>
+                      <th>Net winnings</th>
+                      <th>Net BB</th>
+                      <th>BB/100</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {positions.map((row) => {
+                      const net = row.bb_stakes.reduce(
+                        (total, s) =>
+                          addFraction(
+                            total,
+                            fraction(BigInt(s.net), BigInt(s.blind)),
+                          ),
+                        fraction(0n, 1n),
+                      );
+                      return (
+                        <tr key={row.pos}>
+                          <td>
+                            <Link
+                              className={panelLink}
+                              href={url("/hand-history", {
+                                position: row.pos,
+                                unit: unit ?? undefined,
+                              })}
+                            >
+                              {row.pos === "BTN_SB"
+                                ? "BTN/SB (HU)"
+                                : row.pos === "unknown"
+                                  ? "Unknown"
+                                  : row.pos}
+                            </Link>
+                          </td>
+                          <td>{count(row.hands)}</td>
+                          <td className={financialColor(row.net)}>
+                            {signedMoney(row.net, unit)}
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {row.reconciled} settled
+                            </span>
+                          </td>
+                          <td className={financialColor(String(net.numerator))}>
+                            {row.bb_count ? signedDecimal(net) : "—"}
+                          </td>
+                          <td>
+                            {row.bb_count
+                              ? signedDecimal(
+                                  fraction(
+                                    net.numerator * 100n,
+                                    net.denominator * BigInt(row.bb_count),
+                                  ),
+                                )
+                              : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="px-4 pb-4 text-sm text-muted-foreground">
+                No positional results for this unit.
+              </p>
+            )}
+          </Card>
           <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Card className="min-w-0 overflow-hidden">
               <div className="flex items-center justify-between gap-2 p-3.5">
@@ -478,6 +539,15 @@ export default async function Overview({
               ))}
             </Card>
           </div>
+          <DataReadiness
+            totals={totals}
+            financial={financial}
+            issues={report.issues}
+            batch={scope.params.batch}
+            showContinuation={
+              financial.reconciled > 0 || !financial.core_pending
+            }
+          />
         </>
       )}
     </div>
