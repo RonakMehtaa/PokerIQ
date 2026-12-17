@@ -45,20 +45,6 @@ function signedMoney(value: string | null, unit: string | null) {
 function signedDecimal(value: ReturnType<typeof fraction>) {
   return (value.numerator > 0n ? "+" : "") + decimal(value);
 }
-function formatFileResult(
-  value: string,
-  unit: string,
-  measure: "money" | "bb",
-) {
-  if (measure === "money") return signedMoney(value, unit);
-  const [whole, decimals = ""] = value.replace(/^-/, "").split(".");
-  const sign = value.startsWith("-") ? -1n : 1n;
-  return (
-    signedDecimal(
-      fraction(sign * BigInt(whole + decimals), 10n ** BigInt(decimals.length)),
-    ) + " BB"
-  );
-}
 const panelLink =
   "text-xs font-medium text-primary underline-offset-4 hover:underline";
 
@@ -210,11 +196,6 @@ export default async function Overview({
     ? `/import-data?batch=${recovery}`
     : "/import-data";
   const chartTotal = report.series.at(-1)?.actual;
-  const fileChart = report.by_file?.length ? report.by_file : null;
-  const fileScale = Math.max(
-    1,
-    ...(fileChart?.map((file) => Math.abs(Number(file.net))) ?? []),
-  );
   const positions = [...report.positions].sort(
     (a, b) =>
       positionsInOrder.findIndex((p) => p === a.pos) -
@@ -298,17 +279,11 @@ export default async function Overview({
           <Card className="min-w-0 space-y-2.5 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="font-semibold">
-                  {fileChart
-                    ? "Winnings by source file"
-                    : "Cumulative winnings"}
-                </h2>
+                <h2 className="font-semibold">Cumulative winnings over time</h2>
                 <p className="text-xs text-muted-foreground">
                   {report.plotted
                     ? `${count(report.plotted)} of ${count(financial.reconciled)} reconciled hands plotted · ${measure === "bb" ? "Big blinds" : unitText(unit)}`
-                    : fileChart
-                      ? `${handCount(fileChart.reduce((total, file) => total + file.hands, 0))} · ${measure === "bb" ? "Big blinds" : unitText(unit)}`
-                      : unitText(unit)}
+                    : unitText(unit)}
                 </p>
               </div>
               {financial.reconciled > 0 && (
@@ -347,11 +322,10 @@ export default async function Overview({
                   }}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {report.source_ordered
-                    ? "Sequence follows the original file. UTC dates are unavailable for some or all plotted hands."
-                    : "Sequence follows recorded UTC times."}{" "}
+                  The chart uses saved hand-history clock times. Other verified
+                  times are shown in UTC.{" "}
                   {report.plotted < financial.reconciled
-                    ? "Hands without a verified order or a known big blind for this view still count in the supported totals above."
+                    ? "Hands without a usable timestamp or a known big blind for this view still count in the totals above."
                     : "The graph includes every reconciled result in this view."}
                   {report.plotted_adjusted > 0 &&
                     ` The adjustment covers ${count(report.plotted_adjusted)} historical all-ins. Other hands use actual results.`}
@@ -365,75 +339,18 @@ export default async function Overview({
                     </p>
                   )}
               </>
-            ) : unit && fileChart ? (
-              <div aria-label="Winnings by source file chart" role="group">
-                <p className="mb-3 text-xs text-muted-foreground">
-                  These files have no verified shared timeline. Each bar shows a
-                  separate net result, with each reconciled hand counted once.
-                </p>
-                <ul className="divide-y divide-border">
-                  {fileChart.map((file) => {
-                    const net = Number(file.net);
-                    const width = (Math.abs(net) / fileScale) * 50;
-                    const name = file.label ?? "No verified source file";
-                    return (
-                      <li
-                        key={file.ord}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 text-xs md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
-                      >
-                        <span className="min-w-0 break-words">
-                          {file.batch_id &&
-                          file.batch_id !== scope.params.batch ? (
-                            <Link
-                              className={panelLink}
-                              href={url("/", {
-                                batch: file.batch_id,
-                                unit,
-                                measurement: measure,
-                              })}
-                            >
-                              {name}
-                            </Link>
-                          ) : (
-                            name
-                          )}
-                          <span className="ml-2 text-muted-foreground">
-                            {handCount(file.hands)}
-                          </span>
-                        </span>
-                        <span
-                          className="relative order-last col-span-2 h-3 rounded bg-background md:order-none md:col-span-1"
-                          aria-hidden="true"
-                        >
-                          <span className="absolute inset-y-0 left-1/2 border-l border-muted-foreground" />
-                          <span
-                            className={`absolute inset-y-0 rounded ${net < 0 ? "bg-destructive" : "bg-primary"}`}
-                            style={{
-                              left: `${net < 0 ? 50 - width : 50}%`,
-                              width: `${width}%`,
-                            }}
-                          />
-                        </span>
-                        <span className="text-right font-semibold tabular-nums">
-                          {formatFileResult(file.net, unit, measure)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
             ) : (
               <div className="space-y-2 rounded-md border border-dashed border-border p-5">
                 <h3 className="text-sm font-medium">
                   {financial.reconciled > 0
-                    ? "No chartable results in this unit"
+                    ? "No results with a usable time in this view"
                     : financial.core_pending > 0
                       ? "Winnings calculations are pending"
                       : "No reconciled winnings yet"}
                 </h3>
                 <p className="max-w-2xl text-sm text-muted-foreground">
                   {financial.reconciled > 0
-                    ? "Choose Money / chips to chart reconciled results with an unknown big blind."
+                    ? "The summary still includes reconciled results without a usable time. Money / chips also supports timestamped hands with an unknown big blind."
                     : financial.core_pending > 0
                       ? `Calculation is pending on ${handCount(financial.core_pending)}. Keep this page open while work finishes.`
                       : financial.unreconciled > 0

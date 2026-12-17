@@ -28,6 +28,20 @@ const compactAxisFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
   notation: "compact",
 });
+// These coordinates encode wall clock components. Format them without a browser timezone shift.
+const clockTick = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+});
+const dateTick = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
 function label(value: string, unit: string, bb: boolean) {
   const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
   const numerator =
@@ -65,16 +79,7 @@ export function PerformanceChart({
       key === "actual" || (key === "adjusted" ? adjusted > 0 : splits[key]),
   );
   const active = series.filter((key) => selected.includes(key));
-  const origin = {
-    label: "Before first plotted hand",
-    hands: 0,
-    actual: "0",
-    adjusted: "0",
-    showdown: "0",
-    nonshowdown: "0",
-    unclassified: "0",
-  };
-  const values = [origin, ...points].map((point) => ({
+  const values = points.map((point) => ({
     ...point,
     ...Object.fromEntries(
       series.map((key) => [
@@ -86,10 +91,12 @@ export function PerformanceChart({
   if (!points.length)
     return (
       <p className="grid min-h-48 place-items-center rounded-md border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-        No dated, reconciled results in this scope. Known undated results are
-        included in the totals above.
+        No reconciled hand in this scope has a usable recorded time.
       </p>
     );
+  const first = points[0].time;
+  const last = points[points.length - 1].time;
+  const tickFormat = last - first < 2 * 86_400 ? clockTick : dateTick;
   return (
     <>
       <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
@@ -140,12 +147,15 @@ export function PerformanceChart({
               strokeDasharray="3 4"
             />
             <XAxis
-              dataKey="hands"
+              dataKey="time"
               type="number"
-              domain={[0, points[points.length - 1].hands]}
-              allowDecimals={false}
+              domain={first === last ? [first - 60, last + 60] : [first, last]}
+              ticks={first === last ? [first] : undefined}
+              tickFormatter={(seconds: number) =>
+                tickFormat.format(seconds * 1_000)
+              }
               label={{
-                value: "Reconciled hands plotted",
+                value: "Recorded time",
                 position: "bottom",
                 offset: 4,
                 fill: "var(--muted-foreground)",
@@ -176,8 +186,8 @@ export function PerformanceChart({
                 return (
                   <div className="rounded border border-border bg-card p-2.5 text-xs shadow-sm">
                     <p className="mb-1 font-medium">
-                      {point.hands.toLocaleString("en-US")} hands ·{" "}
-                      {point.label}
+                      {point.label} · {point.hands.toLocaleString("en-US")}{" "}
+                      hands
                     </p>
                     {active.map((key) => (
                       <p key={key}>
@@ -210,7 +220,7 @@ export function PerformanceChart({
             <thead>
               <tr>
                 <th>Hands plotted</th>
-                <th>Source or UTC time</th>
+                <th>Recorded time</th>
                 {active.map((key) => (
                   <th key={key}>{lines[key][0]}</th>
                 ))}
@@ -218,7 +228,7 @@ export function PerformanceChart({
             </thead>
             <tbody>
               {points.map((point) => (
-                <tr className="border-t border-border" key={point.hands}>
+                <tr className="border-t border-border" key={point.time}>
                   <td className="py-1.5">{point.hands}</td>
                   <td>{point.label}</td>
                   {active.map((key) => (

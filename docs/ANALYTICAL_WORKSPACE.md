@@ -14,7 +14,7 @@ M12.2 introduces a desktop study home and My Statistics. The reporting screens u
 
 Overview prefers imported cash history when no format, source, batch, session, currency or financial unit is explicitly selected and matching imported cash hands are available. Its default date range includes undated hands, and it reads the recorded hero across stakes. Cash and tournament units stay separate. The performance summary identifies the reconciled sample used for net winnings.
 
-The primary chart uses the cumulative count of financially reconciled hands that can be ordered. In a single verified file, the recorded order can include undated hands alongside dated ones. Across unrelated files without chronology, the cumulative chart uses any dated sample. When no common timeline can be plotted, Overview shows net results by verified source file, counting each reconciled hand once. The plotted net and all reconciled net are shown separately when the monetary samples differ. Chart data exposes the exact displayed values behind the plotted line.
+Overview plots cumulative reconciled winnings against the clock times saved in the hand histories. Hands with known clock times can share a timeline across files. The chart preserves their recorded wall time and uses verified UTC when a hand has only a canonical timestamp. Hands without a usable time remain in the summary totals. Chart data lists the original clock used for each plotted point and its cumulative result.
 
 When a result is missing, the page identifies pending calculations or unreconciled settlement from the existing evidence and links directly to the relevant import where available. Use **Review affected import → Preview affected records** to inspect potential revisions from saved originals. Same-file upload alone cannot repair an unsupported parser variant. Recovery requires verified source semantics and an approved preview. Keep the page open when resuming calculations. [Overview screenshots](product-audit/m12-2-1/README.md)
 
@@ -27,7 +27,7 @@ When a result is missing, the page identifies pending calculations or unreconcil
 5. Select a statistic and choose **Eligible**, **Successful**, **Non-success**, or **Excluded** where applicable. Each row can open in the existing replayer. **Return to report** restores the filters and selected evidence bucket.
 6. Expand **Data readiness** to check complete, partial, reconciled, ready, pending and undated counts. **Continue calculations** runs bounded requests as long as the page stays open. A selected import uses its own checkpoint. The unscoped action advances account-wide core and advanced evidence. Import Data still handles recovery and reprocessing.
 
-All dates includes undated hands. The cumulative chart normally orders by UTC. A verified single-file sample can use the retained record sequence when some or all hands have no UTC timestamp. Across unrelated or unverified undated samples, the totals remain available and the timeline omits those hands. Both a zero observed frequency and an unavailable rate have explicit display states. Small samples remain descriptive.
+All dates includes hands without a verified UTC timestamp. Calendar filters use the saved import clock when verified UTC is unavailable. The No verified UTC time filter selects hands whose absolute time is still unknown. A recorded clock can still place those hands on the Overview chart. Both a zero observed frequency and an unavailable rate have explicit display states. Small samples remain descriptive.
 
 ## Verification
 

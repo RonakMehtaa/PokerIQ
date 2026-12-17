@@ -1,6 +1,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(64);
+select plan(68);
+select is(public.poker_recorded_clock('2026/01/14 19:00:00'),timestamp '2026-01-14 19:00:00','Export clock works without a timezone');
+select is(public.poker_recorded_clock('2026/01/14 19:00:00 -0500'),timestamp '2026-01-14 19:00:00','Explicit offset does not shift the recorded clock');
+select is(public.poker_recorded_clock('2026/02/30 19:00:00'),null,'Invalid export date stays unknown');
+select is(public.poker_recorded_clock('2026/01/14 24:00:00'),null,'Invalid export time stays unknown');
 insert into auth.users(id,email) values
 ('71000000-0000-4000-8000-000000000001','stats-owner@example.test'),
 ('71000000-0000-4000-8000-000000000002','stats-other@example.test');

@@ -10,6 +10,7 @@ export type Rates = {
 export type BlindResult = { blind: string; net: string };
 export type CurvePoint = {
   label: string;
+  time: number;
   hands: number;
   actual: string;
   adjusted: string;
@@ -72,18 +73,10 @@ export type AnalyticalOverview = {
   default_cash: boolean;
   recovery_batch: string | null;
   excluded_incomplete: number;
-  by_file: {
-    batch_id: string | null;
-    label: string | null;
-    hands: number;
-    net: string;
-    ord: number;
-  }[];
   plotted: number;
   plotted_adjusted: number;
   plotted_showdown: boolean;
   plotted_nonshowdown: boolean;
   plotted_unclassified: boolean;
-  source_ordered: boolean;
   issues: number;
 };

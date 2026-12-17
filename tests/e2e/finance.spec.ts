@@ -138,7 +138,7 @@ test("keeps completed cash sessions, selective hands and online winnings separat
       await expect(
         page
           .getByRole("group", { name: "Cumulative winnings chart" })
-          .locator("path.recharts-line-curve"),
+          .locator(".recharts-line-dot"),
       ).toBeVisible();
       await expect(
         page.getByText("Synthetic data", { exact: true }),

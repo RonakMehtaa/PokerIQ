@@ -73,7 +73,7 @@ export function ScopeControls({
   const chips = [
     ...(defaultLabel ? [defaultLabel] : []),
     params.undated
-      ? "Undated only"
+      ? "No verified UTC time"
       : params.from || params.to
         ? `${params.from ?? "Any start"} – ${params.to ?? "Present"} UTC`
         : "All dates",
@@ -200,7 +200,7 @@ export function ScopeControls({
           {select(
             "undated",
             "Dates",
-            [["true", "Undated only"]],
+            [["true", "No verified UTC time"]],
             "All available dates",
           )}
           {input("from", "From (UTC)", "date")}

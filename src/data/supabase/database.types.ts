@@ -3993,6 +3993,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      poker_recorded_clock: { Args: { p_source: string }; Returns: string };
       poker_workspace_overview: {
         Args: { p_filters: Json; p_measure: string };
         Returns: Json;

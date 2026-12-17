@@ -871,7 +871,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     });
     await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
     await expect(
-      page.getByText("30 of 30 reconciled hands plotted"),
+      page.getByText("29 of 30 reconciled hands plotted"),
     ).toBeVisible();
     await expect(
       page.getByText(/Excluded from analysis · 2 hands/),
@@ -881,7 +881,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     );
     await page.getByText("Chart data", { exact: true }).click();
     await expect(
-      page.getByRole("row", { name: /^30 .*−31.40 USD/ }),
+      page.getByRole("row", { name: /^29 .*−34.60 USD/ }),
     ).toBeVisible();
     await page.getByText("Chart data", { exact: true }).click();
     await expect(
@@ -902,7 +902,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     ]) {
       await page.setViewportSize({ width, height });
       await expect(
-        page.getByRole("heading", { name: "Cumulative winnings" }),
+        page.getByRole("heading", { name: "Cumulative winnings over time" }),
       ).toBeVisible();
       const bounds = (await chart.boundingBox())!;
       expect(bounds.y + bounds.height).toBeLessThan(height);
@@ -983,7 +983,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
 
     await page.goto("/?" + scope + "&undated=true");
     await expect(
-      page.getByText(/Sequence follows the original file/),
+      page.getByText(/The chart uses saved hand-history clock times/),
     ).toBeVisible();
     await expect(
       page
@@ -1038,7 +1038,7 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(
       page.getByText("Hands played", { exact: true }).locator(".."),
-    ).toContainText("6");
+    ).toContainText("7");
     await page
       .getByRole("navigation", { name: "Workspace navigation" })
       .getByRole("link", { name: "My Statistics" })
@@ -1052,17 +1052,17 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       await expect(page).toHaveURL(new RegExp(part));
     await expect(
       page.getByRole("region", { name: "Statistics coverage" }),
-    ).toContainText("6 observed hands");
+    ).toContainText("7 observed hands");
     await page.getByRole("link", { name: "VPIP", exact: true }).click();
     await expect(
-      page.getByText("6 matching opportunities in scope."),
+      page.getByText("7 matching opportunities in scope."),
     ).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test("displays honest winnings coverage for unresolved and unrelated undated imports", async ({
+test("charts recorded time across files and excludes incomplete imports", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -1077,9 +1077,12 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
       copies = 1,
       gap = false,
       dated = false,
+      clock = "19:00:00",
     ) => {
       const records = Array.from({ length: copies }, () => {
-        const record = acceptanceHistory(randomUUID()).split("\n\n")[0];
+        const record = acceptanceHistory(randomUUID())
+          .split("\n\n")[0]
+          .replace("19:00:00", clock);
         if (dated) return record.replace("\n", " UTC\n");
         return gap
           ? record.replace(
@@ -1130,7 +1133,7 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
     const chart = page.getByRole("group", {
       name: "Cumulative winnings chart",
     });
-    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await expect(chart.locator(".recharts-line-dot")).toBeVisible();
     await expect(
       page.getByText("38 of 38 reconciled hands plotted"),
     ).toBeVisible();
@@ -1152,30 +1155,48 @@ test("displays honest winnings coverage for unresolved and unrelated undated imp
       page.getByText("Imported cash games", { exact: true }),
     ).toBeVisible();
     await expect(net).toContainText("+121.60 USD");
-    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
-    const second = await importHands("second-undated.txt");
+    await expect(chart.locator(".recharts-line-dot")).toBeVisible();
+    const second = await importHands(
+      "second-undated.txt",
+      1,
+      false,
+      false,
+      "18:00:00",
+    );
     await page.goto("/");
     await expect(net).toContainText("+124.80 USD");
-    const byFile = page.getByRole("group", {
-      name: "Winnings by source file chart",
+    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
+    await expect(
+      chart.getByText("Recorded time", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("39 of 39 reconciled hands plotted"),
+    ).toBeVisible();
+    await page.getByText("Chart data", { exact: true }).click();
+    const earlier = page.getByRole("row", {
+      name: /^1 2026-01-14 18:00:00 3.20 USD/,
     });
-    await expect(byFile).toContainText("first-undated.txt");
-    await expect(byFile).toContainText("+121.60 USD");
-    await expect(byFile).toContainText("second-undated.txt");
-    await expect(byFile).toContainText("+3.20 USD");
-    await expect(chart).toHaveCount(0);
+    const later = page.getByRole("row", {
+      name: /^39 2026-01-14 19:00:00 124.80 USD/,
+    });
+    await expect(earlier).toBeVisible();
+    await expect(later).toBeVisible();
+    expect((await earlier.boundingBox())!.y).toBeLessThan(
+      (await later.boundingBox())!.y,
+    );
     await page.goto("/?scope=1&batch=" + second);
     await expect(net).toContainText("+3.20 USD");
-    await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
-    await importHands("third-dated.txt", 1, false, true);
+    await expect(chart.locator(".recharts-line-dot")).toBeVisible();
+    await importHands("third-dated.txt", 1, false, true, "20:00:00");
     await page.goto("/");
     await expect(net).toContainText("+128.00 USD");
     await expect(chart.locator("path.recharts-line-curve")).toBeVisible();
     await expect(
-      page.getByText("1 of 40 reconciled hands plotted"),
+      page.getByText("40 of 40 reconciled hands plotted"),
     ).toBeVisible();
+    await page.getByText("Chart data", { exact: true }).click();
     await expect(
-      page.getByText("Plotted net +3.20 USD · all reconciled net +128.00 USD"),
+      page.getByRole("row", { name: /^40 2026-01-14 20:00:00 128.00 USD/ }),
     ).toBeVisible();
   } finally {
     await context.close();
