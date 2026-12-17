@@ -49,7 +49,7 @@ test("desktop navigation collapses and theme persists on reload", async ({
   ).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("link", { name: "Leak Analysis" }).click();
   await expect(
-    page.getByRole("heading", { name: "Study Diagnostics", level: 1 }),
+    page.getByRole("heading", { name: "Leak Analysis", level: 1 }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Expand sidebar" }),
