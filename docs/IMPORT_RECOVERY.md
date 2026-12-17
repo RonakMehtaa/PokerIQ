@@ -38,6 +38,12 @@ The original 38-record mixed dataset uses five supported scenarios plus two trun
 
 The same synthetic file imported with parser 1.0.0 produced 32 complete, 3 partial and 3 rejected, with 32 reconciled results and cash net USD −37.80. Its rates were VPIP 27/35, PFR 21/35, 3-bet 8/8, WTSD 10/16 and W$SD 10/10. Parser 1.1.0 raised these sample counts by accepting the missing timestamp and separating timezone coverage from hand completeness. The test of a genuine 1.0.0 local import with an offset-free timestamp saved a partial hand. Rechecking the legacy batch generated evidence. The 1.1.0 preview and save then created one complete revision with net +320 USD cents, retained both immutable revisions, regenerated core and advanced evidence, and kept the hand undated. The acceptance set and the legacy test do not establish that the production source has the same cause or grammar.
 
+## PokerCraft cash export support in parser 1.2.0
+
+The parser recognizes cash stakes with a parenthesized ante attached to the big blind. The extended cash summary supplies gross pot and rake. The jackpot deduction is recorded as a fee, and the existing ledger checks that payouts plus deductions conserve the pot. Nonzero Bingo, Fortune or Tax still require supported settlement semantics. The parser keeps local timestamps undated unless the file includes an offset or the owner supplies one during recovery.
+
+Existing partial records can be previewed with the new parser using their saved originals. The same ledger and approval requirements apply. Duplicate standard blinds, unverified missed-blind semantics and unsupported runouts can still require review.
+
 ## Recovery on an existing account
 
 1. Open **Import Data → Import history → Details** for the original batch.

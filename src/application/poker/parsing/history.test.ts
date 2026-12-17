@@ -31,6 +31,39 @@ function valid(text: string) {
 }
 
 describe("PokerCraft synthetic regressions", () => {
+  it("reconciles an undated cash hand with a parenthesized ante and jackpot deduction", () => {
+    const text = fixture("six-max")
+      .replace(
+        "$1.00) - 2026/01/14 19:00:00 -0500",
+        "$1.00($0.05)) - 2026/01/14 19:00:00",
+      )
+      .replace(
+        "Maple: posts small blind",
+        [
+          ...["Cedar", "Maple", "Birch", "Ash", "Willow", "Fir"].map(
+            (alias) => `${alias}: posts the ante $0.05`,
+          ),
+          "Maple: posts small blind",
+        ].join("\n"),
+      )
+      .replace("Cedar collected $6.20", "Cedar collected $6.50")
+      .replace(
+        "Total pot $6.50 | Rake $0.25 | Fees $0.05",
+        "Total pot $6.80 | Rake $0.25 | Jackpot $0.05 | Bingo $0.00 | Fortune $0.00 | Tax $0.00",
+      );
+    const record = parse(text);
+    expect(record.status).toBe("valid");
+    expect(record.diagnostics.map((issue) => issue.code)).toEqual([
+      "unknown_timezone",
+    ]);
+    expect(record.hand).toMatchObject({ ante: 5n, occurredAt: null });
+    expect(record.hand?.pots[0]).toMatchObject({ gross: 680n, fees: 5n });
+    expect(record.ledger?.net?.get(1)).toBe(345n);
+    const unsupported = parse(text.replace("Bingo $0.00", "Bingo $0.01"));
+    expect(unsupported.status).toBe("partial");
+    expect(unsupported.ledger?.net).toBeNull();
+  });
+
   it("preserves six-max metadata, unknown hole cards, exact contributions and a flop return", () => {
     const { hand, ledger, metadata } = valid(fixture("six-max"));
     expect(metadata.table).toBe("Érable");

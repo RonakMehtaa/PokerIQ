@@ -16,7 +16,7 @@ const cards = (value: string) => value.trim().split(/ +/);
 
 export const pokerCraftAdapter: HandHistoryAdapter = {
   name: "pokercraft-nlhe",
-  version: "1.1.0",
+  version: "1.2.0",
   identifies: (line) => /^Poker Hand #/.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
@@ -35,7 +35,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         "Expected a PokerCraft No-Limit Hold’em hand.",
       );
     const meta =
-      /^(?:(Tournament #[\w-]+), .*?\s)?Hold'em No Limit \(([^()]*)\)(?: -\s*(.*))?$/.exec(
+      /^(?:(Tournament #[\w-]+), .*?\s)?Hold'em No Limit \(([^()]*(?:\([^()]+\))?)\)(?: -\s*(.*))?$/.exec(
         description,
       );
     if (!meta)
@@ -46,7 +46,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
       );
     const [, tournament, level, timestamp] = meta;
     const stakes =
-      /^(?:Level [\w-]+ - )?(\S+)\s*\/\s*(\S+?)(?:\s+ante\s+(\S+))?(?:\s+([A-Z]{3}))?$/.exec(
+      /^(?:Level [\w-]+ - )?([^()\s]+)\s*\/\s*([^()\s]+)(?:\(([^()\s]+)\)|\s+ante\s+([^()\s]+))?(?:\s+([A-Z]{3}))?$/.exec(
         level,
       );
     if (!stakes)
@@ -55,7 +55,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         "invalid_stakes",
         "Expected small and big blinds in the header.",
       );
-    const [, sb, bb, ante, currency] = stakes;
+    const [, sb, bb, inlineAnte, writtenAnte, currency] = stakes;
     const draft = new Draft(record, "pokercraft", id);
     if (tournament) {
       draft.tournamentId = tournament.slice("Tournament #".length);
@@ -79,7 +79,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
     if (draft.unit) {
       draft.smallBlind = draft.amount(sb, header);
       draft.bigBlind = draft.amount(bb, header);
-      draft.ante = draft.amount(ante, header);
+      draft.ante = draft.amount(inlineAnte ?? writtenAnte, header);
     }
     draft.time(timestamp, header);
 
@@ -109,6 +109,12 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         );
       const total =
         /^Total pot (\S+)(?: \| Rake (\S+))?(?: \| Fees? (\S+))?$/.exec(text);
+      const cashTotal = !tournament
+        ? /^Total pot (\S+) \| Rake (\S+) \| Jackpot (\S+) \| Bingo (\S+) \| Fortune (\S+) \| Tax (\S+)$/.exec(
+            text,
+          )
+        : null;
+      const settlementTotal = cashTotal ?? total;
       const summaryBoard =
         /^(?:(FIRST|SECOND|THIRD) )?Board \[([^\]]+)\]$/.exec(text);
       if (table) {
@@ -204,16 +210,25 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
             draft.amount(amount, line),
             line,
           );
-      } else if (total) {
+      } else if (settlementTotal) {
         if (draft.settlement.total !== null)
           draft.issue(
             line,
             "duplicate_total",
             "Gross pot appears more than once.",
           );
-        draft.settlement.total = draft.amount(total[1], line);
-        draft.settlement.rake = draft.amount(total[2], line);
-        draft.settlement.fees = draft.amount(total[3], line);
+        const [, gross, rake, fees, ...other] = settlementTotal;
+        draft.settlement.total = draft.amount(gross, line);
+        draft.settlement.rake = draft.amount(rake, line);
+        if (
+          cashTotal &&
+          other.some((amount) => draft.amount(amount, line) !== 0n)
+        )
+          draft.gap(
+            line,
+            "Nonzero Bingo, Fortune or Tax requires supported settlement semantics.",
+          );
+        else draft.settlement.fees = draft.amount(fees, line);
       } else if (summaryBoard && draft.summary) {
         draft.summaryBoard(
           cards(summaryBoard[2]),
