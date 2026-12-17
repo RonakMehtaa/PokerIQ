@@ -1,6 +1,6 @@
 # Study Diagnostics
 
-Open **Study Diagnostics** to compare two completed NLHE cash samples. Start with consecutive UTC periods or use the shared Advanced Analysis filters to select sessions, stakes, formats, positions, pot types, or stack buckets. A user-supplied reference rate is descriptive and has no reference sample uncertainty. A rate's denominator is its recorded opportunities. Selected hand counts, resolved evidence coverage, exclusions, and unresolved processing appear separately.
+In **Leak Analysis**, select **Compare historical samples** to open Study Diagnostics. See the [historical review guide](product-audit/m12-4/README.md) for the default workflow. Use **Study Diagnostics** to compare two completed NLHE cash samples. Start with consecutive UTC periods or use the shared Advanced Analysis filters to select sessions, stakes, formats, positions, pot types, or stack buckets. A user-supplied reference rate is descriptive and has no reference sample uncertainty. A rate's denominator is its recorded opportunities. Selected hand counts, resolved evidence coverage, exclusions, and unresolved processing appear separately.
 
 ## Statistical method
 

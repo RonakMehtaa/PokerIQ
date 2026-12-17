@@ -3968,6 +3968,19 @@ export type Database = {
       };
       retry_import_evidence: { Args: { p_batch: string }; Returns: undefined };
       group_imported_hands: { Args: { p_batch: string }; Returns: string[] };
+      historical_study_queue: {
+        Args: {
+          p_bucket: string;
+          p_filters: Json;
+          p_limit: number;
+          p_metric: string;
+          p_offset: number;
+          p_review: string;
+          p_sort: string;
+          p_version: string;
+        };
+        Returns: Json;
+      };
       import_all_in_pending: {
         Args: {
           p_batch: string;

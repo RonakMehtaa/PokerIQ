@@ -4,6 +4,11 @@ export const replayPath = "/hand-replayer";
 export const queuePageSize = 24;
 const allowed = new Set([
   "queue",
+  "finding",
+  "studySort",
+  "studyReview",
+  "studyOpener",
+  "studyPage",
   "scope",
   "tab",
   "cell",

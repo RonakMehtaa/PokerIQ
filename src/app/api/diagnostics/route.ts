@@ -4,7 +4,9 @@ import {
   relatedReport,
 } from "@/application/poker/diagnostics/model";
 import { boundedBytes, responseJson } from "@/application/poker/imports/http";
-import { ImportError } from "@/application/poker/imports/model";
+import { historicalQueue } from "@/data/supabase/historical-study";
+import { savedTopic } from "@/application/poker/diagnostics/opportunities";
+import { ImportError, isUuid } from "@/application/poker/imports/model";
 import { metrics, type Metric } from "@/application/poker/analysis/model";
 import { readDrill } from "@/application/poker/analysis/report";
 import { diagnosticFingerprint } from "@/data/supabase/diagnostics-repository";
@@ -12,7 +14,7 @@ import { diagnosticFingerprint } from "@/data/supabase/diagnostics-repository";
 export const maxDuration = 30;
 export async function POST(request: Request) {
   try {
-    const { repository, analysis } = await diagnosticStudy(
+    const { repository, analysis, db } = await diagnosticStudy(
       request.method,
       request.headers.get("origin"),
     );
@@ -27,6 +29,33 @@ export async function POST(request: Request) {
     );
     if (!body || typeof body !== "object" || Array.isArray(body))
       return responseJson({ message: "Invalid diagnostic request." }, 400);
+    if (body.action === "save_opportunity") {
+      const topic = savedTopic(body.config);
+      if (!topic)
+        return responseJson({ message: "Choose a valid study topic." }, 400);
+      const current = await historicalQueue(
+        db,
+        topic.scope,
+        topic.finding,
+        0,
+        0,
+      );
+      if (!current.total)
+        return responseJson(
+          { message: "There are no matching historical hands to save." },
+          400,
+        );
+      return responseJson(
+        await repository.saveOpportunity(topic, current.fingerprint),
+      );
+    }
+    if (body.action === "attach_opportunity") {
+      if (!isUuid(body.id) || !isUuid(body.hand))
+        return responseJson({ message: "Choose a study topic and hand." }, 400);
+      return responseJson(
+        await repository.attachOpportunity(body.id, body.hand),
+      );
+    }
     if (body.action === "run") {
       const config = validateDiagnostic(body.config);
       const [snapshot, finances] = await Promise.all([

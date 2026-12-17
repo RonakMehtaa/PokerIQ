@@ -28,7 +28,7 @@
 | M12.2 | Desktop Overview and My Statistics | Shared analytical scope, cumulative results, evidence-linked statistics, and local desktop performance measurements. [Desktop analytical workspace](ANALYTICAL_WORKSPACE.md) |
 | M12.2.1 | Overview winnings and recovery | Hand-count graph, reconciled positional cash totals, and a direct import recovery path. PokerCraft settlement recovery remains dependent on the affected source syntax. [Overview verification](product-audit/m12-2-1/README.md) |
 | M12.3 | My Statistics usability and analytical value | Summary, grouped preflop and street-specific analysis, weighted position reports, showdown coverage, and starting-hand evidence. [My Statistics audit](product-audit/m12-3/README.md) |
-| M12.4 | Actionable historical Leak Analysis | Lead with evidence-backed review questions, disclose uncertainty and comparison baselines, and support replay. Begins after review of M12.3. |
+| M12.4 | Actionable historical Leak Analysis | Evidence-backed review questions, calculation coverage, scoped supporting hands and a saved study queue. [Leak Analysis audit](product-audit/m12-4/README.md) |
 | M12.5 | Historical Player Profiles | Prioritize completed-hand context, reliable opportunities, and transparent source identity. |
 | M12.6 | Hand History and integrated replay | Make it easier to resurface exact historical decisions and return to their analytical contexts. |
 | M12.7 | Session analysis | Review results and decisions within and across sessions with existing coverage and financial rules. |

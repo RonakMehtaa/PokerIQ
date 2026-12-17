@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { savedTopic } from "@/application/poker/diagnostics/opportunities";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { inputClass } from "@/components/study/shared";
@@ -300,7 +301,11 @@ export function StudyLibrary({ study }: { study: Study }) {
             </select>
           </label>
           {study.reviews
-            .filter((r) => status === "all" || r.status === status)
+            .filter(
+              (r) =>
+                !savedTopic(r.configuration) &&
+                (status === "all" || r.status === status),
+            )
             .map((r) => {
               let url: string | undefined;
               try {

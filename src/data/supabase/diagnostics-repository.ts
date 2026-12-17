@@ -18,6 +18,12 @@ import {
   type StudyReview,
 } from "@/application/poker/diagnostics/model";
 import type { SessionReport } from "@/application/poker/finance/report";
+import {
+  opportunityVersion,
+  savedTopic,
+  topics,
+  type topicConfig,
+} from "@/application/poker/diagnostics/opportunities";
 import { AnalysisRepository } from "./analysis-repository";
 import { jsonEvidence, type PokerClient } from "./hand-repository";
 
@@ -166,6 +172,83 @@ export class DiagnosticsRepository {
       attachments: attached,
     };
   }
+  async saveOpportunity(
+    config: ReturnType<typeof topicConfig>,
+    fingerprint: string,
+  ) {
+    const table = this.db.from("study_diagnostic_reviews");
+    const find = () =>
+      this.db
+        .from("study_diagnostic_reviews")
+        .select("id,collection_id")
+        .eq("owner_id", this.owner)
+        .eq("definition_version", opportunityVersion)
+        .eq("configuration", JSON.stringify(config))
+        .maybeSingle();
+    let match = await find();
+    limit(match.error);
+    if (!match.data) {
+      const added = await table.insert({
+        metric: topics[config.finding].metric,
+        definition_version: opportunityVersion,
+        configuration: jsonEvidence(config)!,
+        basis_fingerprint: fingerprint,
+      });
+      if (added.error?.code !== "23505") limit(added.error);
+      match = await find();
+      limit(match.error);
+    }
+    if (!match.data) throw new Error("The study topic could not be saved.");
+    return match.data;
+  }
+
+  async attachOpportunity(id: string, hand: string) {
+    const lookup = await this.db
+      .from("study_diagnostic_reviews")
+      .select("id,collection_id,configuration")
+      .eq("id", id)
+      .eq("owner_id", this.owner)
+      .eq("definition_version", opportunityVersion)
+      .maybeSingle();
+    limit(lookup.error);
+    if (!lookup.data)
+      throw new ImportError(
+        404,
+        "study_review",
+        "The study topic was not found.",
+      );
+    let collection = lookup.data.collection_id;
+    if (!collection) {
+      const topic = savedTopic(lookup.data.configuration);
+      const name = `${topic ? topics[topic.finding].title : "Historical study"} · ${id.slice(0, 8)}`;
+      const newCollection = await this.db
+        .from("study_collections")
+        .insert({ name, category: "Historical study" })
+        .select("id")
+        .maybeSingle();
+      if (newCollection.error?.code !== "23505") limit(newCollection.error);
+      const existing =
+        newCollection.data ??
+        (
+          await this.db
+            .from("study_collections")
+            .select("id")
+            .eq("owner_id", this.owner)
+            .eq("name", name)
+            .maybeSingle()
+        ).data;
+      if (!existing) throw new Error("The collection could not be found.");
+      collection = existing.id;
+      const linked = await this.db
+        .from("study_diagnostic_reviews")
+        .update({ collection_id: collection })
+        .eq("owner_id", this.owner)
+        .eq("id", id);
+      limit(linked.error);
+    }
+    return this.write({ action: "attach", hand, collection });
+  }
+
   async write(body: Record<string, unknown>) {
     if (body.action === "save" || body.action === "report") {
       const config = validateDiagnostic(body.config),

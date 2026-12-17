@@ -1,5 +1,10 @@
 import "server-only";
 import {
+  isTopic,
+  topicUrl,
+} from "@/application/poker/diagnostics/opportunities";
+import { historicalQueue } from "@/data/supabase/historical-study";
+import {
   decodeDiagnostic,
   diagnosticUrl,
   relatedReport,
@@ -59,6 +64,11 @@ export async function reviewQueue(
 ): Promise<Queue> {
   const { db, repo, owner } = await library();
   const f = replayParams(query);
+  if (f.queue === "historical-study") {
+    return isTopic(f.finding)
+      ? historicalQueue(db, f, f.finding, offset, limit)
+      : { total: 0, reviewed: 0, rows: [] };
+  }
   if (f.queue === "diagnostic") {
     if (!Object.hasOwn(analysisMetrics, f.metric ?? ""))
       return { total: 0, reviewed: 0, rows: [] };
@@ -181,6 +191,17 @@ export function originLink(query: Query) {
     origin: undefined,
     target: undefined,
   };
+  if (f.queue === "historical-study")
+    return isTopic(f.finding)
+      ? topicUrl(f, f.finding, {
+          bucket: f.bucket,
+          studySort: f.studySort,
+          studyReview: f.studyReview,
+          studyPage: f.studyPage,
+          studyOpener: f.studyOpener,
+          hands: "1",
+        }) + "#supporting-hands"
+      : "/leak-analysis";
   if (f.queue === "diagnostic") {
     try {
       const key = Object.hasOwn(analysisMetrics, f.metric ?? "")

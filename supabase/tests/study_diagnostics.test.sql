@@ -57,8 +57,25 @@ select is((select notes from public.study_diagnostic_reviews),'Review the sample
 insert into public.study_collection_hands(collection_id,hand_id) select c.id,d.hand from public.study_collections c cross join diagnosed d where d.i=1;
 select is(public.archive_snapshot(false)#>>'{study_diagnostic_reviews,0,notes}','Review the sample','archive includes user-controlled review notes');
 select is(jsonb_array_length(public.archive_snapshot(false)->'study_collection_hands'),1,'archive includes collection hand links');
+create function pg_temp.historical(p_bucket text default 'denominator',p_scope jsonb default '{"sample":"descriptive"}',
+ p_sort text default 'recent',p_review text default 'all',p_limit integer default 12) returns jsonb language sql as $$
+ select public.historical_study_queue('core-nlhe-1',p_scope,'vpip',p_bucket,p_sort,p_review,0,p_limit)
+$$;
+create temp table historical_before as select pg_temp.historical() data;
+select is((select data->>'total' from historical_before),'3','historical queue counts distinct completed hands');
+select is(pg_temp.historical('misses')->>'total','1','eligible misses are retained');
+select is(pg_temp.historical('numerator')->>'total','2','eligible successes are retained');
+select is(jsonb_array_length((select data->'financial' from historical_before)),2,'financial coverage separates currencies');
+select is(pg_temp.historical(p_scope=>'{"sample":"descriptive","scopeUnit":"USD:2"}',p_sort=>'wins')#>>'{rows,0,net}','300','financial sorting uses exact net values');
+select is(pg_temp.historical(p_scope=>'{"sample":"descriptive","capacity":"6"}')->>'total','0','table capacity scopes decisions');
+select is(pg_temp.historical(p_limit=>1)->>'fingerprint',(select data->>'fingerprint' from historical_before),'pagination preserves evidence identity');
+insert into public.hand_study_reviews(hand_id,revision_id) select hand,rev from diagnosed where i=1;
+select is(pg_temp.historical(p_review=>'reviewed')->>'reviewed','1','reviewed filters use the active revision');
+select is(pg_temp.historical(p_review=>'remaining')->>'total','2','remaining is the unreviewed count');
+select is(pg_temp.historical()->>'fingerprint',(select data->>'fingerprint' from historical_before),'marking reviewed does not stale the evidence');
 create temp table private_keys as select c.id collection,d.hand from public.study_collections c cross join diagnosed d where d.i=1;
 select set_config('request.jwt.claim.sub','a9100000-0000-4000-8000-000000000002',true);
+select is(pg_temp.historical(p_scope=>'{"player":"all","sample":"descriptive"}')->>'total','0','foreign queue evidence remains tenant isolated');
 select is((select count(*) from public.study_collections),0::bigint,'RLS hides another owner’s collections');
 select is((select count(*) from public.study_diagnostic_reviews),0::bigint,'RLS hides another owner’s review notes');
 select is((select count(*) from public.study_collection_hands),0::bigint,'RLS hides another owner’s hand links');
@@ -70,6 +87,8 @@ insert into public.hand_revisions(id,hand_id,namespace,mode,revision_no,previous
  select 'a9130000-0000-4000-8000-000000000001',hand,'manual','cash',2,rev,'complete','manual',2,'CAD',2 from diagnosed where i=1;
 update public.hand_revisions set sealed=true where id='a9130000-0000-4000-8000-000000000001';
 update public.hands set active_revision_id='a9130000-0000-4000-8000-000000000001' where id=(select hand from diagnosed where i=1);
+select isnt(pg_temp.historical()->>'fingerprint',(select data->>'fingerprint' from historical_before),'off-page revised evidence stales saved topics');
+select is(pg_temp.historical()->>'reviewed','0','a new active revision needs its own review');
 select is(public.study_diagnostics(pg_temp.sample(),null,array['vpip'])#>>'{rates,0,value,d}','2','correction excludes old active evidence');
 select is(public.study_diagnostics(pg_temp.sample(),null,'{}')#>>'{library_quality,superseded_evidence}','1','stale evidence is disclosed as superseded');
 select public.delete_hand_library_hand(hand,rev) from diagnosed where i=2;
