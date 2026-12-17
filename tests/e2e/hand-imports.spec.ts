@@ -574,6 +574,28 @@ test("ZIP imports preserve shared hands and reset only the confirmed owner", asy
         counts: Record<string, number>;
       };
     expect((await overview()).counts["Imported hands"]).toBe(1);
+    await remove("imported", null);
+    expect((await overview()).counts["Imported hands"]).toBe(0);
+    expect((await overview()).counts["Original artifacts"]).toBe(1);
+    const restored = await start(workspace.request, shared);
+    await upload(workspace.request, restored, shared);
+    expect(
+      (await complete(workspace.request, restored)).files[0],
+    ).toMatchObject({
+      duplicateFile: true,
+      counts: { accepted: 1, duplicate: 0 },
+    });
+    expect((await overview()).counts["Imported hands"]).toBe(1);
+    expect((await overview()).counts["Original artifacts"]).toBe(1);
+    const existing = await start(workspace.request, shared);
+    await upload(workspace.request, existing, shared);
+    expect(
+      (await complete(workspace.request, existing)).files[0].counts,
+    ).toMatchObject({
+      accepted: 0,
+      duplicate: 1,
+    });
+    expect((await overview()).counts["Imported hands"]).toBe(1);
     await remove("reset", null);
     const empty = await overview();
     expect(empty.counts["Imported hands"]).toBe(0);
@@ -683,7 +705,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
       .getByRole("button", { name: "Preview affected records" })
       .click();
     await expect(recovery).toContainText("0 safe updates");
-    await expect(recovery).toContainText("1.2.0 → 1.2.0");
+    await expect(recovery).toContainText("1.3.0 → 1.3.0");
     const drill = results.getByRole("link", { name: "VPIP", exact: true });
     const drillPage = await context.newPage();
     const scoped = await drill.getAttribute("href");

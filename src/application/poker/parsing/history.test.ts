@@ -31,6 +31,48 @@ function valid(text: string) {
 }
 
 describe("PokerCraft synthetic regressions", () => {
+  it("records a preflop all-in reveal without moving the betting ledger to showdown", () => {
+    const { hand, ledger } =
+      valid(`Poker Hand #SYN-early-reveal: Hold'em No Limit ($0.50/$1.00) - 2026/01/01 00:00:00 UTC
+Table 'Practice' 3-max Seat #3 is the button
+Seat 1: Iris ($10.00 in chips)
+Seat 2: Rowan ($10.00 in chips)
+Seat 3: Linden ($10.00 in chips)
+Iris: posts small blind $0.50
+Rowan: posts big blind $1.00
+*** HOLE CARDS ***
+Dealt to Iris [As Ah]
+Linden: folds
+Iris: raises $9.00 to $10.00 and is all-in
+Rowan: calls $9.00 and is all-in
+Iris: shows [As Ah]
+Rowan: shows [Kd Kc]
+*** FLOP *** [2c 3d 7h]
+*** TURN *** [2c 3d 7h] [8s]
+*** RIVER *** [2c 3d 7h 8s] [Jc]
+Linden: shows [4c 4h]
+*** SHOWDOWN ***
+Iris collected $20.00 from pot
+*** SUMMARY ***
+Total pot $20.00 | Rake $0.00 | Jackpot $0.00 | Bingo $0.00 | Fortune $0.00 | Tax $0.00`);
+    expect(
+      hand.events
+        .filter((event) => event.kind === "deal")
+        .map((event) => event.street),
+    ).toEqual(["flop", "turn", "river"]);
+    expect(
+      hand.cards.filter((card) => card.location === "hole" && card.seat === 2),
+    ).toMatchObject([
+      { card: "Kd", firstObservedAt: 4 },
+      { card: "Kc", firstObservedAt: 4 },
+    ]);
+    expect(
+      hand.cards.filter((card) => card.location === "hole" && card.seat === 3),
+    ).toMatchObject([{ card: "4c" }, { card: "4h" }]);
+    expect(ledger.net?.get(3)).toBe(0n);
+    expect(ledger.net?.get(1)).toBe(1000n);
+  });
+
   it("reconciles an undated cash hand with a parenthesized ante and jackpot deduction", () => {
     const text = fixture("six-max")
       .replace(

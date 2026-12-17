@@ -702,7 +702,7 @@ export function ImportWorkspace({ batchId }: { batchId?: string }) {
                           : "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2">
-                        {file.duplicateFile ? "Duplicate file · " : ""}
+                        {file.duplicateFile ? "Original file reused · " : ""}
                         {labels[file.status]}
                       </td>
                       <td className="px-4 py-2">{file.detected}</td>

@@ -44,6 +44,12 @@ The parser recognizes cash stakes with a parenthesized ante attached to the big 
 
 Existing partial records can be previewed with the new parser using their saved originals. The same ledger and approval requirements apply. Duplicate standard blinds, unverified missed-blind semantics and unsupported runouts can still require review.
 
+## All-in card reveals and importing a saved file again
+
+Parser 1.3.0 records a show before the remaining board is dealt as a card observation on the current street when an all-in has already been recorded. The existing betting ledger still validates the runout and settlement. Unlabeled extra standard blinds continue to require review because their effect on the betting price is ambiguous.
+
+Choosing to upload the same file again reuses its verified private original. PokerIQ skips a record as a duplicate only when it links to an existing active hand. It reparses records without a current hand, including deleted hands and previous rejections. Restored hands have new canonical revisions and retain the earlier source attempts as provenance. A repeat upload after restoration counts the current hands as duplicates. Import counters describe each attempt.
+
 ## Recovery on an existing account
 
 1. Open **Import Data → Import history → Details** for the original batch.

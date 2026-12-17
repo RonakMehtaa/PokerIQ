@@ -13,10 +13,12 @@ const forcedBets = {
 const runoutNumbers = { FIRST: 1, SECOND: 2, THIRD: 3 } as const;
 const streetNames = { FLOP: "flop", TURN: "turn", RIVER: "river" } as const;
 const cards = (value: string) => value.trim().split(/ +/);
+const boardLine =
+  /^\*\*\* (?:(FIRST|SECOND|THIRD) )?(FLOP|TURN|RIVER) \*\*\* \[([^\]]*)\](?: \[([^\]]*)\])?$/;
 
 export const pokerCraftAdapter: HandHistoryAdapter = {
   name: "pokercraft-nlhe",
-  version: "1.2.0",
+  version: "1.3.0",
   identifies: (line) => /^Poker Hand #/.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
@@ -84,6 +86,9 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
     draft.time(timestamp, header);
 
     let holeSection = false;
+    const lastBoard = lines.findLast((line) =>
+      boardLine.test(line.text.trim()),
+    );
     for (const line of lines) {
       const text = line.text.trim();
       if (!text) continue;
@@ -96,10 +101,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
           text,
         );
       const dealt = /^Dealt to ([^[\]]+?)(?: \[([^\]]*)\])?$/.exec(text);
-      const board =
-        /^\*\*\* (?:(FIRST|SECOND|THIRD) )?(FLOP|TURN|RIVER) \*\*\* \[([^\]]*)\](?: \[([^\]]*)\])?$/.exec(
-          text,
-        );
+      const board = boardLine.exec(text);
       const returned = /^Uncalled bet \(([^()]+)\) returned to (.+)$/.exec(
         text,
       );
@@ -244,7 +246,12 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
         // Repeated summaries stay in the raw record without adding actions or payouts.
       } else {
         holeSection = false;
-        parseAction(draft, line, text);
+        parseAction(
+          draft,
+          line,
+          text,
+          lastBoard !== undefined && lastBoard.byteFrom > line.byteFrom,
+        );
       }
       if (
         draft.summary &&
@@ -264,6 +271,7 @@ function parseAction(
   draft: Draft,
   line: Parameters<Draft["gap"]>[0],
   text: string,
+  boardToCome: boolean,
 ) {
   const action = /^(.+?): (.+)$/.exec(text);
   if (!action) {
@@ -336,7 +344,25 @@ function parseAction(
     );
   else if (verb === "checks" || verb === "folds")
     draft.event({ kind: verb === "checks" ? "check" : "fold", seat }, line);
-  else {
+  else if (
+    show &&
+    !draft.summary &&
+    (draft.events.some(
+      (event) => event.kind === "fold" && event.seat === seat,
+    ) ||
+      (boardToCome &&
+        draft.street !== "showdown" &&
+        draft.events.some((event) => "allIn" in event && event.allIn)))
+  ) {
+    // Early all-in reveals and cards exposed by a folded player are
+    // observations. They do not start showdown or change who contests the pot.
+    draft.hole(
+      seat,
+      cards(show[1]),
+      line,
+      draft.events.at(-1)?.sequence ?? null,
+    );
+  } else {
     draft.street = "showdown";
     const sequence = draft.events.length;
     draft.event({ kind: show ? "show" : "muck", seat }, line);
