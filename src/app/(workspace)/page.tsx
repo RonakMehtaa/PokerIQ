@@ -61,9 +61,50 @@ export default async function Overview({
     query.period === "month" || query.period === "week" ? query.period : "day";
   const repo = await statistics();
   const [report, options] = await Promise.all([
-    repo.analyticalOverview({ ...scope.filters, period }, measure),
+    repo
+      .analyticalOverview({ ...scope.filters, period }, measure)
+      .catch(() => null),
     repo.analyticalOptions(),
   ]);
+  const header = (
+    <AnalyticalHeader
+      title="Overview"
+      description="Your recorded sessions and reconciled hand results."
+      action={
+        <Link
+          href="/import-data"
+          className={buttonVariants("outline", "min-h-9")}
+        >
+          Import hands
+        </Link>
+      }
+    />
+  );
+  const controls = (
+    <ScopeControls
+      path="/"
+      query={query}
+      options={options}
+      units={report?.units ?? []}
+      view={{ measurement: measure, period }}
+    />
+  );
+  if (!report)
+    return (
+      <div className="mx-auto min-w-0 max-w-[1560px] space-y-3.5">
+        {header}
+        {controls}
+        <Card className="space-y-2 p-6" role="status">
+          <h2 className="text-lg font-semibold">
+            Overview results unavailable
+          </h2>
+          <p className="max-w-xl text-sm text-muted-foreground">
+            Reload to try again, or use Edit filters to select a shorter date
+            range or a single import.
+          </p>
+        </Card>
+      </div>
+    );
   const { totals, financial, unit } = report;
   const url = (path: string, extra: Record<string, string | undefined> = {}) =>
     analyticalUrl(path, query, extra);
@@ -125,25 +166,8 @@ export default async function Overview({
 
   return (
     <div className="mx-auto min-w-0 max-w-[1560px] space-y-3.5">
-      <AnalyticalHeader
-        title="Overview"
-        description="Your recorded sessions and reconciled hand results."
-        action={
-          <Link
-            href="/import-data"
-            className={buttonVariants("outline", "min-h-9")}
-          >
-            Import hands
-          </Link>
-        }
-      />
-      <ScopeControls
-        path="/"
-        query={query}
-        options={options}
-        units={report.units}
-        view={{ measurement: measure, period }}
-      />
+      {header}
+      {controls}
       {onboarding && <GettingStarted owner={onboarding} />}
       {noHands ? (
         <Card className="space-y-3 p-6">

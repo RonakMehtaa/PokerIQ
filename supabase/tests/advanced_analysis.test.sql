@@ -43,6 +43,11 @@ select s.rev,1,'99110000-0000-4000-8000-000000000001',v.id,key,'player-hand','el
  case when key='net' then case when i<=10 then 100 when i<=100 then -10 else 250 end
       when i<=5 or i between 11 and 28 then 1 else 0 end,1,1,'{}','complete_manual'
 from explorer_sample s cross join public.calculation_versions v cross join unnest(array['net','vpip']) key where i<=102;
+-- Give the planner the fixture distribution on a fresh database without autovacuum.
+reset role;
+analyze public.hands, public.hand_revisions, public.hand_seats, public.hand_events,
+  public.observed_cards, public.calculation_versions, public.metric_revision_runs, public.metric_evidence;
+set local role authenticated;
 create function pg_temp.sample(f jsonb default '{"join":"and","nodes":[]}',p text default 'descriptive') returns jsonb language sql as $$
  select jsonb_build_object('version',1,'population',p,'filter',f)
 $$;

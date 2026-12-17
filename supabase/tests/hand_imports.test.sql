@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(23);
 
 insert into auth.users(id,email) values
  ('11000000-0000-4000-8000-000000000001','import-owner@example.test'),
@@ -54,6 +54,8 @@ select lives_ok($$select public.persist_hand_import_record(
 select is((select contributed from public.hand_events_exact),'9007199254740993','Exact decimal text survives transactional persistence');
 select is((select count(*) from public.hero_mappings),1::bigint,'Hero mapping is atomic with the hand');
 select is((select accepted from public.hand_import_file_summary),1,'Published record counted as accepted');
+select is(public.poker_workspace_overview('{"batch":"22000000-0000-4000-8000-000000000001"}','money')#>>'{totals,pending}',
+ '1','Batch scope shows its active hand while calculation is pending');
 
 select public.start_hand_import('22000000-0000-4000-8000-000000000002',pg_temp.manifest('different'));
 insert into storage.objects(bucket_id,name,metadata) values
@@ -67,10 +69,14 @@ select is((select status from public.source_records where id='33000000-0000-4000
 select is((select source_record_id from public.hand_revisions where id=(select active_revision_id from public.hands)),
  '33000000-0000-4000-8000-000000000001'::uuid,'Conflict retains the original active revision');
 select is((select code from public.import_diagnostics),'conflicting_hand','Conflict has a structured reason');
+select is(public.poker_workspace_overview('{"batch":"22000000-0000-4000-8000-000000000002"}','money')#>>'{totals,observed}',
+ '0','A conflict does not add the already accepted hand to the second batch');
 
 select set_config('request.jwt.claim.sub','11000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.hand_import_file_summary),0::bigint,'Invoking owner sees none of the other owner batch summaries');
 select is((select count(*) from public.source_records),0::bigint,'Invoking owner sees none of the other owner records');
+select is(public.poker_workspace_overview('{"batch":"22000000-0000-4000-8000-000000000001"}','money')#>>'{totals,observed}',
+ '0','Using another owner batch in the workspace exposes no hands');
 select is((select count(*) from storage.objects where bucket_id='hand-history-originals'),0::bigint,'Invoking owner cannot see the other owner private objects');
 select throws_ok($$insert into storage.objects(bucket_id,name,metadata) values
  ('hand-history-originals','11000000-0000-4000-8000-000000000001/' || repeat('a',64) || '.txt','{"size":9}')$$,

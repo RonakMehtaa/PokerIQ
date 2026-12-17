@@ -34,6 +34,8 @@ The [SQL benchmark](../supabase/benchmarks/study_reports.sql) accepts `-v worksp
 | 10,000 | 1.55 s | 176 ms | 53 ms | 50 ms |
 | 50,000 | 18.51 s | 516 ms | 197 ms | 185 ms |
 
-The 50,000-hand unfiltered Overview remained slow in this SQL benchmark. It measured query execution only. One earlier cold run of the 5,000-hand SQL query took 19.23 s.
+The 50,000-hand unfiltered Overview remained slow in this SQL benchmark. It measured query execution only. One earlier cold run of the 5,000-hand SQL query took 19.23 s. If the report query fails, Overview keeps the scope controls available so a smaller range or a single import can still be selected.
+
+The release follow-up removed a second active-revision lookup when matching an import. On a clean local schema with 104 synthetic hands, including 36 in one batch, the scoped SQL call dropped from 9.47 s to 2.21 s.
 
 The production import format still has unresolved source syntax around the first unknown action, forced posts, settlement and timezone. M12.2 uses the evidence already available. [Import investigation and recovery](IMPORT_RECOVERY.md) · [M11 limits](LARGE_IMPORTS.md)
