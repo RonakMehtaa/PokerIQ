@@ -330,6 +330,12 @@ test("opens ready reports, filters grouped evidence, and reopens a saved report"
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByLabel("Group by").selectOption("starting");
+    await page.getByText("Decision and size filters", { exact: true }).click();
+    const preflopAction = page.getByRole("combobox", {
+      name: "Primary preflop action",
+      exact: true,
+    });
+    await preflopAction.selectOption("open_raise");
     await page.getByRole("button", { name: "Update report" }).click();
     await expect(page.getByRole("row", { name: /^AQs/ })).toContainText(
       "3.20 USD",
@@ -338,6 +344,9 @@ test("opens ready reports, filters grouped evidence, and reopens a saved report"
       .getByRole("row", { name: /^AQs/ })
       .getByRole("link", { name: "AQs", exact: true })
       .click();
+    await expect(page).toHaveURL(/[?&]first=AQs#report-hands$/);
+    expect(new URL(page.url()).searchParams.get("group")).toBe("starting");
+    expect(new URL(page.url()).searchParams.get("action")).toBe("open_raise");
     await expect(
       page.getByRole("link", { name: "SYN-six", exact: true }),
     ).toBeVisible();
@@ -353,10 +362,12 @@ test("opens ready reports, filters grouped evidence, and reopens a saved report"
     await page
       .getByRole("link", { name: "Saved synthetic profitability", exact: true })
       .click();
-    await expect(page.getByLabel("Group by")).toHaveValue("starting");
+    await expect(page).toHaveURL(/\/reports\/historical\/situation\?saved=/);
     await expect(page.getByRole("row", { name: /^AQs/ })).toContainText(
       "3.20 USD",
     );
+    await expect(page.getByLabel("Group by")).toHaveValue("starting");
+    await expect(preflopAction).toHaveValue("open_raise");
     for (const [route, title, screenshot] of [
       ["preflop-action", "Preflop action profitability", "preflop"],
       ["blind-defense", "Blind defense", "blind"],

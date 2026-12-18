@@ -213,7 +213,9 @@ const extras = {
   sprBand: "spr_band",
 } as const;
 const accepted = (value: unknown, size = 40) =>
-  typeof value === "string" && value.length <= size && /^[w+.-]+$/.test(value)
+  typeof value === "string" &&
+  value.length <= size &&
+  /^[A-Za-z0-9_+.-]+$/.test(value)
     ? value
     : undefined;
 const opField = (field: string, value: string): Condition => ({

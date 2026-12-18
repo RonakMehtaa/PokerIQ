@@ -38,10 +38,11 @@ Production runtime logs identified the Players directory query as the failing re
 
 The SQL checks compare the fast profitability projection with the full Explorer for the same groups and total rows. They also check exclusive preflop groups, raw weighted opportunity counts, incompatible cash units, and cross-account isolation. Browser checks cover every template, the saved scope round-trip, and links to supporting hands.
 
-| Synthetic completed hands | Local profitability first render |
-| --- | ---: |
-| 100 | 467 ms |
-| 1,000 | 1,371 ms |
-| 5,000 | 5,074 ms |
+| Synthetic completed hands | Local SQL query | Local profitability first render |
+| ------------------------- | --------------: | -------------------------------: |
+| 100                       |          234 ms |                           571 ms |
+| 1,000                     |          744 ms |                           922 ms |
+| 5,000                     |        2,917 ms |                         3,051 ms |
+| 10,000                    |        6,297 ms |                         5,762 ms |
 
-These are single Chromium navigations on a local production build with local Supabase. The profitability template uses a smaller evidence projection when the selected scope and groups support it. The full Explorer and reports that need board, action, batch, or detailed stack context use the shared full projection. The initial full-projection 5,000-hand profitability test hit the database time limit. Ten-thousand-hand and hosted large-volume timings were outside this verification. Narrow the scope if a larger full-projection query reaches the limit.
+The SQL statements and Chromium navigations were timed in separate local runs against synthetic data, so the numbers are independent. The profitability template uses a smaller evidence projection when the selected scope and groups support it. The full Explorer and reports that need board, action, batch, or detailed stack context use the shared full projection. The initial full-projection 5,000-hand profitability test hit the database time limit. Narrow the sample if a larger full-projection query reaches the limit. Hosted large-library timings remain unverified.

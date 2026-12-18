@@ -182,6 +182,7 @@ export default async function HistoricalReport({
         }
       />
       <ScopeControls
+        key={state}
         path={path}
         query={scope}
         options={options}
@@ -191,6 +192,7 @@ export default async function HistoricalReport({
         showTableSize
       />
       <form
+        key={JSON.stringify(view)}
         action={path}
         className="space-y-2 rounded-lg border border-border bg-card p-3"
       >
@@ -249,6 +251,7 @@ export default async function HistoricalReport({
               label="Primary preflop action"
               name="action"
               value={explicit("action")}
+              empty="Any"
               options={[
                 ["open_raise", "Open raise"],
                 ["open_limp", "Open limp"],
@@ -266,12 +269,14 @@ export default async function HistoricalReport({
               label="First recorded raiser"
               name="opener"
               value={explicit("opener")}
+              empty="Any"
               options={positions.map((key) => [key, key] as const)}
             />
             <Select
               label="Recorded opponent"
               name="opponent"
               value={explicit("opponent")}
+              empty="Any"
               options={options.players
                 .filter((player) => !options.heroIds.includes(player.id))
                 .map(
@@ -283,6 +288,7 @@ export default async function HistoricalReport({
               label="First raise size"
               name="size"
               value={explicit("size")}
+              empty="Any"
               options={[
                 ["under2_5", "Under 2.5 BB"],
                 ["2_5to3_5", "2.5–<3.5 BB"],
