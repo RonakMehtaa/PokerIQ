@@ -45,6 +45,12 @@ from games g join public.hand_seats s on s.revision_id=g.rev cross join public.c
 cross join lateral(values('vpip'),('net'),('showdowns')) k(metric)
 where g.i<5 and ((k.metric='showdowns')=(v.version='advanced-nlhe-1')) and (k.metric<>'showdowns' or g.i=1)
 and (k.metric<>'net' or s.seat_index=1);
+insert into public.metric_evidence(revision_id,seat_index,player_id,calculation_version_id,metric_key,
+  opportunity_key,eligibility,numerator,denominator,opportunities,supporting_sequences,coverage,evidence_position,evidence_context)
+select g.rev,s.seat_index,s.player_id,v.id,'advanced_context','player-hand','eligible',1,1,1,'{}','complete_manual',
+  'CO','{"flopCohort":"heads_up"}'
+from games g join public.hand_seats s on s.revision_id=g.rev cross join public.calculation_versions v
+where g.i=2 and s.seat_index=2 and v.version='advanced-nlhe-1';
 
 create function pg_temp.directory(p_name text default '',p_min integer default 0,p_sort text default 'hands') returns jsonb language sql as $$
 select public.player_analytics_directory('{"sample":"descriptive"}',p_name,'',p_sort,p_min,0)
@@ -62,6 +68,12 @@ select is(pg_temp.directory('Maple')#>>'{rows,0,rates,vpip,d}','2','the pending 
 select is(pg_temp.directory('Maple')#>>'{rows,0,incomplete}','1','pending player evidence is identified');
 select is(pg_temp.directory('Maple',2)->>'total','1','minimum count is applied before pagination');
 select is(pg_temp.directory('Maple',0,'vpip')#>>'{rows,0,namespace}','pokercraft','rate sorting compares weighted values server-side');
+select is(public.player_analytics_directory('{"sample":"descriptive"}','Maple','','vpip',0,1)
+  #>>'{rows,0,rates,vpip,d}','2','the second ranked player retains the full displayed denominator');
+select is(public.player_analytics_directory('{"position":"BB"}','Maple','','hands',0,0)
+  #>>'{rows,0,hands}','2','position scoping uses the canonical seat when derived position is unavailable');
+select is(public.player_analytics_directory('{"position":"CO","flopCohort":"heads_up"}','','','hands',0,0)
+  #>>'{rows,0,alias}','Maple','position and flop context use the same active seat evidence');
 create temp table encounters as select pg_temp.encounters((select id from test_ids where i=2)) report;
 select is((select x->>'hands' from encounters,jsonb_array_elements(report->'summary') x where x->>'bucket'='table'),'3','same-table cohort includes each completed hand once');
 select is((select x->>'hands' from encounters,jsonb_array_elements(report->'summary') x where x->>'bucket'='voluntary'),'1','both voluntary decisions require evidence');
