@@ -251,3 +251,149 @@ test("explores, compares, saves, replays, and restores a private report configur
     await Promise.allSettled([owner.close(), other.close()]);
   }
 });
+
+test("opens ready reports, filters grouped evidence, and reopens a saved report", async ({
+  browser,
+}) => {
+  test.setTimeout(95000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  const origin = "http://127.0.0.1:3100";
+  const dir = process.env.POKERIQ_REPORT_SHOTS;
+  const shot = async (name: string) => {
+    if (dir)
+      await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+  };
+  try {
+    await registerTestUser(page, page.request, testEmail());
+    const id = randomUUID();
+    const bytes = readFileSync(
+      "src/application/poker/parsing/fixtures/six-max.txt",
+    );
+    const post = async (path: string, data?: unknown) => {
+      const response = await page.request.post(path, {
+        headers: { origin },
+        data,
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+    };
+    await post("/api/hand-imports", {
+      id,
+      attested: true,
+      files: [
+        {
+          name: "report-fixture.txt",
+          size: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      ],
+    });
+    const upload = await page.request.put(
+      "/api/hand-imports/" + id + "?file=0",
+      { headers: { origin, "Content-Type": "text/plain" }, data: bytes },
+    );
+    expect(upload.ok(), await upload.text()).toBe(true);
+    await post("/api/hand-imports/" + id);
+    const scope = "?scope=1&batch=" + id;
+    await page.goto("/reports" + scope);
+    await expect(
+      page.getByRole("heading", { name: "Reports", exact: true }),
+    ).toBeVisible();
+    await shot("library");
+    await page
+      .getByRole("link", { name: /^Profitability by situation/ })
+      .click();
+    await expect(
+      page.getByText("1 hands still await evidence.", { exact: false }),
+    ).toBeVisible();
+    await shot("pending");
+    await page.getByRole("button", { name: "Continue calculations" }).click();
+    await expect(
+      page.getByRole("region", { name: "Report summary" }),
+    ).toContainText("3.20 USD", { timeout: 35000 });
+    await expect(
+      page.getByRole("heading", { name: "What stands out", exact: true }),
+    ).toBeVisible();
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await shot("situation-" + width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByLabel("Group by").selectOption("starting");
+    await page.getByRole("button", { name: "Update report" }).click();
+    await expect(page.getByRole("row", { name: /^AQs/ })).toContainText(
+      "3.20 USD",
+    );
+    await page
+      .getByRole("row", { name: /^AQs/ })
+      .getByRole("link", { name: "AQs", exact: true })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "SYN-six", exact: true }),
+    ).toBeVisible();
+    await page.getByText("Save report", { exact: true }).click();
+    await page.getByLabel("Report name").fill("Saved synthetic profitability");
+    await page.getByRole("button", { name: "Save configuration" }).click();
+    await expect(
+      page.getByText("Saved to the report library.", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", { name: "Report library", exact: true })
+      .click();
+    await page
+      .getByRole("link", { name: "Saved synthetic profitability", exact: true })
+      .click();
+    await expect(page.getByLabel("Group by")).toHaveValue("starting");
+    await expect(page.getByRole("row", { name: /^AQs/ })).toContainText(
+      "3.20 USD",
+    );
+    for (const [route, title, screenshot] of [
+      ["preflop-action", "Preflop action profitability", "preflop"],
+      ["blind-defense", "Blind defense", "blind"],
+      ["starting-hands", "Starting-hand profitability", "starting"],
+      ["pot-type", "Pot type analysis", "pot"],
+      ["position", "Positional advantage", "position"],
+      ["stack-depth", "Pot size and stack depth", "stack"],
+      ["board-texture", "Board texture and betting", "texture"],
+      ["river", "River and showdown", "river"],
+    ] as const) {
+      await page.goto("/reports/historical/" + route + scope);
+      await expect(
+        page.getByRole("heading", { name: title, exact: true }),
+      ).toBeVisible();
+      if (route === "starting-hands") {
+        await expect(page.getByRole("gridcell")).toHaveCount(169);
+        await page.getByRole("link", { name: /^AQs,/ }).click();
+        await expect(
+          page.getByRole("heading", { name: "AQs · 1 observed hands" }),
+        ).toBeVisible();
+      }
+      if (route === "preflop-action")
+        await expect(
+          page.getByRole("row", { name: /^Open raise/ }),
+        ).toContainText("3.20 USD");
+      await shot(screenshot);
+    }
+    await page.goto("/reports/variance");
+    await expect(
+      page.getByRole("heading", {
+        name: "All-in variance",
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await shot("variance");
+  } finally {
+    await context.close();
+  }
+});

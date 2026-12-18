@@ -15,9 +15,12 @@ export class AnalysisRepository {
     limit: number,
     drill: Drill = {},
     rowsOnly = false,
+    summaryProjection = false,
   ) {
     const { data, error } = await this.db.rpc("analysis_report", {
-      p_config: jsonEvidence(config),
+      p_config: jsonEvidence(
+        summaryProjection ? { ...config, summaryProjection } : config,
+      ),
       p_offset: offset,
       p_limit: limit,
       p_drill: jsonEvidence(drill),

@@ -109,7 +109,31 @@ insert into public.saved_report_definitions(id,name,definition_version,definitio
 ('99150000-0000-4000-8000-000000000001','Explorer acceptance config',1,pg_temp.config());
 select is((select count(*) from public.saved_report_definitions),1::bigint,'owner can save a configuration');
 select is((select public.archive_snapshot(false)#>>'{saved_report_definitions,0,name}'),'Explorer acceptance config','archive includes saved definition');
+create temp table ready_template as
+select public.analysis_report(pg_temp.config(g=>'["preflop_action"]')||'{"template":"preflop-action"}',0,2) report;
+select is((select report->>'count_a' from ready_template),'103','ready reports keep completed active membership');
+select is((select sum((value->>'hands')::bigint) from ready_template,jsonb_array_elements(report->'groups') value),103::numeric,'exclusive preflop groups reconcile with the observed sample');
+select is((select m->>'n' from ready_template,jsonb_array_elements(report#>'{summaries,a}') m
+  where m->>'metric'='net' and m->>'unit'='USD:2'),'100','ready financial totals remain exact by currency');
+select is((select count(*) from ready_template,jsonb_array_elements(report#>'{summaries,a}') m
+  where m->>'metric'='bb100' and (m->>'qualified')::int>0),2::bigint,'ready BB totals keep cash currencies separate');
+create temp table profit_paths as
+select public.analysis_report(config||'{"template":"situation","summaryProjection":true}',0,1) compact,
+       public.analysis_report(config||'{"template":"preflop-action"}',0,1) full_report
+from (select pg_temp.config(g=>'["preflop_action"]')||'{"metrics":["hands","net","bb100"]}'::jsonb config) c;
+select is((select compact->>'count_a' from profit_paths),'103','optimized profitability preserves complete scope');
+select is((select compact#>'{summaries,a}' from profit_paths),(select full_report#>'{summaries,a}' from profit_paths),'optimized profitability and Explorer projections agree exactly');
+select is((select compact->'groups' from profit_paths),(select full_report->'groups' from profit_paths),'optimized grouping preserves all primary action totals');
+select is(public.ready_report_facts(null,'{"_evidence":{"four_bet":{"n":"1"},"three_bet":{"n":"1"},"rfi":{"n":"1"}}}') ->>'preflop_action',
+ 'four_bet','overlapping actions resolve to one documented primary group');
+select is(public.ready_report_facts(null,'{"core_state":"ready","advanced_state":"pending","_evidence":{"vpip":{"n":"1"}}}') ->>'preflop_action',
+ 'pending','incomplete evidence does not become an other action');
+select is(public.ready_report_facts(null,'{"_evidence":{"bb_call_steal":{"n":"1"}},"pot_bb":25,"spr":"4.84"}')->>'blind_response',
+ 'call','blind response uses existing steal evidence');
+select is(public.ready_report_facts(null,'{"pot_bb":25,"spr":"4.84"}')->>'pot_size','25to50','pot band boundary is exclusive');
+select is(public.ready_report_facts(null,'{"pot_bb":25,"spr":"4.84"}')->>'spr_band','2to5','SPR has its own earlier decision-context band');
 select set_config('request.jwt.claim.sub','99100000-0000-4000-8000-000000000002',true);
+select is(public.analysis_report(pg_temp.config(g=>'["pot_size"]')||'{"template":"stack-depth"}',0,1)->>'count_a','0','ready reports cannot return a foreign account’s holdings');
 select is(public.analysis_report(pg_temp.config(),0,1)->>'count_a','0','other owner cannot read matching hands');
 select is((select count(*) from public.saved_report_definitions),0::bigint,'other owner cannot see saved definition');
 with changed as (delete from public.saved_report_definitions where id='99150000-0000-4000-8000-000000000001' returning 1) select is((select count(*) from changed),0::bigint,'other owner cannot delete saved configuration');

@@ -30,7 +30,7 @@
 | M12.3 | My Statistics usability and analytical value | Summary, grouped preflop and street-specific analysis, weighted position reports, showdown coverage, and starting-hand evidence. [My Statistics audit](product-audit/m12-3/README.md) |
 | M12.4 | Actionable historical Leak Analysis | Evidence-backed review questions, calculation coverage, scoped supporting hands and a saved study queue. [Leak Analysis audit](product-audit/m12-4/README.md) |
 | M12.5 | Historical Player Analysis | Searchable rates and scope, player profiles and comparison, historical encounters, and observed revealed-card evidence. [Player Analysis audit](product-audit/m12-5/README.md) |
-| M12.6 | Advanced analytical reporting and common historical report templates | Prioritize repeatable historical decisions and shared, validated statistical scopes. |
+| M12.6 | Advanced analytical reporting and common historical report templates | Ready-made profitability, preflop and postflop reports, shared scope, saved configurations and supporting hands. [Historical report audit](product-audit/m12-6/README.md) |
 | M12.7 | Session performance and historical comparisons | Review results and recurring decisions across sessions using reconciled and coverage-qualified evidence. |
 | M12.8 | Cross-page analytics and capacity optimization | Improve shared navigation and filters, measure large-library capacity, and preserve data-correctness obligations. |
 | Deferred | Advanced hand-review workflow | Existing basic evidence links and replay remain available. Sophisticated hand review, persistent inspectors and replay redesign are deferred. |

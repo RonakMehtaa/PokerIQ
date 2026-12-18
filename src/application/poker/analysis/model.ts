@@ -79,6 +79,16 @@ export const fields: Record<string, Field> = {
   mode: general("Game type", "text", ["cash", "tournament"]),
   format: general("Game format"),
   currency: general("Currency"),
+  unit: general("Financial unit"),
+  batch: general("Import batch", "list"),
+  preflop_action: general("Primary preflop action"),
+  blind_response: general("Blind response"),
+  opener_position: general("First recorded raiser seat", "text", positions),
+  open_size: stack("First recorded raise-size bands"),
+  pot_size: stack("Final pot-size bands"),
+  spr_band: stack("Flop opening SPR bands"),
+  blind_size: general("Big blind in minor units"),
+  small_blind: general("Small blind in minor units"),
   stakes: general("Stakes (small/big in minor units)"),
   table_size: general("Table capacity", "number"),
   players: general("Recorded player identity", "list"),
@@ -320,6 +330,18 @@ export const dimensions = {
   showdown: "Showdown",
   adjustment_status: "All-in coverage",
   coverage: "Sampling classification",
+  relative: "First flop action position",
+  preflop_action: "Primary preflop action",
+  blind_response: "Blind response",
+  opener_position: "First recorded raiser",
+  open_size: "First recorded raise size",
+  pot_size: "Final pot size",
+  spr_band: "Flop opening SPR",
+  flop_pairing: "Flop pairing",
+  flop_connected: "Flop connectedness",
+  flop_high: "Flop high ranks",
+  turn_pairing: "Turn pairing",
+  river_pairing: "River pairing",
 } as const;
 export const columns = {
   occurred_at: "Date",
@@ -350,6 +372,15 @@ export const metricKeys = [
   "nonshowdown_net",
   "adjusted",
   "covered_adjustment",
+  "average_pot_bb",
+  "blind_defense_response",
+  "fold_bet_flop",
+  "call_bet_flop",
+  "raise_bet_flop",
+  "river_bet_seen",
+  "call_bet_river",
+  "raise_bet_river",
+  "fold_bet_river",
   ...rateKeys,
 ] as const;
 export type Metric = (typeof metricKeys)[number];
@@ -396,7 +427,17 @@ function metric(
     dimensions: Object.keys(dimensions) as Dimension[],
   };
 }
-const percent = (id: Rate, description: string) =>
+const percent = (
+  id:
+    | Rate
+    | "fold_bet_flop"
+    | "call_bet_flop"
+    | "raise_bet_flop"
+    | "call_bet_river"
+    | "raise_bet_river"
+    | "fold_bet_river",
+  description: string,
+) =>
   metric(
     id in definitions
       ? definitions[id as keyof typeof definitions].title
@@ -472,6 +513,45 @@ export const metrics: Record<Metric, MetricDefinition> = {
     "Opens flop betting at a qualifying decision",
   ),
   wtsd: percent("wtsd", "Known hero showdown after seeing a flop"),
+  blind_defense_response: metric(
+    "Blind defense",
+    "Recorded call or raise against a documented steal",
+    "rate",
+    "ratio",
+    "first steal response",
+    "analysis-1",
+    "Calls and raises",
+    "Recorded fold, call or raise",
+    "none",
+  ),
+  fold_bet_flop: percent("fold_bet_flop", "Folded to a flop bet"),
+  call_bet_flop: percent("call_bet_flop", "Called a flop bet"),
+  raise_bet_flop: percent("raise_bet_flop", "Raised a flop bet"),
+  average_pot_bb: metric(
+    "Average final pot",
+    "Observed final gross pot divided by the hand’s blind",
+    "bb100",
+    "ratio",
+    "final pot",
+    "analysis-1",
+    "Gross pot in BB",
+    "Hands with known gross pot and blind",
+    "none",
+  ),
+  river_bet_seen: metric(
+    "River bet",
+    "At least one recorded bet in a hand that reached the river",
+    "rate",
+    "ratio",
+    "recorded river actions",
+    "analysis-1",
+    "Hands with a river bet",
+    "Hands that reached the river with complete recorded action",
+    "none",
+  ),
+  call_bet_river: percent("call_bet_river", "Called a river bet"),
+  raise_bet_river: percent("raise_bet_river", "Raised a river bet"),
+  fold_bet_river: percent("fold_bet_river", "Folded to a river bet"),
   showdown_net: reconciled(
     "Showdown net",
     "Reconciled net with confirmed hero showdown",
@@ -515,6 +595,7 @@ export type Config = {
   sample: Sample;
   compare?: Sample;
   cashOnly?: boolean;
+  template?: string;
   columns: Column[];
   groups: Dimension[];
   metrics: Metric[];
@@ -787,6 +868,10 @@ export function validateConfig(value: unknown): Config {
     sample,
     ...(compare ? { compare } : {}),
     ...(value.cashOnly === true ? { cashOnly: true } : {}),
+    ...(typeof value.template === "string" &&
+    /^[a-z-]{1,32}$/.test(value.template)
+      ? { template: value.template }
+      : {}),
     columns: visible,
     groups: group,
     metrics: selected,

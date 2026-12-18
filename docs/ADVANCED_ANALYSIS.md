@@ -1,6 +1,8 @@
 # Advanced Analysis
 
-Open **Reports → Advanced Analysis** for the completed-hand explorer and custom reports. The same configuration drives matching hands, sample totals, grouped metrics, replay queues and exports. Save a search or report to reopen it against current active revisions. CSV files represent the snapshot at generation time. Portable archives include saved configurations and remap saved player and session filters when the corresponding records are restored.
+Open **Reports → Custom report builder** for the completed-hand explorer and custom reports. The same configuration drives matching hands, sample totals, grouped metrics, replay queues and exports. Save a search or report to reopen it against current active revisions. CSV files represent the snapshot at generation time. Portable archives include saved configurations and remap saved player and session filters when the corresponding records are restored.
+
+The report library also offers [ready-made historical reports](product-audit/m12-6/README.md).
 
 ## Filters and evidence
 

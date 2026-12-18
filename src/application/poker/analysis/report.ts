@@ -180,7 +180,8 @@ export function tallyValue(row: Tally) {
     if (!row.d || Number(row.d) === 0) return null;
     f.denominator *= BigInt(row.d);
   }
-  if (m.unit === "rate" || m.unit === "bb100") f.numerator *= 100n;
+  if (m.unit === "rate" || (m.unit === "bb100" && row.unit !== "bb"))
+    f.numerator *= 100n;
   return f;
 }
 export function groupLabel(value: string) {
@@ -197,9 +198,11 @@ export function unitLabel(unit: string) {
 }
 export function formatTally(row: Tally) {
   const f = tallyValue(row);
-  if (!f) return "Unavailable";
+  if (!f || !row.unit) return "Unavailable";
   if (row.unit === "rate") return decimal(f) + "%";
-  if (row.unit === "bb100") return decimal(f) + " bb/100";
+  if (row.unit === "bb") return decimal(f) + " BB";
+  if (row.unit === "bb100" || row.unit.startsWith("bb100:"))
+    return decimal(f) + " bb/100";
   if (row.unit === "hands") return decimal(f, 0);
   const scale = row.unit.startsWith("chips:")
     ? 0
@@ -219,7 +222,9 @@ export function comparisonDifference(a: Tally, b: Tally) {
   };
   const unit = a.unit;
   if (unit === "rate") return decimal(result) + " pp";
-  if (unit === "bb100") return decimal(result) + " bb/100";
+  if (unit === "bb") return decimal(result) + " BB";
+  if (unit === "bb100" || unit.startsWith("bb100:"))
+    return decimal(result) + " bb/100";
   if (unit === "hands") return decimal(result, 0);
   const scale = unit.startsWith("chips:") ? 0 : Number(unit.split(":")[1]);
   return decimal(result, scale, 1n, scale) + " " + unitLabel(unit);
