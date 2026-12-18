@@ -236,16 +236,20 @@ export class StatisticsRepository {
     minimum: number,
     offset: number,
   ) {
-    return check(
-      await this.db.rpc("player_analytics_directory", {
-        p_filters: jsonEvidence(filters),
-        p_query: query,
-        p_role: role,
-        p_sort: sort,
-        p_min: minimum,
-        p_offset: offset,
-      }),
-    ) as unknown as PlayerDirectory;
+    const args = {
+      p_filters: jsonEvidence(filters),
+      p_query: query,
+      p_role: role,
+      p_sort: sort,
+      p_min: minimum,
+      p_offset: offset,
+    };
+    const first = await this.db.rpc("player_analytics_directory", args);
+    const result =
+      first.error?.code === "57014"
+        ? await this.db.rpc("player_analytics_directory", args)
+        : first;
+    return check(result) as unknown as PlayerDirectory;
   }
   async playerEncounters(
     filters: StatsFilters,
