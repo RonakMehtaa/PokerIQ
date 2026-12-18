@@ -1,3 +1,7 @@
+import {
+  reliableSourceLabel,
+  playerScope,
+} from "@/application/poker/statistics/player-analysis";
 import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +21,6 @@ import {
   pageNumber,
   positionNames,
   selectedPlayer,
-  studyFilters,
   studyUrl,
   validUnit,
   type Query,
@@ -55,7 +58,7 @@ export default async function StudyHands({
       ? query.view
       : "preflop";
   const filters = {
-    ...studyFilters(query),
+    ...playerScope(query).filters,
     ...(starting ? { starting } : {}),
     ...(relative ? { relative } : {}),
     ...(unit ? { unit } : {}),
@@ -81,7 +84,12 @@ export default async function StudyHands({
     metric ? repo.drill(filters, metric, bucket, (page - 1) * 24) : [],
     metric ? [] : repo.studyHands(filters, player, (page - 1) * 24),
   ]);
-  if (player !== "hero" && !identity[0]) notFound();
+  if (
+    player !== "hero" &&
+    (!identity[0] ||
+      (!identity[0].hero && !reliableSourceLabel(identity[0].source_key)))
+  )
+    notFound();
   const back =
     query.back === "matrix"
       ? studyUrl("/reports/starting-hands", query, {

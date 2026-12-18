@@ -29,10 +29,11 @@
 | M12.2.1 | Overview winnings and recovery | Hand-count graph, reconciled positional cash totals, and a direct import recovery path. PokerCraft settlement recovery remains dependent on the affected source syntax. [Overview verification](product-audit/m12-2-1/README.md) |
 | M12.3 | My Statistics usability and analytical value | Summary, grouped preflop and street-specific analysis, weighted position reports, showdown coverage, and starting-hand evidence. [My Statistics audit](product-audit/m12-3/README.md) |
 | M12.4 | Actionable historical Leak Analysis | Evidence-backed review questions, calculation coverage, scoped supporting hands and a saved study queue. [Leak Analysis audit](product-audit/m12-4/README.md) |
-| M12.5 | Historical Player Profiles | Prioritize completed-hand context, reliable opportunities, and transparent source identity. |
-| M12.6 | Hand History and integrated replay | Make it easier to resurface exact historical decisions and return to their analytical contexts. |
-| M12.7 | Session analysis | Review results and decisions within and across sessions with existing coverage and financial rules. |
-| M12.8 | Advanced reports and capacity optimization | Prioritize common historical report workflows and measure service capacity before relaxing existing limits. Preserve deferred import coverage and data-correctness work. |
+| M12.5 | Historical Player Analysis | Searchable rates and scope, player profiles and comparison, historical encounters, and observed revealed-card evidence. [Player Analysis audit](product-audit/m12-5/README.md) |
+| M12.6 | Advanced analytical reporting and common historical report templates | Prioritize repeatable historical decisions and shared, validated statistical scopes. |
+| M12.7 | Session performance and historical comparisons | Review results and recurring decisions across sessions using reconciled and coverage-qualified evidence. |
+| M12.8 | Cross-page analytics and capacity optimization | Improve shared navigation and filters, measure large-library capacity, and preserve data-correctness obligations. |
+| Deferred | Advanced hand-review workflow | Existing basic evidence links and replay remain available. Sophisticated hand review, persistent inspectors and replay redesign are deferred. |
 | P1 | Tournament financials and ICM | R17–R18. Ship event/entry accounting, results, ROI/ITM, and a bounded ICM calculator. Validate fees, reentries, refunds, independent currency totals and total prize equity. |
 | Deferred | Additional variants and import adapters | Evaluate each source under current terms before adoption. Expand multiway settlement, side pots and multi-runout adjusted calculations only with original regression cases and enough evidence to reconcile each pot. |
 

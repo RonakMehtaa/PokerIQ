@@ -39,6 +39,8 @@ export function ScopeControls({
   defaultLabel,
   allowOpponents = false,
   allowStealPosition = false,
+  hidePlayer = false,
+  showTableSize = false,
 }: {
   path: string;
   query: Query;
@@ -48,6 +50,8 @@ export function ScopeControls({
   defaultLabel?: string;
   allowOpponents?: boolean;
   allowStealPosition?: boolean;
+  hidePlayer?: boolean;
+  showTableSize?: boolean;
 }) {
   const { params } = analyticalScope(query);
   const recognized = options.players.filter((p) =>
@@ -88,6 +92,9 @@ export function ScopeControls({
     ].flatMap((value) => (value ? [names[value] ?? human(value)] : [])),
     ...(params.unit ? [unitName(params.unit)] : []),
     ...(params.capacity ? [`${params.capacity}-max`] : []),
+    ...(showTableSize && params.tableSize
+      ? [`${params.tableSize} dealt in`]
+      : []),
     ...(params.pot ? [human(params.pot)] : []),
     ...(params.depth ? [`Stack ${params.depth}`] : []),
     ...(params.relative || params.flopPosition
@@ -154,13 +161,15 @@ export function ScopeControls({
     <details className="group rounded-lg border border-border bg-card">
       <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 px-3.5 py-2 text-xs focus-visible:outline-2 focus-visible:outline-ring">
         <span className="mr-1 font-semibold text-foreground">Scope</span>
-        <span className="rounded border border-primary/25 bg-primary/10 px-2 py-1 font-medium text-primary">
-          {hero
-            ? name(hero)
-            : params.player === "all"
-              ? "All players"
-              : defaultHero}
-        </span>
+        {!hidePlayer && (
+          <span className="rounded border border-primary/25 bg-primary/10 px-2 py-1 font-medium text-primary">
+            {hero
+              ? name(hero)
+              : params.player === "all"
+                ? "All players"
+                : defaultHero}
+          </span>
+        )}
         {chips.map((chip, i) => (
           <span
             key={i}
@@ -184,17 +193,18 @@ export function ScopeControls({
             value && <input key={key} type="hidden" name={key} value={value} />,
         )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
-          {select(
-            "player",
-            "Hero / player",
-            [
-              ...(allowOpponents
-                ? ([["all", "All identified players"]] as const)
-                : []),
-              ...players.map((p) => [p.id, name(p)] as const),
-            ],
-            defaultHero,
-          )}
+          {!hidePlayer &&
+            select(
+              "player",
+              "Hero / player",
+              [
+                ...(allowOpponents
+                  ? ([["all", "All identified players"]] as const)
+                  : []),
+                ...players.map((p) => [p.id, name(p)] as const),
+              ],
+              defaultHero,
+            )}
           {select("mode", "Game format", modes, "Cash and tournament")}
           {select(
             "unit",
@@ -223,6 +233,15 @@ export function ScopeControls({
               (_, i) => [String(i + 2), `${i + 2}-max`] as const,
             ),
           )}
+          {showTableSize &&
+            select(
+              "tableSize",
+              "Players dealt in",
+              analyticalDimensions.tableSize.map(
+                (value) =>
+                  [value, value === "unknown" ? "Unknown" : value] as const,
+              ),
+            )}
           {input("small", "Small blind (minor units / chips)")}
           {input("big", "Big blind (minor units / chips)")}
           {select("source", "Source", sources)}
@@ -283,6 +302,7 @@ export function ScopeControls({
           .filter(
             ([key]) =>
               (!allowStealPosition || key !== "stealPosition") &&
+              (!showTableSize || key !== "tableSize") &&
               [
                 "coverage",
                 "tableSize",

@@ -1,5 +1,7 @@
 # Historical study reports
 
+[Player Analysis workflow and verification](product-audit/m12-5/README.md)
+
 Open **Players → Hero profile** to review the hero seats identified in your private records. The directory searches owner-scoped aliases and source identifiers, with server-side filters and pagination. Identities remain separate across source namespaces. An opponent profile can open a comparison against the hero. Add one more historical identity from the comparison filters.
 
 **Reports → Positional report** separates canonical preflop positions, heads-up postflop action position, and multiway action order. Use the headers to sort and the visible-column controls to change the table. A player-hand can contribute to multiple relative action cohorts when its observed decisions span those cohorts. Eligible hands in relative reports use the aggression-frequency evidence supported by that action group.

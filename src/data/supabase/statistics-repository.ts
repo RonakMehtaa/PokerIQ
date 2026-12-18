@@ -49,6 +49,39 @@ function record(value: Json | undefined) {
 function exact(value: Json | undefined) {
   return value == null ? null : decodeAmount(value);
 }
+export type PlayerDirectory = {
+  total: number;
+  uncertain: number;
+  rows: {
+    player_id: string;
+    alias: string | null;
+    source_key: string;
+    namespace: string;
+    hero: boolean;
+    hands: number;
+    last_seen: string | null;
+    incomplete: number;
+    rates: Record<string, { n: string; d: string }>;
+  }[];
+};
+export type PlayerEncounters = {
+  summary: { bucket: string; hands: number }[];
+  financial: {
+    bucket: string;
+    unit: string;
+    reconciled: number;
+    net: string;
+    bb_hands: number;
+    bb_groups: { blind: string; net: string }[];
+  }[];
+  context: { modes: string[] | null; capacities: number[] | null };
+  examples: {
+    hand_id: string;
+    revision_id: string;
+    native_hand_id: string | null;
+    occurred_at: string | null;
+  }[];
+};
 export function buildRevisionInput(
   id: string,
   hand: Hand,
@@ -194,6 +227,38 @@ export class StatisticsRepository {
         p_keys: [...keys],
       }),
     ) as unknown as StudyInput;
+  }
+  async playerDirectory(
+    filters: StatsFilters,
+    query: string,
+    role: string,
+    sort: string,
+    minimum: number,
+    offset: number,
+  ) {
+    return check(
+      await this.db.rpc("player_analytics_directory", {
+        p_filters: jsonEvidence(filters),
+        p_query: query,
+        p_role: role,
+        p_sort: sort,
+        p_min: minimum,
+        p_offset: offset,
+      }),
+    ) as unknown as PlayerDirectory;
+  }
+  async playerEncounters(
+    filters: StatsFilters,
+    player: string,
+    bucket: string,
+  ) {
+    return check(
+      await this.db.rpc("player_encounters", {
+        p_filters: jsonEvidence(filters),
+        p_player: player,
+        p_bucket: bucket,
+      }),
+    ) as unknown as PlayerEncounters;
   }
   async directory(
     filters: StatsFilters,

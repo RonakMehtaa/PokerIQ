@@ -4299,6 +4299,22 @@ export type Database = {
           starting: string;
         }[];
       };
+      player_analytics_directory: {
+        Args: {
+          p_filters: Json;
+          p_query: string;
+          p_role: string;
+          p_sort: string;
+          p_min: number;
+          p_offset: number;
+        };
+        Returns: Json;
+      };
+      player_encounters: {
+        Args: { p_filters: Json; p_player: string; p_bucket: string };
+        Returns: Json;
+      };
+      player_study_identity: { Args: { p_key: string }; Returns: boolean };
       study_players: {
         Args: {
           p_filters: Json;

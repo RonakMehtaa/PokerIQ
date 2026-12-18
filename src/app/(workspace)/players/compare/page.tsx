@@ -1,29 +1,51 @@
 import Link from "next/link";
 import { isUuid } from "@/application/poker/imports/model";
 import { statistics } from "@/application/poker/statistics/http";
-import { coverageLabel } from "@/application/poker/statistics/format";
 import {
   comparisonKeys,
   emptyGroup,
-  studyFilters,
   studyGroups,
-  studyUrl,
   type Query,
 } from "@/application/poker/statistics/study";
 import {
-  MetricDetails,
-  SampleNote,
-  Select,
-  StudyFilters,
-  StudyNav,
-  StudyStatus,
-  tableClass,
-  titleFor,
-} from "@/components/study/shared";
-import { Card } from "@/components/ui/card";
+  metricFor,
+  playerScope,
+  playerUrl,
+  reliableSourceLabel,
+} from "@/application/poker/statistics/player-analysis";
+import { countLabel } from "@/application/poker/statistics/presentation";
+import { AnalyticalHeader, ScopeControls } from "@/components/analytics/scope";
+import { Measure, metricTitle } from "@/components/players/analysis";
+import {
+  ReportPanel,
+  reportLink,
+  reportTable,
+} from "@/components/statistics/report";
+import { inputClass, Select } from "@/components/study/shared";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Player comparison" };
 const path = "/players/compare";
+const keys = [
+  "hands",
+  ...new Set([...comparisonKeys, "fold_to_three_bet"] as const),
+] as const;
+const displayed = [
+  "vpip",
+  "pfr",
+  "three_bet",
+  "rfi",
+  "fold_to_three_bet",
+  "cbet_flop",
+  "cbet_turn",
+  "cbet_river",
+  "af",
+  "afq",
+  "wtsd",
+  "wsd",
+  "wwsf",
+] as const;
+
 export default async function Comparison({
   searchParams,
 }: {
@@ -31,168 +53,191 @@ export default async function Comparison({
 }) {
   const query = await searchParams;
   const ids = [...new Set([query.opponent1, query.opponent2].filter(isUuid))];
+  const hero = query.hero !== "0";
+  const nameSearch =
+    typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
+  const { params, filters } = playerScope(query);
   const repo = await statistics();
-  const [identities, options] = await Promise.all([
+  const [identities, options, suggested] = await Promise.all([
     repo.studyIdentities(ids),
-    repo.options(),
+    repo.analyticalOptions(),
+    repo.playerDirectory(filters, nameSearch, "opponent", "hands", 0, 0),
   ]);
-  const valid = ids.filter((id) =>
-    identities.some((player) => player.id === id && !player.hero),
-  );
-  const subjects = ["hero", ...valid];
-  const keys = ["hands", ...comparisonKeys] as const;
-  const data = await repo.study(studyFilters(query), "player", subjects, keys);
-  const groups = studyGroups(data, keys);
-  const suggestions = options.players.slice(0, 150);
-  const filteredOptions = [
-    ...suggestions,
-    ...identities.filter(
-      (id) => !suggestions.some((player) => player.id === id.id),
+  const valid = ids.filter((key) =>
+    identities.some(
+      (i) => i.id === key && !i.hero && reliableSourceLabel(i.source_key),
     ),
-  ];
-  const mapped = await repo.studyIdentities(
-    filteredOptions.map((player) => player.id),
   );
-  const choices = mapped
-    .filter((p) => !p.hero)
-    .map((p) => [p.id, `${p.alias ?? p.source_key} · ${p.namespace}`] as const);
+  const subjects = [...(hero ? ["hero"] : []), ...valid];
+  const choices = new Map(
+    suggested.rows
+      .slice(0, 25)
+      .map((i) => [i.player_id, `${i.alias ?? i.source_key} · ${i.namespace}`]),
+  );
+  identities
+    .filter((i) => valid.includes(i.id))
+    .forEach((i) =>
+      choices.set(i.id, `${i.alias ?? i.source_key} · ${i.namespace}`),
+    );
+  const optionsList = [...choices];
+  const data = subjects.length
+    ? await repo.study(filters, "player", subjects, keys)
+    : null;
+  const groups = data ? studyGroups(data, keys) : new Map();
+  const view = {
+    opponent1: valid[0],
+    opponent2: valid[1],
+    hero: hero ? "1" : "0",
+    q: nameSearch,
+  };
   const name = (id: string) =>
     id === "hero"
       ? "Hero"
-      : (identities.find((p) => p.id === id)?.alias ??
-        identities.find((p) => p.id === id)?.source_key ??
+      : (identities.find((i) => i.id === id)?.alias ??
+        identities.find((i) => i.id === id)?.source_key ??
         "Historical player");
-  const gameMix = (id: string) =>
-    (groups.get(id)?.sample.modes ?? []).join(", ");
-  const mixed = valid.some(
-    (id) => gameMix(id) && gameMix("hero") && gameMix(id) !== gameMix("hero"),
-  );
   return (
-    <div className="mx-auto min-w-0 max-w-7xl space-y-4">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Player comparison
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Compare historical tendencies under the same filters. Differences are
-          descriptive and have no significance rating.
-        </p>
-      </header>
-      <StudyNav path={path} query={query} />
-      <StudyFilters
-        path={path}
-        query={{ ...query, player: undefined }}
-        sessions={options.sessions.map((s) => [
-          s.id,
-          s.label ?? "Unnamed session",
-        ])}
+    <div className="mx-auto max-w-[1450px] min-w-0 space-y-3.5">
+      <AnalyticalHeader
+        title="Player comparison"
+        description="Compare eligible decisions under a shared historical scope."
+        action={
+          <Link
+            href={playerUrl("/players", query)}
+            className={buttonVariants("outline", "min-h-9")}
+          >
+            Player directory
+          </Link>
+        }
+      />
+      <form
+        action={path}
+        className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-3"
       >
+        {Object.entries({ ...params, scope: "1" }).map(([key, value]) => (
+          <input type="hidden" name={key} value={value} key={key} />
+        ))}
+        <label className="grid gap-1 text-xs">
+          Find players
+          <input
+            name="q"
+            defaultValue={nameSearch}
+            className={inputClass}
+            maxLength={100}
+          />
+        </label>
         <Select
           name="opponent1"
           label="Historical player 1"
           value={valid[0]}
-          options={choices}
+          options={optionsList}
           empty="Choose a player"
         />
         <Select
           name="opponent2"
           label="Historical player 2"
           value={valid[1]}
-          options={choices}
+          options={optionsList}
           empty="Choose a player"
         />
-      </StudyFilters>
-      <SampleNote query={query} />
+        <Select
+          name="hero"
+          label="Hero"
+          value={hero ? "1" : "0"}
+          options={[
+            ["1", "Include hero"],
+            ["0", "Hide hero"],
+          ]}
+          empty="Include hero"
+        />
+        <button className={buttonVariants("default", "min-h-9")} type="submit">
+          Update comparison
+        </button>
+      </form>
+      <ScopeControls
+        hidePlayer
+        showTableSize
+        path={path}
+        query={params}
+        options={options}
+        units={data?.units ?? []}
+        view={view}
+      />
       {ids.length !== valid.length && (
         <p className="text-sm text-muted-foreground">
-          One or more selected historical identities are unavailable.
+          One or more selected source identities are unavailable for comparison.
         </p>
       )}
-      {valid.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          Choose a historical identity here or open an identity from the{" "}
-          <Link
-            className="text-primary underline"
-            href={studyUrl("/players", query)}
-          >
-            player directory
-          </Link>
-          .
+      {valid.length === 0 ? (
+        <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">
+          Choose a historical player to start a comparison.
         </p>
-      )}
-      {mixed && (
-        <p className="text-sm text-muted-foreground">
-          The selected players have different game types in this sample. Apply a
-          single game filter for a like-for-like comparison.
-        </p>
-      )}
-      <StudyStatus status={data.status} />
-      <Card className="overflow-x-auto">
-        <table className={tableClass}>
-          <thead>
-            <tr>
-              <th>Metric</th>
-              {subjects.map((id) => (
-                <th key={id} className="min-w-32">
-                  <Link
-                    className="text-primary underline"
-                    href={studyUrl("/players/" + id, query, {
-                      player: undefined,
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Apply the same game, stake and table-size filters to improve
+            comparability. Rates remain descriptive when samples or game mixes
+            differ.
+          </p>
+          <ReportPanel title="Observed rates and opportunity counts">
+            <div className="overflow-x-auto">
+              <table className={reportTable}>
+                <thead>
+                  <tr>
+                    <th>Metric</th>
+                    {subjects.map((id) => {
+                      const group = groups.get(id) ?? emptyGroup;
+                      const advanced = data?.rows.find(
+                        (row) =>
+                          row.cohort === id &&
+                          row.version === "advanced-nlhe-1",
+                      )?.sample;
+                      return (
+                        <th key={id} className="min-w-32">
+                          <Link
+                            href={playerUrl("/players/" + id, query)}
+                            className={reportLink}
+                          >
+                            {name(id)}
+                          </Link>
+                          <p className="text-xs font-normal text-muted-foreground">
+                            {countLabel(group.recorded)} observed ·{" "}
+                            {countLabel(group.eligible)} core eligible
+                          </p>
+                          <p className="text-xs font-normal text-muted-foreground">
+                            {group.sample.modes?.join(", ")}
+                            {advanced &&
+                            Number(advanced.pending) + Number(advanced.failed) >
+                              0
+                              ? ` · ${Number(advanced.pending) + Number(advanced.failed)} advanced unresolved`
+                              : ""}
+                          </p>
+                        </th>
+                      );
                     })}
-                  >
-                    {name(id)}
-                  </Link>
-                  <p className="text-xs font-normal text-muted-foreground">
-                    {(groups.get(id) ?? emptyGroup).recorded.toString()}{" "}
-                    recorded ·{" "}
-                    {(groups.get(id) ?? emptyGroup).eligible.toString()}{" "}
-                    eligible
-                  </p>
-                  {gameMix(id) && (
-                    <p className="text-xs font-normal capitalize text-muted-foreground">
-                      {gameMix(id)}
-                    </p>
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Coverage</th>
-              {subjects.map((id) => (
-                <td key={id} className="text-xs text-muted-foreground">
-                  {(groups.get(id) ?? emptyGroup).sample.coverage
-                    .map((c) => `${coverageLabel[c.coverage]} ${c.count}`)
-                    .join(" · ") || "No matching hands"}
-                </td>
-              ))}
-            </tr>
-            {comparisonKeys.map((key) => (
-              <tr key={key} className="align-top">
-                <th scope="row">{titleFor(key)}</th>
-                {subjects.map((id) => (
-                  <td key={id}>
-                    <MetricDetails
-                      showName={false}
-                      result={groups
-                        .get(id)
-                        ?.metrics.find((metric) => metric.metric === key)}
-                      query={query}
-                      scope={{
-                        player: id,
-                        back: "compare",
-                        opponent1: valid[0],
-                        opponent2: valid[1],
-                      }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayed.map((key) => (
+                    <tr key={key}>
+                      <td className="font-medium">{metricTitle(key)}</td>
+                      {subjects.map((id) => (
+                        <td key={id}>
+                          <Measure
+                            result={metricFor(groups.get(id), key)}
+                            keyName={key}
+                            bar
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ReportPanel>
+        </>
+      )}
     </div>
   );
 }
