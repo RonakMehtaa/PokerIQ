@@ -2788,6 +2788,19 @@ export type Database = {
       };
     };
     Views: {
+      poker_analytical_session_dates: {
+        Row: {
+          id: string;
+          label: string | null;
+          namespace: string;
+          started_at: string | null;
+          ended_at: string | null;
+          first_recorded: string | null;
+          last_recorded: string | null;
+          sort_start: string | null;
+        };
+        Relationships: [];
+      };
       analysis_observations: {
         Row: {
           basic_facts: Json | null;
@@ -3967,7 +3980,7 @@ export type Database = {
         Returns: string;
       };
       retry_import_evidence: { Args: { p_batch: string }; Returns: undefined };
-      group_imported_hands: { Args: { p_batch: string }; Returns: string[] };
+      group_imported_hands: { Args: { p_batch?: string }; Returns: string[] };
       historical_study_queue: {
         Args: {
           p_bucket: string;

@@ -383,6 +383,18 @@ export class StatisticsRepository {
       })),
     };
   }
+  async recordedSessionDates(id: string) {
+    const result = await this.db
+      .from("poker_analytical_session_dates")
+      .select("first_recorded,last_recorded")
+      .eq("id", id)
+      .maybeSingle();
+    if (result.error) throw result.error;
+    return result.data;
+  }
+  async groupImportedSessions() {
+    return check(await this.db.rpc("group_imported_hands", {})).length;
+  }
   async options() {
     const [players, sessions] = await Promise.all([
       this.db
@@ -391,9 +403,11 @@ export class StatisticsRepository {
         .order("alias")
         .limit(250),
       this.db
-        .from("sessions")
-        .select("id,label,started_at,ended_at,namespace")
-        .order("started_at", { ascending: false, nullsFirst: false })
+        .from("poker_analytical_session_dates")
+        .select(
+          "id,label,started_at,ended_at,namespace,first_recorded,last_recorded",
+        )
+        .order("sort_start", { ascending: false, nullsFirst: false })
         .limit(100),
     ]);
     return { players: check(players), sessions: check(sessions) };

@@ -63,6 +63,8 @@ export default async function Session({
   const basis = "Recorded session ledger";
   const imported = s.source === "online" && !settings;
   const report = study.totals;
+  const recorded =
+    imported && !s.started_at ? await repo.recordedSessionDates(id) : null;
   return (
     <div className="mx-auto min-w-0 max-w-7xl space-y-4">
       <Link
@@ -79,7 +81,9 @@ export default async function Session({
         </p>
         <p className="mt-1 text-sm">
           {imported && "First and last recorded hands · "}
-          {stamp(s.started_at)} – {stamp(s.ended_at)}
+          {recorded?.first_recorded
+            ? `${recorded.first_recorded.replace("T", " ")} – ${recorded.last_recorded?.replace("T", " ")} (source time, timezone unknown)`
+            : `${stamp(s.started_at)} – ${stamp(s.ended_at)}`}
         </p>
       </header>
       <div className="flex flex-wrap gap-4 text-sm">

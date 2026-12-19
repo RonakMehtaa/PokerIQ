@@ -306,3 +306,79 @@ test("carries selected sessions through analytics and compares active hand evide
     await context.close();
   }
 });
+
+test("groups recorded play times across imports without inventing a timezone", async ({
+  browser,
+  request,
+}) => {
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  const origin = "http://127.0.0.1:3100";
+  try {
+    await registerTestUser(page, request, testEmail());
+    const template = readFileSync(
+      "src/application/poker/parsing/fixtures/six-max.txt",
+      "utf8",
+    );
+    for (const time of ["2026/01/14 23:55:00", "2026/01/15 00:05:00"]) {
+      const id = randomUUID();
+      const bytes = Buffer.from(
+        template
+          .replace("SYN-six", "source-clock-" + id)
+          .replace("2026/01/14 19:00:00 -0500", time),
+      );
+      const path = "/api/hand-imports/" + id;
+      const batch = await page.request.post("/api/hand-imports", {
+        headers: { origin },
+        data: {
+          id,
+          attested: true,
+          files: [
+            {
+              name: "source-clock.txt",
+              size: bytes.length,
+              sha256: createHash("sha256").update(bytes).digest("hex"),
+            },
+          ],
+        },
+      });
+      expect(batch.ok()).toBe(true);
+      const upload = await page.request.put(path + "?file=0", {
+        headers: { origin, "Content-Type": "text/plain" },
+        data: bytes,
+      });
+      expect(upload.ok()).toBe(true);
+      const complete = await page.request.post(path, { headers: { origin } });
+      expect(complete.ok()).toBe(true);
+    }
+
+    await page.goto("/sessions");
+    const button = page.getByRole("button", { name: "Group imported hands" });
+    await expect(page.getByText(/No grouped sessions match/)).toBeVisible();
+    await button.click();
+    await expect(
+      page.getByText("1 imported session groups created."),
+    ).toBeVisible();
+    await expect(page.getByText("1 sessions · 2 observed hands")).toBeVisible();
+    await expect(
+      page.getByText("Source time · timezone unknown"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Historical trends" }),
+    ).toBeVisible();
+    await button.click();
+    await expect(page.getByText(/No unassigned complete hands/)).toBeVisible();
+    await page.goto("/sessions?sessionScope=latest");
+    await expect(page.getByText("1 sessions · 2 observed hands")).toBeVisible();
+    await page.getByRole("link", { name: "Imported · Érable" }).click();
+    await expect(
+      page.getByText(
+        /2026-01-14 23:55:00.*2026-01-15 00:05:00.*timezone unknown/,
+      ),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

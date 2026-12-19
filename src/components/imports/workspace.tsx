@@ -832,7 +832,7 @@ function ImportDetail({
       {!busy && count.partial + count.rejected > 0 && (
         <BatchRecovery batch={batch} refresh={refresh} />
       )}
-      {batch.results.dated > 0 && (
+      {count.imported > count.partial && (
         <div className="space-y-2">
           <Button
             type="button"
@@ -848,7 +848,8 @@ function ImportDetail({
           <p className="text-sm text-muted-foreground">
             Groups use the same hero, table, stakes and currency or tournament
             within this import. A gap over 60 minutes starts a new group.
-            Undated hands remain available in Hand History.
+            Recorded times without a timezone are grouped separately. Hands
+            without a usable play time remain in Hand History.
           </p>
           {groupFeedback && (
             <p role="status" className="text-sm">

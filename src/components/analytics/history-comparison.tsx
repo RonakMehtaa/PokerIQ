@@ -280,8 +280,9 @@ export async function HistoryComparison({ query }: { query: Query }) {
                     .filter((s) => s.ended_at || s.namespace !== "live-logger")
                     .map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.started_at?.slice(0, 10) ?? "Undated"} ·{" "}
-                        {s.label ?? "Unnamed session"}
+                        {(s.started_at ?? s.first_recorded)?.slice(0, 10) ??
+                          "Undated"}{" "}
+                        · {s.label ?? "Unnamed session"}
                       </option>
                     ))}
                 </select>

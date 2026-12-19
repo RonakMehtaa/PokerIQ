@@ -1,5 +1,7 @@
 import { fraction } from "@/application/poker/analysis/report";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { statistics } from "@/application/poker/statistics/http";
 import {
   analyticalScope,
@@ -20,6 +22,18 @@ const sorts = [
   ["hands", "Most hands"],
   ["hours", "Longest recorded duration"],
 ] as const;
+
+async function groupImports() {
+  "use server";
+  let grouped = "failed";
+  try {
+    const repo = await statistics("POST", (await headers()).get("origin"));
+    grouped = String(await repo.groupImportedSessions());
+  } catch {
+    // The page can still show existing sessions after a failed attempt.
+  }
+  redirect("/sessions?grouped=" + grouped);
+}
 
 export async function SessionHistory({ query }: { query: Query }) {
   const { params, filters } = analyticalScope(query);
@@ -71,6 +85,30 @@ export async function SessionHistory({ query }: { query: Query }) {
           </div>
         }
       />
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <form action={groupImports}>
+          <button
+            className={buttonVariants("outline", "min-h-9")}
+            type="submit"
+          >
+            Group imported hands
+          </button>
+        </form>
+        {query.grouped === "failed" ? (
+          <p role="alert">Could not group imported hands. Try again.</p>
+        ) : typeof query.grouped === "string" && /^\d+$/.test(query.grouped) ? (
+          <p role="status">
+            {Number(query.grouped)
+              ? `${query.grouped} imported session groups created.`
+              : "No unassigned complete hands with a usable play time and table or tournament were found."}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Group unassigned hands by table and play time across completed
+            imports.
+          </p>
+        )}
+      </div>
       <ScopeControls
         path="/sessions"
         query={params}
@@ -138,7 +176,7 @@ export async function SessionHistory({ query }: { query: Query }) {
                     {[
                       "Select",
                       "Session",
-                      "Play date (UTC)",
+                      "Play date",
                       "Game / stakes",
                       "Hands",
                       "Reconciled net",
@@ -154,7 +192,7 @@ export async function SessionHistory({ query }: { query: Query }) {
                     <tr key={row.id}>
                       <td>
                         <input
-                          aria-label={`Select ${row.label ?? "session"} ${(row.started_at ?? row.first_hand)?.slice(0, 10) ?? "undated"}`}
+                          aria-label={`Select ${row.label ?? "session"} ${(row.started_at ?? row.first_hand ?? row.first_recorded)?.slice(0, 10) ?? "undated"}`}
                           name="sessions"
                           type="checkbox"
                           value={row.id}
@@ -174,8 +212,18 @@ export async function SessionHistory({ query }: { query: Query }) {
                         </Link>
                       </td>
                       <td>
-                        {(row.started_at ?? row.first_hand)?.slice(0, 10) ??
-                          "Undated"}
+                        {(
+                          row.started_at ??
+                          row.first_hand ??
+                          row.first_recorded
+                        )?.slice(0, 10) ?? "Undated"}
+                        {!row.started_at &&
+                          !row.first_hand &&
+                          row.first_recorded && (
+                            <p className="text-xs text-muted-foreground">
+                              Source time · timezone unknown
+                            </p>
+                          )}
                       </td>
                       <td className="capitalize">
                         {row.mode} · {stakesText(row.stake, row.unit)}
@@ -208,7 +256,8 @@ export async function SessionHistory({ query }: { query: Query }) {
               </table>
               {!rows.length && (
                 <p className="p-4 text-sm text-muted-foreground">
-                  No sessions with recorded hands match this scope.
+                  No grouped sessions match this scope. Group imported hands
+                  above or reset your filters.
                 </p>
               )}
             </div>

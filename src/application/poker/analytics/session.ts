@@ -17,6 +17,7 @@ export type SessionList = {
     unit: string | null;
     started_at: string | null;
     first_hand: string | null;
+    first_recorded: string | null;
     ended_at: string | null;
     hands: number;
     reconciled: number;
@@ -34,6 +35,7 @@ export type SessionTrendPoint = {
   label: string | null;
   unit: string;
   moment: string;
+  source_clock: boolean;
   hands: number;
   reconciled: number;
   net: string | null;
@@ -48,6 +50,8 @@ type SessionChoice = {
   label: string | null;
   started_at: string | null;
   ended_at: string | null;
+  first_recorded?: string | null;
+  last_recorded?: string | null;
 };
 export const comparisonPresets = {
   previous: "Latest session vs previous session",
@@ -71,12 +75,16 @@ export function comparisonScope(
       : selectedA.length || selectedB.length
         ? "custom"
         : "previous";
+  const end = (s: SessionChoice) => s.ended_at ?? s.last_recorded ?? "";
+  const start = (s: SessionChoice) => s.started_at ?? s.first_recorded ?? "";
   const completed = sessions
-    .filter((s) => s.ended_at)
+    .filter((s) => end(s))
     .sort(
       (a, b) =>
-        b.ended_at!.localeCompare(a.ended_at!) ||
-        (b.started_at ?? "").localeCompare(a.started_at ?? "") ||
+        end(b).slice(0, 10).localeCompare(end(a).slice(0, 10)) ||
+        Number(!!b.ended_at) - Number(!!a.ended_at) ||
+        end(b).localeCompare(end(a)) ||
+        start(b).localeCompare(start(a)) ||
         b.id.localeCompare(a.id),
     );
   const latest = completed[0],
@@ -112,7 +120,7 @@ export function comparisonScope(
     a = current ? { session: current.id } : null;
     b = previous ? { session: previous.id } : null;
     if (preset === "baseline") {
-      const day = current?.started_at?.slice(0, 10);
+      const day = current && start(current).slice(0, 10);
       b = day ? { from: shiftDay(day, -30), to: shiftDay(day, -1) } : null;
       if (current)
         extra = [

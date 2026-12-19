@@ -26,15 +26,18 @@ const views = {
 } as const;
 
 export function SessionTrend({ points }: { points: SessionTrendPoint[] }) {
-  const units = [...new Set(points.map((point) => point.unit))];
+  const seriesKey = (point: SessionTrendPoint) =>
+    point.unit + (point.source_clock ? "/source" : "");
+  const units = [
+    ...new Map(points.map((point) => [seriesKey(point), point])).values(),
+  ];
+  const keys = units.map(seriesKey);
   const [unitPreference, setUnit] = useState<string>();
   const unit =
-    unitPreference && units.includes(unitPreference)
-      ? unitPreference
-      : units[0];
+    unitPreference && keys.includes(unitPreference) ? unitPreference : keys[0];
   const [measure, setMeasure] = useState<keyof typeof views>("net");
   const values = points
-    .filter((point) => point.unit === unit)
+    .filter((point) => seriesKey(point) === unit)
     .map((point) => ({
       ...point,
       day: point.moment.slice(0, 10),
@@ -42,7 +45,7 @@ export function SessionTrend({ points }: { points: SessionTrendPoint[] }) {
         point[measure] === null
           ? null
           : Number(point[measure]) /
-            (measure === "rolling_vpip" ? 1 : 10 ** unitScale(unit)),
+            (measure === "rolling_vpip" ? 1 : 10 ** unitScale(point.unit)),
     }));
   if (!values.length) return null;
   return (
@@ -68,15 +71,16 @@ export function SessionTrend({ points }: { points: SessionTrendPoint[] }) {
             </select>
           </label>
           <label className="grid gap-1 text-xs">
-            Financial unit{" "}
+            Financial unit and play clock{" "}
             <select
               className={inputClass}
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
             >
-              {units.map((key) => (
-                <option key={key} value={key}>
-                  {unitText(key)}
+              {units.map((point) => (
+                <option key={seriesKey(point)} value={seriesKey(point)}>
+                  {unitText(point.unit)} ·{" "}
+                  {point.source_clock ? "Source time" : "UTC"}
                 </option>
               ))}
             </select>
@@ -84,9 +88,9 @@ export function SessionTrend({ points }: { points: SessionTrendPoint[] }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Dated sessions only, shown in play order. Rolling VPIP sums eligible
-        decisions across the current and four preceding sessions in the same
-        unit.
+        Dated sessions in play order. Source-clock sessions have no verified
+        timezone. Rolling VPIP sums eligible decisions across the current and
+        four preceding sessions in the same financial unit and play clock.
       </p>
       {values.some((point) => point.value !== null) ? (
         <div className="h-52 min-w-0">
@@ -110,7 +114,7 @@ export function SessionTrend({ points }: { points: SessionTrendPoint[] }) {
                       <p>
                         {measure === "rolling_vpip"
                           ? `${point.rolling_vpip == null ? "Unavailable" : Number(point.rolling_vpip).toFixed(1) + "%"} rolling · ${rate(point.vpip_n, point.vpip_d)} this session (${point.vpip_d ?? 0} eligible)`
-                          : money(point[measure], unit)}
+                          : money(point[measure], point.unit)}
                       </p>
                     </div>
                   ) : null;
