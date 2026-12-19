@@ -11,11 +11,13 @@ export function HandActions({
   revision,
   edit,
   onDeleted,
+  hideEdit = false,
 }: {
   id: string;
   revision: string;
   edit?: () => void;
   onDeleted?: () => void;
+  hideEdit?: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,15 +50,19 @@ export function HandActions({
         Hand actions
       </summary>
       <div className="mt-1 flex min-w-0 flex-wrap gap-1">
-        {edit ? (
-          <button type="button" className={actionClass} onClick={edit}>
-            Edit hand
-          </button>
-        ) : (
-          <Link className={actionClass} href={"/hand-history/build?hand=" + id}>
-            Edit hand
-          </Link>
-        )}
+        {!hideEdit &&
+          (edit ? (
+            <button type="button" className={actionClass} onClick={edit}>
+              Edit hand
+            </button>
+          ) : (
+            <Link
+              className={actionClass}
+              href={"/hand-history/build?hand=" + id}
+            >
+              Edit hand
+            </Link>
+          ))}
         <Link className={actionClass} href={"/hand-history/" + id}>
           View details
         </Link>

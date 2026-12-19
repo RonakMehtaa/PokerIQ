@@ -12,7 +12,7 @@ export function Tap({
       aria-pressed={selected}
       {...props}
       className={cn(
-        "min-h-11 min-w-11 rounded-md border border-border bg-card px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50",
+        "min-h-11 min-w-11 touch-manipulation rounded-md border border-border bg-card px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50",
         selected && "border-primary bg-primary/15 text-primary",
         className,
       )}
@@ -21,7 +21,7 @@ export function Tap({
 }
 export const primary = "border-primary bg-primary text-primary-foreground";
 const field =
-  "min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-base outline-ring";
+  "min-h-11 w-full min-w-0 scroll-mb-32 rounded-md border border-border bg-background px-3 text-base outline-ring";
 export function Field({
   label,
   numeric,

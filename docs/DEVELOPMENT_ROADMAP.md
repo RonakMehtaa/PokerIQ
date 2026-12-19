@@ -32,6 +32,7 @@
 | M12.5 | Historical Player Analysis | Searchable rates and scope, player profiles and comparison, historical encounters, and observed revealed-card evidence. [Player Analysis audit](product-audit/m12-5/README.md) |
 | M12.6 | Advanced analytical reporting and common historical report templates | Ready-made profitability, preflop and postflop reports, shared scope, saved configurations and supporting hands. [Historical report audit](product-audit/m12-6/README.md) |
 | M12.7 | Universal scope and historical comparisons | Shared calendar and session selections, session performance, context-aware cohort comparisons, and historical trends. [Scope and comparison contract](SESSION_ANALYSIS.md) |
+| M12.7.1 | Live Poker mobile logging | Quick Log and Detailed Log, compact cash controls, faster card and street entry, and draft and retry verification. [Mobile logging audit](product-audit/m12-7-1/README.md) |
 | M13.0 | Shared analytical intelligence foundation | Evidence contracts, cross-metric rules, readiness, reproducible findings and meaningful abstention. |
 | M13.1 | Automated My Game Assessment | Strengths, recurring patterns, financial contributors and prioritized potential weaknesses for completed play. |
 | M13.2 | Historical Player Assessment | Contextual tendencies and qualified weakness hypotheses for off-table study. |

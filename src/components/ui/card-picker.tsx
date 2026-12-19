@@ -13,14 +13,24 @@ export function CardPicker({
   known,
   onChange,
   labels,
+  initialSlot,
+  autoThrough,
 }: {
   title: string;
   cards: (Card | null)[];
   known: (Card | null)[];
   onChange: (cards: (Card | null)[]) => void;
   labels: string[];
+  initialSlot?: number;
+  autoThrough?: number;
 }) {
-  const [slot, setSlot] = useState<number | null>(null);
+  const [slot, setSlot] = useState<number | null>(() => {
+    if (initialSlot === undefined) return null;
+    const missing = cards.findIndex(
+      (value, index) => index >= initialSlot && !value,
+    );
+    return missing < 0 ? null : missing;
+  });
   const [rank, setRank] = useState<(typeof ranks)[number] | null>(null);
   return (
     <div className="space-y-2">
@@ -32,7 +42,7 @@ export function CardPicker({
             selected={slot === i}
             aria-label={labels[i] + (card ? " " + textCard(card) : " unknown")}
             onClick={() => {
-              setSlot(slot === i ? null : i);
+              setSlot(slot === i && initialSlot === undefined ? null : i);
               setRank(null);
             }}
             className={
@@ -47,9 +57,14 @@ export function CardPicker({
       </div>
       {slot !== null && (
         <div className="rounded-md border border-border p-2">
-          <div className="grid grid-cols-5 gap-1 sm:grid-cols-7">
+          <div className="grid grid-cols-5 gap-1 min-[375px]:grid-cols-6 sm:grid-cols-7">
             {[...ranks].reverse().map((r) => (
-              <Tap key={r} selected={rank === r} onClick={() => setRank(r)}>
+              <Tap
+                key={r}
+                className="px-0"
+                selected={rank === r}
+                onClick={() => setRank(r)}
+              >
                 {r}
               </Tap>
             ))}
@@ -69,7 +84,10 @@ export function CardPicker({
                       onChange(next);
                       setRank(null);
                       const following = next.findIndex(
-                        (value, i) => i > slot && value === null,
+                        (value, i) =>
+                          i > slot &&
+                          (autoThrough === undefined || i <= autoThrough) &&
+                          value === null,
                       );
                       setSlot(following < 0 ? null : following);
                     }}

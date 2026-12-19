@@ -136,6 +136,7 @@ test("installable shell only caches public assets and syncs durable private draf
     ).toBeVisible();
     await act(button("New offline hand"));
     await act(button("BTN"));
+    await act(button("Detailed"));
     await act(button("Raise to"));
     await act(button("$15"));
     await expect(
@@ -218,6 +219,7 @@ test("installable shell only caches public assets and syncs durable private draf
     // New queue item conflicts if the online session is closed before foreground sync.
     await context.setOffline(true);
     await act(button("New offline hand"));
+    await act(button("Detailed"));
     await act(button("Fold"));
     await act(button("Queue entire hand"));
     const ended = await page.request.post("/api/live-poker", {
@@ -274,22 +276,16 @@ test("records the three-street mobile logger scenario and starts the next hand",
     await page.goto("/live-poker");
     await page.getByRole("button", { name: "Log Hand", exact: true }).tap();
     let taps = 0;
-    const tap = async (name: string, role: "button" | "summary" = "button") => {
+    const tap = async (name: string) => {
       taps++;
-      const control =
-        role === "button"
-          ? page.getByRole("button", { name, exact: true })
-          : page
-              .locator("summary")
-              .filter({ hasText: new RegExp("^" + name + "$") });
-      await control.tap();
+      await page.getByRole("button", { name, exact: true }).tap();
     };
     const step = (street: string) =>
       page.getByRole("list", { name: street + " timeline" });
     const time = performance.now();
+    await tap("Detailed");
     await tap("BTN");
     await tap("Raise to");
-    await tap("More amounts", "summary");
     await tap("$12");
     const call = page
       .getByRole("button", { name: /^Call(?: \$[0-9.]+)?$/ })
@@ -297,7 +293,6 @@ test("records the three-street mobile logger scenario and starts the next hand",
     if ((await call.textContent())?.trim() === "Call") {
       taps++;
       await call.tap();
-      await tap("More amounts", "summary");
       await tap("$12");
     } else {
       taps++;
@@ -307,15 +302,13 @@ test("records the three-street mobile logger scenario and starts the next hand",
       /Hero — Raise to \$12/,
       /Opponent — Call/,
     ]);
-    await tap("Board cards", "summary");
-    await tap("Flop 1 unknown");
+    await tap("Flop");
     await tap("A");
     await tap("Hearts");
     await tap("K");
     await tap("Clubs");
     await tap("5");
     await tap("Spades");
-    await tap("Flop");
     await tap("Bet");
     await tap("$15");
     await tap("Call");
@@ -324,9 +317,9 @@ test("records the three-street mobile logger scenario and starts the next hand",
       /Hero — Bet \$15/,
       /Opponent — Call\s*\$15/,
     ]);
+    await tap("Turn");
     await tap("8");
     await tap("Diamonds");
-    await tap("Turn");
     await tap("Bet");
     await tap("$20");
     await tap("Fold");

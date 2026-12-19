@@ -38,6 +38,9 @@ export function Logger({
   cancel,
   editing,
   offline = false,
+  draftStatus,
+  initialDetail = false,
+  onModeChange,
 }: {
   draft: LiveDraft;
   change: (next: LiveDraft) => void;
@@ -50,10 +53,20 @@ export function Logger({
   cancel: () => void;
   editing: boolean;
   offline?: boolean;
+  draftStatus?: string;
+  initialDetail?: boolean;
+  onModeChange?: (detailed: boolean) => void;
 }) {
   const [street, setStreet] = useState<LiveStreet>(
     draft.actions.at(-1)?.street ?? "preflop",
   );
+  const [detailed, setDetailed] = useState(
+    initialDetail ||
+      draft.actions.length > 0 ||
+      draft.board.some(Boolean) ||
+      Boolean(draft.stack),
+  );
+  const [showBoard, setShowBoard] = useState(false);
   const [actor, setActor] = useState("hero");
   const [pending, setPending] = useState<{
     kind: LiveAction["kind"];
@@ -98,7 +111,9 @@ export function Logger({
     .filter(({ a }) => a.street === street);
   const nextStreet = liveStreets[liveStreets.indexOf(street) + 1];
   const suggestion = recordedCallDifference(
-    draft.actions,
+    pending?.index != null
+      ? draft.actions.slice(0, pending.index)
+      : draft.actions,
     street,
     actor,
     scale,
@@ -107,6 +122,8 @@ export function Logger({
     ...draft.actions.map((a) => a.amount).reverse(),
     ...recent,
   ]);
+  const fastAmounts = [...shortcuts.fixed, ...shortcuts.extra.slice(0, 2)];
+  const otherAmounts = shortcuts.extra.slice(2);
   useEffect(() => {
     if (timeline.current)
       timeline.current.scrollTop = timeline.current.scrollHeight;
@@ -117,6 +134,24 @@ export function Logger({
     return ["CAD", "USD", "AUD"].includes(defaults.currency)
       ? "$" + value
       : defaults.currency + " " + value;
+  }
+  function changeStreet(next: LiveStreet) {
+    if (pending) {
+      setWarning("Add or cancel the action before switching streets.");
+      return;
+    }
+    setStreet(next);
+    setShowBoard(next !== "preflop" && next !== "showdown");
+    setWarning("");
+  }
+  function chooseMode(next: boolean) {
+    if (!next && pending) {
+      setWarning("Add or cancel the action before switching modes.");
+      return;
+    }
+    setDetailed(next);
+    onModeChange?.(next);
+    setWarning("");
   }
   function nameAction(kind: LiveAction["kind"], raiseTo: boolean) {
     if (kind === "raise") return raiseTo ? "Raise to" : "Raise by";
@@ -192,8 +227,48 @@ export function Logger({
       return;
     }
     setWarning("");
-    save(next, incomplete);
+    save(next, (!editing && !detailed) || incomplete);
   }
+  const result = (
+    <div>
+      <h3 className="mb-1 text-sm font-medium">Result</h3>
+      <div className="grid grid-cols-4 gap-1.5">
+        {(["won", "lost", "split", "unknown"] as const).map((r) => (
+          <Tap
+            key={r}
+            className="px-1"
+            selected={draft.result === r}
+            onClick={() => write("result", r)}
+          >
+            {actionLabel(r)}
+          </Tap>
+        ))}
+      </div>
+    </div>
+  );
+  const netAndNotes = (
+    <>
+      <div className="flex items-end gap-2">
+        <Field
+          numeric
+          label="Reported net result (optional)"
+          placeholder="e.g. 25"
+          value={draft.net.replace(/^-/, "")}
+          onChange={(e) => reportNet(e.target.value, loss)}
+        />
+        <Tap
+          selected={loss}
+          onClick={() => {
+            setLoss(!loss);
+            reportNet(draft.net, !loss);
+          }}
+        >
+          Loss
+        </Tap>
+      </div>
+      <Notes value={draft.notes} onChange={(v) => write("notes", v)} />
+    </>
+  );
   return (
     <div className="min-w-0 space-y-3">
       <Panel className="space-y-3 p-3 sm:p-4">
@@ -209,6 +284,23 @@ export function Logger({
           </div>
           <Tap onClick={cancel}>Back</Tap>
         </div>
+        <div
+          className="grid grid-cols-2 gap-1.5"
+          role="group"
+          aria-label="Logging mode"
+        >
+          <Tap selected={!detailed} onClick={() => chooseMode(false)}>
+            Quick Log
+          </Tap>
+          <Tap selected={detailed} onClick={() => chooseMode(true)}>
+            Detailed
+          </Tap>
+        </div>
+        {!detailed && draft.actions.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {draft.actions.length} recorded actions retained in Detailed.
+          </p>
+        )}
         <div>
           <h3 className="mb-1 text-sm font-medium">Hero position</h3>
           <div className="flex flex-wrap gap-1.5">
@@ -228,32 +320,61 @@ export function Logger({
           </div>
         </div>
         <CardPicker
+          key={detailed ? "detailed" : "quick"}
           title="Hole cards"
           labels={["Card 1", "Card 2"]}
           cards={draft.hole}
           known={[...draft.hole, ...draft.board]}
           onChange={(v) => write("hole", v)}
+          initialSlot={detailed ? undefined : 0}
         />
+        {!detailed && (
+          <>
+            {result}
+            <details>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+                Net result and notes
+              </summary>
+              <div className="space-y-2">{netAndNotes}</div>
+            </details>
+          </>
+        )}
       </Panel>
-      <Panel className="space-y-3 p-3 sm:p-4">
+      <Panel hidden={!detailed} className="space-y-3 p-3 sm:p-4">
         <div role="group" aria-label="Street" className="flex flex-wrap gap-1">
           {liveStreets.map((s) => (
             <Tap
               key={s}
               selected={street === s}
-              onClick={() => {
-                if (!pending) {
-                  setStreet(s);
-                  setWarning("");
-                } else
-                  setWarning(
-                    "Add or cancel the action before switching streets.",
-                  );
-              }}
+              onClick={() => changeStreet(s)}
             >
               {actionLabel(s)}
             </Tap>
           ))}
+        </div>
+        <div>
+          <Tap
+            aria-expanded={showBoard}
+            onClick={() => setShowBoard(!showBoard)}
+          >
+            Board cards
+          </Tap>
+          {showBoard && (
+            <div className="mt-2">
+              <CardPicker
+                key={street}
+                title="Community cards"
+                labels={["Flop 1", "Flop 2", "Flop 3", "Turn", "River"]}
+                cards={draft.board}
+                known={[...draft.hole, ...draft.board]}
+                onChange={(v) => write("board", v)}
+                initialSlot={street === "turn" ? 3 : street === "river" ? 4 : 0}
+                autoThrough={
+                  street === "flop" ? 2 : street === "turn" ? 3 : undefined
+                }
+              />
+            </div>
+          )}
         </div>
         <h3 className="text-sm font-semibold">{actionLabel(street)} actions</h3>
         {streetActions.length === 0 ? (
@@ -381,13 +502,13 @@ export function Logger({
                 {liveActorLabel(actor)} ·{" "}
                 {nameAction(pending.kind, pending.raiseTo)}
               </p>
-              {pending.kind === "all_in" && (
+              {(pending.kind === "all_in" || pending.kind === "raise") && (
                 <div className="flex flex-wrap gap-1">
                   <Tap
                     selected={!pending.raiseTo}
                     onClick={() => setPending({ ...pending, raiseTo: false })}
                   >
-                    Contribution
+                    {pending.kind === "raise" ? "Raise by" : "Contribution"}
                   </Tap>
                   <Tap
                     selected={pending.raiseTo}
@@ -403,19 +524,19 @@ export function Logger({
                     className="flex flex-wrap gap-1"
                     aria-label="Amount shortcuts"
                   >
-                    {shortcuts.fixed.map((value) => (
+                    {fastAmounts.map((value) => (
                       <Tap key={value} onClick={() => commit(pending, value)}>
                         {moneyLabel(value)}
                       </Tap>
                     ))}
                   </div>
-                  {shortcuts.extra.length > 0 && (
+                  {otherAmounts.length > 0 && (
                     <details>
                       <summary className="min-h-11 cursor-pointer py-3 text-sm">
                         More amounts
                       </summary>
                       <div className="flex flex-wrap gap-1">
-                        {shortcuts.extra.map((value) => (
+                        {otherAmounts.map((value) => (
                           <Tap
                             key={value}
                             onClick={() => commit(pending, value)}
@@ -495,40 +616,15 @@ export function Logger({
           {nextStreet && (
             <Tap
               disabled={Boolean(pending)}
-              onClick={() => setStreet(nextStreet)}
+              onClick={() => changeStreet(nextStreet)}
             >
               Next street
             </Tap>
           )}
         </div>
       </Panel>
-      <Panel className="space-y-1 p-3 sm:p-4">
-        <div>
-          <h3 className="mb-1 text-sm font-medium">Result</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {(["won", "lost", "split", "unknown"] as const).map((r) => (
-              <Tap
-                key={r}
-                selected={draft.result === r}
-                onClick={() => write("result", r)}
-              >
-                {actionLabel(r)}
-              </Tap>
-            ))}
-          </div>
-        </div>
-        <details>
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-            Board cards
-          </summary>
-          <CardPicker
-            title="Community cards"
-            labels={["Flop 1", "Flop 2", "Flop 3", "Turn", "River"]}
-            cards={draft.board}
-            known={[...draft.hole, ...draft.board]}
-            onChange={(v) => write("board", v)}
-          />
-        </details>
+      <Panel hidden={!detailed} className="space-y-1 p-3 sm:p-4">
+        {result}
         <details>
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
             Stack, net result, notes and tags
@@ -563,25 +659,7 @@ export function Logger({
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-2">
-              <Field
-                numeric
-                label="Reported net result (optional)"
-                placeholder="e.g. 25"
-                value={draft.net.replace(/^-/, "")}
-                onChange={(e) => reportNet(e.target.value, loss)}
-              />
-              <Tap
-                selected={loss}
-                onClick={() => {
-                  setLoss(!loss);
-                  reportNet(draft.net, !loss);
-                }}
-              >
-                Loss
-              </Tap>
-            </div>
-            <Notes value={draft.notes} onChange={(v) => write("notes", v)} />
+            {netAndNotes}
             <div className="flex flex-wrap gap-1">
               {[...new Set([...liveTags, ...draft.tags])].map((t) => (
                 <Tap
@@ -629,19 +707,30 @@ export function Logger({
             {warning}
           </p>
         )}
+        {draftStatus && (
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {draftStatus}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Tap
             disabled={busy}
             className={primary}
             onClick={() => saveHand(false, false)}
           >
-            {offline
-              ? editing
-                ? "Save queued changes"
-                : "Queue entire hand"
-              : editing
-                ? "Save hand changes"
-                : "Save entire hand"}
+            {busy
+              ? "Saving…"
+              : !detailed && !editing
+                ? offline
+                  ? "Queue hand"
+                  : "Save hand"
+                : offline
+                  ? editing
+                    ? "Save queued changes"
+                    : "Queue entire hand"
+                  : editing
+                    ? "Save hand changes"
+                    : "Save entire hand"}
           </Tap>
           <Tap disabled={busy} onClick={() => saveHand(!editing, editing)}>
             {editing
@@ -651,7 +740,7 @@ export function Logger({
                 : "Save hand and start next"}
           </Tap>
         </div>
-        {!editing && (
+        {!editing && detailed && (
           <Tap
             className="w-full border-transparent bg-transparent"
             disabled={busy}

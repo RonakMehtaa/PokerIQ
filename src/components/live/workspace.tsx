@@ -39,6 +39,7 @@ async function api<T>(path = "", body?: object): Promise<T> {
     body
       ? {
           method: "POST",
+          signal: AbortSignal.timeout(12_000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         }
@@ -58,8 +59,9 @@ function storeDraft(key: string, value: DraftState | null) {
   try {
     if (value) localStorage.setItem(key, JSON.stringify(value));
     else localStorage.removeItem(key);
+    return true;
   } catch {
-    /* Storage can be unavailable in private browsing. */
+    return false;
   }
 }
 function restoreDraft(key: string): DraftState | null {
@@ -86,6 +88,9 @@ export function LiveWorkspace({
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState<DraftState | null>(null);
   const [draftExists, setDraftExists] = useState(false);
+  const [draftFailed, setDraftFailed] = useState(false);
+  const [detailed, setDetailed] = useState(false);
+  const inFlight = useRef(false);
   const [now, setNow] = useState(0);
   const startRequest = useRef<string | null>(null);
   const session =
@@ -109,17 +114,23 @@ export function LiveWorkspace({
   }, []);
   useEffect(() => {
     let live = true;
-    if (sessionId)
+    if (sessionId) {
+      queueMicrotask(() => {
+        if (live) {
+          setDraftExists(Boolean(restoreDraft(draftKey)));
+          setDraftFailed(false);
+        }
+      });
       api<Recent>("?session=" + sessionId)
         .then((r) => {
           if (live) {
             setRecent(r);
-            setDraftExists(Boolean(restoreDraft(draftKey)));
           }
         })
         .catch((e: Error) => {
           if (live) setError(e.message);
         });
+    }
     return () => {
       live = false;
     };
@@ -145,11 +156,12 @@ export function LiveWorkspace({
           d?.notes ||
           d?.tags.length ||
           d?.result !== "unknown");
-      storeDraft(draftKey, meaningful ? value : null);
-      setDraftExists(Boolean(meaningful));
+      const stored = storeDraft(draftKey, meaningful ? value : null);
+      setDraftFailed(!stored);
+      setDraftExists(Boolean(meaningful && stored));
     }
   }
-  function begin(reopen?: RecentHand) {
+  function begin(reopen?: RecentHand, detail = false) {
     if (!session) return;
     setError("");
     setNotice("");
@@ -168,6 +180,7 @@ export function LiveWorkspace({
       );
       return;
     }
+    setDetailed(detail);
     change({
       hand: reopen?.id ?? crypto.randomUUID(),
       expected: reopen?.revision ?? null,
@@ -184,7 +197,18 @@ export function LiveWorkspace({
     if (restoreDraft(draftKey)?.hand === hand.id) change(null);
     setNotice("Hand permanently deleted.");
   }
+  function closeEntry() {
+    if (
+      !draftFailed ||
+      window.confirm(
+        "This draft could not be saved on this device. Close the editor and discard the unsaved changes?",
+      )
+    )
+      setEntry(null);
+  }
   async function work(action: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -197,6 +221,7 @@ export function LiveWorkspace({
           : "The operation was interrupted. Try again.",
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -233,7 +258,7 @@ export function LiveWorkspace({
     });
   }
   function save(next: boolean, incomplete: boolean) {
-    if (!entry || !session) return;
+    if (!entry || !session || inFlight.current) return;
     const attempt = entry.pending
       ? entry
       : {
@@ -264,6 +289,13 @@ export function LiveWorkspace({
           expected: attempt.expected,
           values: attempt.draft,
         });
+        if (
+          !Number.isSafeInteger(result?.count) ||
+          !Array.isArray(result?.hands)
+        )
+          throw new Error(
+            "The server did not confirm the save. Your draft is ready to retry.",
+          );
         setRecent(result);
         change(
           attempt.pending?.next
@@ -316,23 +348,17 @@ export function LiveWorkspace({
       {sessions === null && !error && (
         <p className="text-sm text-muted-foreground">Loading sessions…</p>
       )}
-      {session?.mode === "cash" && session.ended === null && !entry && (
-        <OfflineSetup owner={owner} session={session} />
-      )}
       {session && entry ? (
         <div className="space-y-2 min-w-0">
-          <a
-            className="inline-flex min-h-11 items-center text-sm text-primary underline"
-            href="/offline-logger"
-          >
-            Open offline logger
-          </a>
           {entry.pending && !busy && (
-            <div className="flex flex-wrap gap-2">
+            <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-background p-2">
+              <p className="basis-full text-xs text-muted-foreground">
+                Save unconfirmed. Retry sends the same hand.
+              </p>
               <Tap className={primary} onClick={() => save(false, false)}>
                 Retry save
               </Tap>
-              <Tap onClick={() => setEntry(null)}>Back to session</Tap>
+              <Tap onClick={closeEntry}>Back to session</Tap>
             </div>
           )}
           <fieldset
@@ -353,8 +379,21 @@ export function LiveWorkspace({
                 .filter((stack) => stack.value)}
               busy={busy}
               save={save}
-              cancel={() => setEntry(null)}
+              cancel={closeEntry}
               editing={entry.expected !== null}
+              initialDetail={detailed}
+              onModeChange={setDetailed}
+              draftStatus={
+                entry.pending
+                  ? busy
+                    ? "Saving this hand…"
+                    : "Save unconfirmed"
+                  : draftFailed
+                    ? "Draft could not be saved on this device."
+                    : draftExists
+                      ? "Draft saved on this device"
+                      : undefined
+              }
             />
           </fieldset>
         </div>
@@ -372,6 +411,9 @@ export function LiveWorkspace({
               deleted={deleted}
               control={control}
             />
+          )}
+          {session?.mode === "cash" && session.ended === null && (
+            <OfflineSetup owner={owner} session={session} />
           )}
           {sessions &&
             !sessions.some((item) => item.ended === null) &&
@@ -441,6 +483,16 @@ function Setup({
   mode: Mode;
   levelsOnly?: boolean;
 }) {
+  const cashStart = mode === "cash" && !levelsOnly;
+  const stakes = [
+    ["1", "2"],
+    ["1", "3"],
+    ["2", "5"],
+  ];
+  const preset = stakes.some(
+    ([small, big]) => value.small === small && value.big === big,
+  );
+  const [custom, setCustom] = useState(false);
   function field(key: keyof LiveSettings, label: string, numeric = false) {
     return (
       <Field
@@ -451,6 +503,22 @@ function Setup({
       />
     );
   }
+  const ante = (
+    <Select
+      label="Ante structure"
+      value={value.anteType}
+      onChange={(e) =>
+        change({
+          ...value,
+          anteType: e.target.value as LiveSettings["anteType"],
+        })
+      }
+    >
+      <option value="none">None</option>
+      <option value="per-player">Per player</option>
+      <option value="big-blind">Big blind ante</option>
+    </Select>
+  );
   return (
     <div className="space-y-2">
       {!levelsOnly && (
@@ -469,27 +537,35 @@ function Setup({
       )}
       {mode === "cash" && (
         <div className="flex flex-wrap gap-1.5">
-          {[
-            ["1", "2"],
-            ["1", "3"],
-            ["2", "5"],
-          ].map(([small, big]) => (
+          {stakes.map(([small, big]) => (
             <Tap
               key={big}
               selected={value.small === small && value.big === big}
-              onClick={() => change({ ...value, small, big })}
+              onClick={() => {
+                setCustom(false);
+                change({ ...value, small, big });
+              }}
             >
               {small}/{big}
             </Tap>
           ))}
-          <Tap onClick={() => change({ ...value, small: "", big: "" })}>
-            Custom
-          </Tap>
+          {cashStart && (
+            <Tap
+              selected={custom || !preset}
+              onClick={() => setCustom(!custom)}
+            >
+              Custom blinds
+            </Tap>
+          )}
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        {field("small", "Small blind", true)}
-        {field("big", "Big blind", true)}
+        {(!cashStart || custom || !preset) && (
+          <>
+            {field("small", "Small blind", true)}
+            {field("big", "Big blind", true)}
+          </>
+        )}
         <Select
           label="Table size"
           value={value.capacity}
@@ -503,34 +579,33 @@ function Setup({
             </option>
           ))}
         </Select>
-        <Select
-          label="Ante structure"
-          value={value.anteType}
-          onChange={(e) =>
-            change({
-              ...value,
-              anteType: e.target.value as LiveSettings["anteType"],
-            })
-          }
-        >
-          <option value="none">None</option>
-          <option value="per-player">Per player</option>
-          <option value="big-blind">Big blind ante</option>
-        </Select>
+        {cashStart && field("initial", "Initial buy-in", true)}
+        {!cashStart && ante}
       </div>
-      {value.anteType !== "none" && field("ante", "Ante", true)}
+      {!cashStart && value.anteType !== "none" && field("ante", "Ante", true)}
       {!levelsOnly && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            {field("initial", "Initial buy-in", true)}
-            {field("startingStack", "Starting stack (optional)", true)}
-          </div>
+          {!cashStart && (
+            <div className="grid grid-cols-2 gap-2">
+              {field("initial", "Initial buy-in", true)}
+            </div>
+          )}
           <details>
-            <summary className="min-h-11 py-2 text-sm">Session notes</summary>
-            <Notes
-              value={value.notes}
-              onChange={(notes) => change({ ...value, notes })}
-            />
+            <summary className="min-h-11 cursor-pointer py-3 text-sm">
+              Optional session details
+            </summary>
+            <div className="space-y-2">
+              {cashStart && ante}
+              {cashStart &&
+                value.anteType !== "none" &&
+                field("ante", "Ante", true)}
+              {field("startingStack", "Starting stack (optional)", true)}
+              <Notes
+                label="Session notes"
+                value={value.notes}
+                onChange={(notes) => change({ ...value, notes })}
+              />
+            </div>
           </details>
         </>
       )}
@@ -553,6 +628,7 @@ function StartPanel({
           ...emptySettings,
           ...defaults.settings,
           notes: "",
+          initial: "",
           additional: [],
           breakStarted: null,
           breakSeconds: 0,
@@ -584,6 +660,7 @@ function StartPanel({
                   small: m === "cash" ? "1" : "100",
                   big: m === "cash" ? "2" : "200",
                   ante: "",
+                  initial: "",
                   anteType: "none",
                   startingStack: "",
                 });
@@ -620,7 +697,7 @@ function SessionPanel({
   now: number;
   busy: boolean;
   draftExists: boolean;
-  begin: (hand?: RecentHand) => void;
+  begin: (hand?: RecentHand, detail?: boolean) => void;
   deleted: (hand: RecentHand) => void;
   control: (action: string, values?: LiveSettings, amount?: string) => void;
 }) {
@@ -685,13 +762,16 @@ function SessionPanel({
           )}
         </dl>
         {!session.ended && (
-          <Tap
-            className={primary + " w-full"}
-            disabled={busy}
-            onClick={() => begin()}
-          >
-            {draftExists ? "Resume draft" : "Log Hand"}
-          </Tap>
+          <div className={draftExists ? "grid" : "grid grid-cols-2 gap-2"}>
+            <Tap className={primary} disabled={busy} onClick={() => begin()}>
+              {draftExists ? "Resume draft" : "Log Hand"}
+            </Tap>
+            {!draftExists && (
+              <Tap disabled={busy} onClick={() => begin(undefined, true)}>
+                Detailed Log
+              </Tap>
+            )}
+          </div>
         )}
       </Card>
       <Card className="space-y-2 p-3 sm:p-4">
@@ -729,14 +809,19 @@ function SessionPanel({
                 })}{" "}
                 · {hand.draft.result} · {hand.defaults.small}/
                 {hand.defaults.big}
+                {hand.draft.net && ` · ${hand.draft.net} reported`}
+                {hand.draft.coverage === "partial_live_note" && " · Partial"}
               </p>
             </div>
-            <HandActions
-              id={hand.id}
-              revision={hand.revision}
-              edit={() => begin(hand)}
-              onDeleted={() => deleted(hand)}
-            />
+            <div className="flex flex-wrap items-start gap-1.5">
+              <Tap onClick={() => begin(hand)}>Edit hand</Tap>
+              <HandActions
+                id={hand.id}
+                revision={hand.revision}
+                onDeleted={() => deleted(hand)}
+                hideEdit
+              />
+            </div>
           </div>
         ))}
       </Card>
@@ -804,29 +889,43 @@ function SessionPanel({
               {session.mode === "cash" ? "additional buy-ins" : "reentries"}
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {resultField("venue", "Venue", false)}
-              {resultField("initial", "Initial buy-in")}
               {session.mode === "cash" ? (
-                <>
-                  {resultField("cashOut", "Cash-out")}
-                  {resultField("expenses", "Expenses")}
-                  {resultField("tips", "Tips")}
-                  {resultField("rewards", "Rewards or rakeback")}
-                </>
+                resultField("cashOut", "Cash-out")
               ) : (
                 <>
                   {resultField("finish", "Finish")}
                   {resultField("payout", "Payout")}
-                  {resultField("fees", "Fees")}
-                  {resultField("bounties", "Bounties")}
-                  {resultField("refunds", "Refunds")}
                 </>
               )}
             </div>
-            <Notes
-              value={result.notes}
-              onChange={(notes) => setResult({ ...result, notes })}
-            />
+            <details>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm">
+                Adjustments and notes
+              </summary>
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  {resultField("venue", "Venue", false)}
+                  {resultField("initial", "Initial buy-in")}
+                  {session.mode === "cash" ? (
+                    <>
+                      {resultField("expenses", "Expenses")}
+                      {resultField("tips", "Tips")}
+                      {resultField("rewards", "Rewards or rakeback")}
+                    </>
+                  ) : (
+                    <>
+                      {resultField("fees", "Fees")}
+                      {resultField("bounties", "Bounties")}
+                      {resultField("refunds", "Refunds")}
+                    </>
+                  )}
+                </div>
+                <Notes
+                  value={result.notes}
+                  onChange={(notes) => setResult({ ...result, notes })}
+                />
+              </div>
+            </details>
             <Tap
               disabled={busy}
               className={primary}

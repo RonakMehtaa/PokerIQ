@@ -92,6 +92,8 @@ export function OfflineWorkspace() {
   const [passphrase, setPassphrase] = useState("");
   const [owner, setOwner] = useState<string | null>(null);
   const [isOnline, setOnline] = useState(false);
+  const saving = useRef(false);
+  const [detailed, setDetailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -312,7 +314,8 @@ export function OfflineWorkspace() {
 
   async function save(next: boolean, incomplete: boolean) {
     const entry = latestWork.current;
-    if (!entry) return;
+    if (!entry || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError("");
     try {
@@ -337,7 +340,7 @@ export function OfflineWorkspace() {
                       ...entry.draft,
                       coverage: incomplete
                         ? "partial_live_note"
-                        : "selective_live_hand",
+                        : row.draft.coverage,
                     },
                   }
                 : x,
@@ -369,6 +372,7 @@ export function OfflineWorkspace() {
     } catch (problem) {
       failure(problem);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -526,20 +530,24 @@ export function OfflineWorkspace() {
             </p>
           )}
           {work && (
-            <Logger
-              key={work.hand}
-              draft={work.draft}
-              change={change}
-              defaults={edit?.defaults ?? data.session.defaults}
-              mode="cash"
-              recent={[]}
-              recentStacks={[]}
-              busy={busy}
-              save={(next, incomplete) => void save(next, incomplete)}
-              editing={Boolean(edit)}
-              cancel={closeEditor}
-              offline
-            />
+            <fieldset disabled={busy} className="min-w-0">
+              <Logger
+                key={work.hand}
+                draft={work.draft}
+                change={change}
+                defaults={edit?.defaults ?? data.session.defaults}
+                mode="cash"
+                recent={[]}
+                recentStacks={[]}
+                busy={busy}
+                save={(next, incomplete) => void save(next, incomplete)}
+                editing={Boolean(edit)}
+                cancel={closeEditor}
+                offline
+                initialDetail={detailed}
+                onModeChange={setDetailed}
+              />
+            </fieldset>
           )}
           {!work && (
             <section className="space-y-2">

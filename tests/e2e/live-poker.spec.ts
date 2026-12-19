@@ -40,6 +40,10 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
     page.getByRole("button", { name: "Spades", exact: true }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Hearts", exact: true }).click();
+  await page.getByRole("button", { name: "Detailed", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Card 1 A♠", exact: true }),
+  ).toBeVisible();
   const timeline = page.getByRole("list", {
     name: "Preflop timeline",
     exact: true,
@@ -94,7 +98,6 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await expect(page.getByRole("status")).toContainText("1 recorded");
   expect(writes).toBe(1);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByText("Hand actions", { exact: true }).click();
   if (process.env.POKERIQ_LIVE_SHOTS)
     await page.screenshot({
       path: process.env.POKERIQ_LIVE_SHOTS + "/hand-actions.png",
@@ -153,6 +156,7 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await expect(page.getByText("No recorded hands yet.")).toBeVisible();
   await expect(page.getByText("CAD 200.10", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
+  await page.getByRole("button", { name: "Detailed", exact: true }).click();
   const partialStart = performance.now();
   await page.getByText("Opponent position (optional)", { exact: true }).click();
   await page
@@ -175,7 +179,6 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByRole("status")).toContainText("1 recorded");
-  await page.getByText("Hand actions", { exact: true }).click();
   await page
     .getByRole("button", { name: "Edit hand", exact: true })
     .first()
@@ -214,6 +217,7 @@ test("logs, recovers, retries and edits a cash hand on mobile", async ({
   await expect(page.getByText("CAD 250.30", { exact: true })).toBeVisible();
   await page.locator("summary").filter({ hasText: "End session" }).click();
   await page.getByLabel("Cash-out").fill("300.50");
+  await page.getByText("Adjustments and notes", { exact: true }).click();
   await page.getByLabel("Expenses").fill("10.10");
   await page.getByRole("button", { name: "End session", exact: true }).click();
   await expect(page.getByText("CAD 40.10", { exact: true })).toBeVisible();
@@ -265,9 +269,7 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
     .click();
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "BTN/SB", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Save incomplete hand", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save hand", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("1 recorded");
   await page.getByText("Session controls", { exact: true }).click();
   await page.getByLabel("Small blind", { exact: true }).fill("200");
@@ -278,9 +280,7 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
   await expect(page.getByText(/Tournament · 200\/400/)).toBeVisible();
   await page.getByRole("button", { name: "Log Hand", exact: true }).click();
   await page.getByRole("button", { name: "BB", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Save incomplete hand", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save hand", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("2 recorded");
   const hands = page
     .getByRole("heading", { name: "Recent hands" })
@@ -304,4 +304,63 @@ test("inherits new tournament levels and retains the earlier hand snapshot", asy
   await expect(
     page.getByRole("link", { name: "Revision 2", exact: true }),
   ).toBeVisible();
+});
+
+test("quick logs one selective note after app switching and repeated save taps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/live-poker");
+  await page.getByRole("button", { name: "Start new session" }).click();
+  await page.getByLabel("Venue", { exact: true }).fill("Synthetic quick log");
+  await page.getByLabel("Initial buy-in", { exact: true }).fill("200");
+  await page
+    .getByRole("button", { name: "Start session", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Log Hand", exact: true }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(button("Quick Log")).toHaveAttribute("aria-pressed", "true");
+  await button("BTN").click();
+  await button("A").click();
+  await button("Spades").click();
+  await button("K").click();
+  await button("Hearts").click();
+  await button("Won").click();
+  await expect(page.getByText("Draft saved on this device")).toBeVisible();
+  const anotherTab = await page.context().newPage();
+  await anotherTab.goto("about:blank");
+  await page.bringToFront();
+  await anotherTab.close();
+  await page.reload();
+  await button("Resume draft").click();
+  await expect(button("Card 1 A♠")).toBeVisible();
+  await expect(button("Won")).toHaveAttribute("aria-pressed", "true");
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    const bounds = await button("Save hand").boundingBox();
+    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  let writes = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/live-poker")
+    )
+      writes++;
+  });
+  await button("Save hand").evaluate((control: HTMLButtonElement) => {
+    control.click();
+    control.click();
+  });
+  await expect(page.getByRole("status")).toContainText("1 recorded");
+  expect(writes).toBe(1);
+  await expect(page.getByText(/won.*Partial/)).toBeVisible();
+  await button("Edit hand").click();
+  await button("Detailed").click();
+  await expect(button("Card 2 K♥")).toBeVisible();
+  await expect(button("Won")).toHaveAttribute("aria-pressed", "true");
 });
