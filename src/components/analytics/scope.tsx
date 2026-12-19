@@ -4,6 +4,7 @@ import type { StatisticsRepository } from "@/data/supabase/statistics-repository
 import {
   analyticalScope,
   analyticalScopeVersion,
+  analyticalRanges,
 } from "@/application/poker/analytics/scope";
 import {
   positionNames,
@@ -41,6 +42,10 @@ export function ScopeControls({
   allowStealPosition = false,
   hidePlayer = false,
   showTableSize = false,
+  observed,
+  hideSessions = false,
+  hideDates = false,
+  cashOnly = false,
 }: {
   path: string;
   query: Query;
@@ -52,6 +57,10 @@ export function ScopeControls({
   allowStealPosition?: boolean;
   hidePlayer?: boolean;
   showTableSize?: boolean;
+  observed?: number;
+  hideSessions?: boolean;
+  hideDates?: boolean;
+  cashOnly?: boolean;
 }) {
   const { params } = analyticalScope(query);
   const recognized = options.players.filter((p) =>
@@ -78,11 +87,22 @@ export function ScopeControls({
   ];
   const chips = [
     ...(defaultLabel ? [defaultLabel] : []),
-    params.undated
-      ? "No verified UTC time"
-      : params.from || params.to
-        ? `${params.from ?? "Any start"} – ${params.to ?? "Present"} UTC`
-        : "All dates",
+    ...(cashOnly && params.mode !== "cash" ? ["Cash only"] : []),
+    hideDates
+      ? "Dates set per sample"
+      : params.undated === "true"
+        ? "No verified UTC time"
+        : params.from || params.to
+          ? `${params.from ?? "Any start"} – ${params.to ?? "Present"} UTC`
+          : "All dates",
+    ...(params.undated === "include" ? ["Includes unknown times"] : []),
+    ...(params.sessionScope ? ["Latest session"] : []),
+    ...(params.sessions
+      ? params.sessions.split(",").map((id) => names[id] ?? "Selected session")
+      : []),
+    ...(observed === undefined
+      ? []
+      : [`${observed.toLocaleString("en-US")} observed hands`]),
     ...[
       params.mode,
       params.source,
@@ -205,21 +225,38 @@ export function ScopeControls({
               ],
               defaultHero,
             )}
-          {select("mode", "Game format", modes, "Cash and tournament")}
+          {cashOnly ? (
+            <input name="mode" type="hidden" value="cash" />
+          ) : (
+            select("mode", "Game format", modes, "Cash and tournament")
+          )}
           {select(
             "unit",
             "Financial unit",
             listedUnits.map((u) => [u, unitName(u)] as const),
             "Automatic",
           )}
-          {select(
-            "undated",
-            "Dates",
-            [["true", "No verified UTC time"]],
-            "All available dates",
+          {!hideDates && (
+            <>
+              {select(
+                "range",
+                "Date range",
+                Object.entries(analyticalRanges),
+                "Use dates below",
+              )}
+              {select(
+                "undated",
+                "Unknown timestamps",
+                [
+                  ["include", "Include with dated hands"],
+                  ["true", "No verified UTC time only"],
+                ],
+                "Default for date range",
+              )}
+              {input("from", "From (UTC)", "date")}
+              {input("to", "Through (UTC)", "date")}
+            </>
           )}
-          {input("from", "From (UTC)", "date")}
-          {input("to", "Through (UTC)", "date")}
           {select(
             "position",
             "Position",
@@ -245,7 +282,43 @@ export function ScopeControls({
           {input("small", "Small blind (minor units / chips)")}
           {input("big", "Big blind (minor units / chips)")}
           {select("source", "Source", sources)}
-          {select("session", "Session", sessions)}
+          {!hideSessions &&
+            select(
+              "sessionScope",
+              "Session preset",
+              [["latest", "Latest session"]],
+              "Any session",
+            )}
+          {!hideSessions && (
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              Sessions (select up to 10)
+              <select
+                className={field + " min-h-20 py-1"}
+                name="sessions"
+                multiple
+                defaultValue={
+                  params.sessions?.split(",") ??
+                  (params.session ? [params.session] : [])
+                }
+              >
+                {sessions.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+                {(
+                  params.sessions?.split(",") ??
+                  (params.session ? [params.session] : [])
+                )
+                  .filter((id) => !sessions.some(([value]) => id === value))
+                  .map((id) => (
+                    <option key={id} value={id}>
+                      Selected session
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           {select("batch", "Import batch", batches)}
           {select(
             "pot",
@@ -304,6 +377,9 @@ export function ScopeControls({
               (!allowStealPosition || key !== "stealPosition") &&
               (!showTableSize || key !== "tableSize") &&
               [
+                ...(hideSessions
+                  ? ["session", "sessions", "sessionScope"]
+                  : []),
                 "coverage",
                 "tableSize",
                 "flopPlayers",

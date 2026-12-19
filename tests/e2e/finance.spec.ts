@@ -172,3 +172,137 @@ test("keeps completed cash sessions, selective hands and online winnings separat
     await context.close();
   }
 });
+
+test("carries selected sessions through analytics and compares active hand evidence", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(100_000);
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  const origin = "http://127.0.0.1:3100";
+  try {
+    await registerTestUser(page, request, testEmail());
+    const id = randomUUID();
+    const text = readFileSync(
+      "src/application/poker/parsing/fixtures/six-max.txt",
+      "utf8",
+    );
+    const bytes = Buffer.from(
+      [
+        text.replace("SYN-six", "scope-a-" + id).replace("Érable", "Scope A"),
+        text
+          .replace("SYN-six", "scope-b-" + id)
+          .replace("Érable", "Scope B")
+          .replace("2026/01/14", "2026/01/15"),
+      ].join("\n\n"),
+    );
+    const post = async (path: string, data?: unknown) => {
+      const answer = await page.request.post(path, {
+        headers: { origin },
+        data,
+      });
+      expect(answer.ok(), await answer.text()).toBe(true);
+      return answer.json();
+    };
+    await post("/api/hand-imports", {
+      id,
+      attested: true,
+      files: [
+        {
+          name: "historical-scope.txt",
+          size: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      ],
+    });
+    const path = "/api/hand-imports/" + id;
+    const uploaded = await page.request.put(path + "?file=0", {
+      headers: { origin, "Content-Type": "text/plain" },
+      data: bytes,
+    });
+    expect(uploaded.ok(), await uploaded.text()).toBe(true);
+    await post(path);
+    const { sessions } = await post(path + "?action=group-sessions");
+    expect(sessions).toHaveLength(2);
+    await post("/api/statistics");
+    await post("/api/statistics?version=advanced");
+    await page.goto("/sessions");
+    const selection = page.getByRole("checkbox", { name: /^Select Imported/ });
+    await expect(selection).toHaveCount(2);
+    await selection.nth(0).check();
+    await selection.nth(1).check();
+    await page.getByRole("button", { name: "Update session list" }).click();
+    await page.getByRole("link", { name: "Analyze selected sessions" }).click();
+    await expect(page.getByText("2 observed hands").first()).toBeVisible();
+    for (const name of [
+      "Overview",
+      "Leak Analysis",
+      "Players",
+      "Advanced Reports",
+      "Sessions",
+    ]) {
+      const workspace = page.getByRole("navigation", {
+        name: "Workspace navigation",
+      });
+      await workspace.getByRole("link", { name, exact: true }).click();
+      await expect
+        .poll(
+          () =>
+            new URL(page.url()).searchParams.get("sessions")?.split(",").length,
+        )
+        .toBe(2);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
+
+    await page.goto("/sessions/" + sessions[0]);
+    await expect(
+      page.getByRole("region", { name: "Session analysis" }),
+    ).toContainText("3.20 USD");
+    await expect(
+      page.getByText("Pot-type contributions", { exact: true }),
+    ).toBeVisible();
+    const shots = process.env.POKERIQ_M127_SHOTS;
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      if (shots)
+        await page.screenshot({
+          path: shots + "/session-" + width + ".png",
+          fullPage: true,
+        });
+    }
+    await page.goto(
+      "/sessions/compare?preset=custom&a=" + sessions[0] + "&b=" + sessions[1],
+    );
+    await expect(
+      page.getByRole("heading", { name: "What changed" }),
+    ).toBeVisible();
+    await expect(page.getByRole("row", { name: /^VPIP/ })).toContainText(
+      "1 / 1 eligible",
+    );
+    await expect(page.getByRole("row", { name: /^Actual net/ })).toContainText(
+      "3.20 USD",
+    );
+    if (shots)
+      await page.screenshot({ path: shots + "/compare.png", fullPage: true });
+    await page.goto(
+      "/sessions/compare?preset=custom&a=" +
+        sessions.join(",") +
+        "&b=" +
+        sessions[1],
+    );
+    await expect(page.getByText(/1 hand overlaps/)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

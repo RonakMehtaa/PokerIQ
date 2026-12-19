@@ -160,7 +160,7 @@ export type TopicSpec = (typeof topics)[Topic];
 export const isTopic = (key: unknown): key is Topic =>
   typeof key === "string" && Object.hasOwn(topics, key);
 export const scopedTopic = (query: Query, key: Topic): ScopeParams => {
-  const scope = analyticalScope({ ...query, player: undefined }).params;
+  const scope = analyticalScope(query).params;
   if (key === "complete") scope.position = "SB";
   if (key !== "sb" && key !== "bb") delete scope.stealPosition;
   return scope;
@@ -190,12 +190,7 @@ export const topicUrl = (
   query: Query,
   finding?: Topic,
   extra: Record<string, string | undefined> = {},
-) =>
-  analyticalUrl(
-    studyPath,
-    { ...query, player: undefined },
-    { finding, ...extra },
-  );
+) => analyticalUrl(studyPath, query, { finding, ...extra });
 export const studyReplay = (
   query: Query,
   finding: Topic,

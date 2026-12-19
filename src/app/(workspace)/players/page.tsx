@@ -153,7 +153,6 @@ export default async function Players({
         </button>
       </form>
       <ScopeControls
-        hidePlayer
         showTableSize
         path={path}
         query={params}

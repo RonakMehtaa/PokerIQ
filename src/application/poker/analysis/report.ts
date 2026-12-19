@@ -52,6 +52,9 @@ export type Report = {
   count_a: number;
   count_b: number;
   overlap: number;
+  contexts?:
+    | { sample: "a" | "b"; dim: string; label: string | null; count: number }[]
+    | null;
   selective_a: number;
   selective_b: number;
   pending_a: number;

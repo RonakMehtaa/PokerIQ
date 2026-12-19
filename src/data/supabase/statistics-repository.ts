@@ -349,6 +349,19 @@ export class StatisticsRepository {
       }),
     ) as unknown as AnalyticalOverview;
   }
+  async analyticalSessions(
+    filters: StatsFilters,
+    sort: string,
+    offset: number,
+  ) {
+    return check(
+      await this.db.rpc("poker_analytical_sessions", {
+        p_filters: jsonEvidence(filters),
+        p_sort: sort,
+        p_offset: offset,
+      }),
+    ) as unknown as import("@/application/poker/analytics/session").SessionList;
+  }
   async analyticalOptions() {
     const [options, heroes, files] = await Promise.all([
       this.options(),
@@ -379,8 +392,8 @@ export class StatisticsRepository {
         .limit(250),
       this.db
         .from("sessions")
-        .select("id,label")
-        .order("started_at", { ascending: false })
+        .select("id,label,started_at,ended_at,namespace")
+        .order("started_at", { ascending: false, nullsFirst: false })
         .limit(100),
     ]);
     return { players: check(players), sessions: check(sessions) };
@@ -398,6 +411,7 @@ export class StatisticsRepository {
       .eq("mode", "cash")
       .not("ended_at", "is", null);
     if (filters.session) q = q.eq("id", filters.session);
+    if (filters.sessions) q = q.in("id", filters.sessions.split(","));
     if (filters.from) q = q.gte("started_at", filters.from);
     if (filters.through) q = q.lt("started_at", filters.through);
     const sessions = check(

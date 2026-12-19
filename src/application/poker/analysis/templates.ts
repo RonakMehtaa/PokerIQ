@@ -1,4 +1,9 @@
 import {
+  scopeMap,
+  scopeNodes,
+  filterGroup,
+} from "@/application/poker/analysis/scoped-sample";
+import {
   analyticalScope,
   analyticalUrl,
 } from "@/application/poker/analytics/scope";
@@ -184,26 +189,6 @@ export const isTemplate = (value: unknown): value is TemplateId =>
   typeof value === "string" && Object.hasOwn(templates, value);
 export const templatePath = (id: TemplateId) => "/reports/historical/" + id;
 
-const scopeMap: Record<string, string> = {
-  mode: "mode",
-  unit: "unit",
-  currency: "currency",
-  source: "source",
-  session: "session_id",
-  batch: "batch",
-  capacity: "table_size",
-  tableSize: "dealt",
-  position: "position",
-  pot: "pot",
-  depth: "depth",
-  flopCohort: "cohort",
-  relative: "relative",
-  flopPosition: "relative",
-  flopPlayers: "flop_players",
-  starting: "starting",
-  small: "small_blind",
-  big: "blind_size",
-};
 const extras = {
   action: "preflop_action",
   opener: "opener_position",
@@ -226,26 +211,8 @@ const opField = (field: string, value: string): Condition => ({
 
 export function makeTemplate(id: TemplateId, query: Query) {
   const preset: Template = templates[id];
-  const scope = analyticalScope({ ...query, player: undefined });
-  const nodes: Condition[] = [];
-  const seen = new Set<string>();
-  for (const [front, back] of Object.entries(scopeMap)) {
-    const value = scope.params[front as keyof typeof scope.params];
-    if (value && !seen.has(back)) {
-      nodes.push(opField(back, value));
-      seen.add(back);
-    }
-  }
-  if (scope.params.undated) nodes.push(opField("occurred_at", "unknown"));
-  else if (scope.params.from || scope.params.to)
-    nodes.push({
-      field: "occurred_at",
-      op: "range",
-      values: [
-        scope.params.from ?? "0001-01-01",
-        scope.params.to ?? "9999-12-31",
-      ],
-    });
+  const scope = analyticalScope(query);
+  const nodes = scopeNodes(scope.params);
   for (const [front, back] of Object.entries(extras)) {
     const value = accepted(query[front]);
     if (value && (front !== "opponent" || isUuid(value)))
@@ -303,16 +270,7 @@ export function makeTemplate(id: TemplateId, query: Query) {
         scope.params.sample === "descriptive"
           ? "descriptive"
           : "representative",
-      filter: {
-        join: "and",
-        nodes:
-          nodes.length <= 12
-            ? nodes
-            : [
-                { join: "and", nodes: nodes.slice(0, 10) },
-                { join: "and", nodes: nodes.slice(10) },
-              ],
-      },
+      filter: filterGroup(nodes),
     },
     metrics,
     groupSort: "hands_desc",
@@ -334,7 +292,15 @@ export function templateQuery(config: Config): Query {
       config.sample.population === "descriptive" ? "descriptive" : undefined,
   };
   for (const node of conditions(config.sample.filter)) {
-    if (node.field === "occurred_at") {
+    if (node.field === "session_id" && node.op === "in") {
+      query.sessions = node.values.join(",");
+      continue;
+    }
+    if (node.field === "latest_session") {
+      query.sessionScope = "latest";
+      continue;
+    }
+    if (node.field === "occurred_at" || node.field === "scope_day") {
       if (node.op === "unknown") query.undated = "true";
       if (node.op === "range") {
         query.from =
@@ -354,6 +320,7 @@ export function templateQuery(config: Config): Query {
     if (front)
       query[front] = node.op === "unknown" ? "unknown" : node.values[0];
   }
+  if (query.undated && (query.from || query.to)) query.undated = "include";
   return query;
 }
 export function templateHref(
@@ -379,7 +346,6 @@ export function templateHref(
     }),
   );
   return analyticalUrl(templatePath(id), query, {
-    player: undefined,
     ...values,
     ...extra,
   });

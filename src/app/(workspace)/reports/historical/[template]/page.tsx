@@ -187,8 +187,8 @@ export default async function HistoricalReport({
         query={scope}
         options={options}
         units={allUnits}
+        observed={data.report?.count_a}
         view={view}
-        hidePlayer
         showTableSize
       />
       <form

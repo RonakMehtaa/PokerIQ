@@ -1,3 +1,6 @@
+import { statistics } from "@/application/poker/statistics/http";
+import { ScopeControls } from "@/components/analytics/scope";
+import { sessionSelection } from "@/application/poker/statistics/filters";
 import { replayUrl } from "@/application/poker/replay/queue";
 import { HandActions } from "@/components/library/hand-actions";
 import Link from "next/link";
@@ -22,10 +25,13 @@ export default async function HandLibraryPage({
       (pair): pair is [string, string] => typeof pair[1] === "string",
     ),
   );
+  const selected = sessionSelection(input.sessions);
+  if (selected.length) f.sessions = selected.join(",");
   const { repo } = await library();
-  const [{ rows, total, page }, options] = await Promise.all([
+  const [{ rows, total, page }, options, scopeOptions] = await Promise.all([
     repo.list(f),
     repo.options(),
+    statistics().then((repo) => repo.analyticalOptions()),
   ]);
   function select(
     name: string,
@@ -95,10 +101,21 @@ export default async function HandLibraryPage({
           Build hand
         </Link>
       </header>
+      <ScopeControls
+        path="/hand-history"
+        query={f}
+        options={scopeOptions}
+        units={[]}
+        observed={total}
+      />
       <Card className="p-3">
         <form className="space-y-3">
           {[
             "scope",
+            "range",
+            "sessions",
+            "sessionScope",
+            "undated",
             "player",
             "batch",
             "unit",

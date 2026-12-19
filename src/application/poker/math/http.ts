@@ -1,3 +1,4 @@
+import { analyticalScope } from "@/application/poker/analytics/scope";
 import "server-only";
 import { cookies } from "next/headers";
 import { library } from "@/application/poker/library/http";
@@ -20,8 +21,17 @@ export async function variance(
   const state = financeState(query, zone);
   const text = (key: string) =>
     typeof query[key] === "string" ? query[key] : "";
+  const analytical = analyticalScope(query);
   const filter = {
     ...state.scope,
+    ...(query.scope === "1"
+      ? {
+          ...analytical.filters,
+          start: analytical.params.from ?? "",
+          end: analytical.filters.through?.slice(0, 10) ?? "",
+          zone: "UTC",
+        }
+      : {}),
     mode: "cash",
     format: ["regular", "fast-fold", "unknown"].includes(text("format"))
       ? text("format")
@@ -60,6 +70,13 @@ export function varianceUrl(
 ) {
   const allowed = [
     "range",
+    "scope",
+    "undated",
+    "sessions",
+    "sessionScope",
+    "player",
+    "batch",
+    "capacity",
     "from",
     "to",
     "currency",
@@ -84,7 +101,7 @@ export function varianceUrl(
   const original = Object.fromEntries(
     Object.entries(query).filter(
       ([name, v]) =>
-        allowed.includes(name) && typeof v === "string" && v.length < 100,
+        allowed.includes(name) && typeof v === "string" && v.length < 400,
     ),
   );
   const params = new URLSearchParams();

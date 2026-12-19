@@ -74,6 +74,8 @@ export const fields: Record<string, Field> = {
   source: general("Source", "text", ["import", "live", "manual"]),
   namespace: general("Source namespace"),
   venue: general("Venue"),
+  scope_day: general("Recorded calendar day", "date"),
+  latest_session: general("Latest completed session"),
   session_id: general("Session identity"),
   session_name: general("Session name"),
   mode: general("Game type", "text", ["cash", "tournament"]),
@@ -596,6 +598,7 @@ export type Config = {
   compare?: Sample;
   cashOnly?: boolean;
   template?: string;
+  contexts?: boolean;
   columns: Column[];
   groups: Dimension[];
   metrics: Metric[];

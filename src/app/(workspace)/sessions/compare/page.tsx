@@ -1,3 +1,4 @@
+import { HistoryComparison } from "@/components/analytics/history-comparison";
 import { finance } from "@/application/poker/finance/http";
 import {
   financeUrl,
@@ -45,6 +46,8 @@ export default async function Compare({
   searchParams: Promise<Query>;
 }) {
   const query = await searchParams;
+  if (!query.compare && query.view !== "ledger")
+    return <HistoryComparison query={query} />;
   const { repo, state, zone } = await finance(query);
   const options = await repo.options();
   const choices = options.sessions.map(

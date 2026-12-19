@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { sectionIcons } from "./section-icons";
 import { getSection, overview, sectionHref } from "./sections";
 import { toggleTheme } from "./theme";
-import { analyticalUrl } from "@/application/poker/analytics/scope";
+import { sharedAnalyticalUrl } from "@/application/poker/analytics/scope";
 
 const groups = [
   {
@@ -37,6 +37,7 @@ const analyticalRoutes = [
   "/hand-history",
   "/sessions",
   "/reports",
+  "/players",
   "/leak-analysis",
 ];
 
@@ -50,7 +51,14 @@ function Navigation({
   onNavigate?: () => void;
 }) {
   const search = useSearchParams();
-  const query = Object.fromEntries(search.entries());
+  const query = Object.fromEntries(
+    [...new Set(search.keys())].map((key) => [
+      key,
+      key === "sessions"
+        ? search.getAll(key).join(",")
+        : (search.get(key) ?? undefined),
+    ]),
+  );
   return (
     <nav
       aria-label="Workspace navigation"
@@ -92,7 +100,15 @@ function Navigation({
                   key={href}
                   href={
                     analyticalRoutes.includes(href) && search.size > 0
-                      ? analyticalUrl(href, query)
+                      ? sharedAnalyticalUrl(
+                          href,
+                          pathname.startsWith("/sessions/") &&
+                            !pathname.startsWith("/sessions/compare") &&
+                            !query.sessions &&
+                            !query.session
+                            ? { ...query, session: pathname.split("/")[2] }
+                            : query,
+                        )
                       : href
                   }
                   onClick={onNavigate}

@@ -1,3 +1,8 @@
+import {
+  analyticalScope,
+  analyticalUrl,
+} from "@/application/poker/analytics/scope";
+import { scopedSample } from "@/application/poker/analysis/scoped-sample";
 import Link from "next/link";
 import { analysis } from "@/application/poker/analysis/http";
 import {
@@ -27,7 +32,10 @@ export default async function AnalysisPage({
     active ? repo.one(active).catch(() => null) : null,
     repo.filterOptions(),
   ]);
-  let config = defaultConfig;
+  let config = {
+    ...defaultConfig,
+    sample: scopedSample(analyticalScope(query).params),
+  };
   let message = "";
   try {
     if (active && !selected)
@@ -61,7 +69,10 @@ export default async function AnalysisPage({
   return (
     <div className="mx-auto min-w-0 max-w-[100rem] space-y-4">
       <header className="space-y-1">
-        <Link href="/reports" className="text-xs text-primary underline">
+        <Link
+          href={analyticalUrl("/reports", query)}
+          className="text-xs text-primary underline"
+        >
           Reports
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">

@@ -4007,6 +4007,14 @@ export type Database = {
         };
       };
       poker_recorded_clock: { Args: { p_source: string }; Returns: string };
+      poker_analytical_sessions: {
+        Args: { p_filters: Json; p_offset: number; p_sort: string };
+        Returns: Json;
+      };
+      poker_latest_analytical_session: {
+        Args: never;
+        Returns: string;
+      };
       poker_workspace_overview: {
         Args: { p_filters: Json; p_measure: string };
         Returns: Json;

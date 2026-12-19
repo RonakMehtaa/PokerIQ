@@ -31,8 +31,14 @@
 | M12.4 | Actionable historical Leak Analysis | Evidence-backed review questions, calculation coverage, scoped supporting hands and a saved study queue. [Leak Analysis audit](product-audit/m12-4/README.md) |
 | M12.5 | Historical Player Analysis | Searchable rates and scope, player profiles and comparison, historical encounters, and observed revealed-card evidence. [Player Analysis audit](product-audit/m12-5/README.md) |
 | M12.6 | Advanced analytical reporting and common historical report templates | Ready-made profitability, preflop and postflop reports, shared scope, saved configurations and supporting hands. [Historical report audit](product-audit/m12-6/README.md) |
-| M12.7 | Session performance and historical comparisons | Review results and recurring decisions across sessions using reconciled and coverage-qualified evidence. |
-| M12.8 | Cross-page analytics and capacity optimization | Improve shared navigation and filters, measure large-library capacity, and preserve data-correctness obligations. |
+| M12.7 | Universal scope and historical comparisons | Shared calendar and session selections, session performance, context-aware cohort comparisons, and historical trends. [Scope and comparison contract](SESSION_ANALYSIS.md) |
+| M13.0 | Shared analytical intelligence foundation | Evidence contracts, cross-metric rules, readiness, reproducible findings and meaningful abstention. |
+| M13.1 | Automated My Game Assessment | Strengths, recurring patterns, financial contributors and prioritized potential weaknesses for completed play. |
+| M13.2 | Historical Player Assessment | Contextual tendencies and qualified weakness hypotheses for off-table study. |
+| M13.3 | Owner-local observed player population | Compare contextual micro-stakes observations with sample and identity limitations visible. |
+| M13.4 | Progress tracking and comparative intelligence | Summarize sustained changes and financial performance across eligible historical windows. |
+| M13.5 | Cross-page summaries and performance optimization | Consistent summaries and scoped latency improvements. |
+| Optional | Strategic benchmarks and AI explanations | Consider restricted validated references and verified-evidence explanations after the deterministic workflow. Full GTO solver integration is deferred. |
 | Deferred | Advanced hand-review workflow | Existing basic evidence links and replay remain available. Sophisticated hand review, persistent inspectors and replay redesign are deferred. |
 | P1 | Tournament financials and ICM | R17–R18. Ship event/entry accounting, results, ROI/ITM, and a bounded ICM calculator. Validate fees, reentries, refunds, independent currency totals and total prize equity. |
 | Deferred | Additional variants and import adapters | Evaluate each source under current terms before adoption. Expand multiway settlement, side pots and multi-runout adjusted calculations only with original regression cases and enough evidence to reconcile each pot. |

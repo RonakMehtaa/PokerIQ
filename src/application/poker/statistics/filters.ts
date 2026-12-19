@@ -68,6 +68,7 @@ export function statsFilters(
       if (normalized?.length === value.length) result.starting = normalized;
     }
   }
+  if (input.undated === "include") result.undated = "include";
   if (input.undated === "true") {
     result.undated = "true";
     delete result.from;
@@ -83,7 +84,10 @@ export function statsFilters(
   if (isUuid(input.batch)) result.batch = input.batch;
   if (input.player === "all" || isUuid(input.player))
     result.player = input.player;
-  if (isUuid(input.session)) result.session = input.session;
+  const sessions = sessionSelection(input.sessions);
+  if (sessions.length) result.sessions = sessions.join(",");
+  else if (isUuid(input.session)) result.session = input.session;
+  else if (input.sessionScope === "latest") result.sessionScope = "latest";
   if (typeof input.currency === "string" && /^[A-Z]{3}$/.test(input.currency))
     result.currency = input.currency;
   for (const field of ["small", "big"])
@@ -96,4 +100,12 @@ export function statsFilters(
 }
 export function drillParam(value: unknown): StatisticsMetric | null {
   return [...metricKeys, ...advancedKeys].find((key) => key === value) ?? null;
+}
+
+export function sessionSelection(value: string | string[] | undefined) {
+  return [
+    ...new Set(
+      (Array.isArray(value) ? value : (value?.split(",") ?? [])).filter(isUuid),
+    ),
+  ].slice(0, 10);
 }

@@ -103,7 +103,7 @@ export async function OpportunitiesPage({ query }: { query: Query }) {
   const { db, repository } = await diagnosticStudy();
   const stats = await statistics();
   const selected = isTopic(query.finding) ? query.finding : undefined;
-  const scope = analyticalScope({ ...query, player: undefined });
+  const scope = analyticalScope(query);
   const filters = scope.filters;
   const stealPosition = filters.stealPosition;
   delete filters.stealPosition;

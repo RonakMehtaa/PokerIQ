@@ -1,3 +1,5 @@
+import { statistics } from "@/application/poker/statistics/http";
+import { ScopeControls } from "@/components/analytics/scope";
 import Link from "next/link";
 import { variance, varianceUrl } from "@/application/poker/math/http";
 import {
@@ -24,9 +26,10 @@ export default async function VariancePage({
 }) {
   const query = await searchParams;
   const app = await variance(query);
-  const [report, options] = await Promise.all([
+  const [report, options, scopeOptions] = await Promise.all([
     app.repo.report(app.filter, app.group),
     app.libraryRepo.options(),
+    statistics().then((repo) => repo.analyticalOptions()),
   ]);
   const page =
     typeof query.page === "string" && /^\d{1,4}$/.test(query.page)
@@ -62,9 +65,33 @@ export default async function VariancePage({
           Export filtered evidence
         </a>
       </div>
+      <ScopeControls
+        path={variancePath}
+        cashOnly
+        query={query}
+        options={scopeOptions}
+        units={report.units}
+        view={{
+          ...(option("state") ? { state: option("state") } : {}),
+          ...(option("format") ? { format: option("format") } : {}),
+          ...(option("size") ? { size: option("size") } : {}),
+          group: app.group,
+        }}
+      />
       <FinanceFilters
         path={variancePath}
         fixedGame="cash"
+        keep={Object.fromEntries(
+          [
+            "scope",
+            "sessions",
+            "sessionScope",
+            "player",
+            "batch",
+            "capacity",
+            "undated",
+          ].flatMap((key) => (option(key) ? [[key, option(key)!]] : [])),
+        )}
         query={query}
         range={app.range}
         dateTitle={app.dateTitle}

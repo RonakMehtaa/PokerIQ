@@ -75,6 +75,12 @@ export class LibraryRepository {
       f.scope === "1" &&
       [
         "batch",
+        "session",
+        "sessions",
+        "sessionScope",
+        "from",
+        "through",
+        "undated",
         "player",
         "scopeUnit",
         "pot",
@@ -107,10 +113,20 @@ export class LibraryRepository {
         "search_text",
         "%" + f.q.slice(0, 100).replace(/[\\%_*]/g, (c) => "\\" + c) + "%",
       );
-    if (f.undated === "true") query = query.is("occurred_at", null);
-    if (f.undated !== "true" && f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from))
+    if (!scoped && f.undated === "true") query = query.is("occurred_at", null);
+    if (
+      !scoped &&
+      f.undated !== "true" &&
+      f.from &&
+      /^\d{4}-\d{2}-\d{2}$/.test(f.from)
+    )
       query = query.gte("occurred_at", f.from + "T00:00:00Z");
-    if (f.undated !== "true" && f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to))
+    if (
+      !scoped &&
+      f.undated !== "true" &&
+      f.to &&
+      /^\d{4}-\d{2}-\d{2}$/.test(f.to)
+    )
       query = query.lte("occurred_at", f.to + "T23:59:59.999999Z");
     if (f.mode === "cash" || f.mode === "tournament")
       query = query.eq("mode", f.mode);

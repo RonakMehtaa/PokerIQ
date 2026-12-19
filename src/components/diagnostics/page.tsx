@@ -1,3 +1,5 @@
+import { analyticalScope } from "@/application/poker/analytics/scope";
+import { scopedSample } from "@/application/poker/analysis/scoped-sample";
 import Link from "next/link";
 import { diagnosticStudy } from "@/application/poker/diagnostics/http";
 import {
@@ -27,6 +29,11 @@ export async function DiagnosticsPage({
     ? study.reviews.find((r) => r.id === query.review && r.metric === metric)
     : undefined;
   const fallback = defaultDiagnostic();
+  const scope = analyticalScope(query).params;
+  if (Object.keys(scope).length) {
+    fallback.a = scopedSample(scope);
+    fallback.b = undefined;
+  }
   if (metric) {
     const rateCategory = (
       Object.keys(rateGroups) as (keyof typeof rateGroups)[]
@@ -77,7 +84,10 @@ export async function DiagnosticsPage({
         study={study}
         metric={metric}
         review={review}
-        auto={!message && Boolean(query.d || review || metric)}
+        auto={
+          !message &&
+          Boolean(query.d || review || metric || Object.keys(scope).length)
+        }
         message={message}
       />
     </div>

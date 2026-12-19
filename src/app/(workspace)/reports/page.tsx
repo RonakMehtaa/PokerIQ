@@ -1,3 +1,5 @@
+import { statistics } from "@/application/poker/statistics/http";
+import { analyticalUrl } from "@/application/poker/analytics/scope";
 import Link from "next/link";
 import { ChartNoAxesCombined, Grid3X3, TrendingUp } from "lucide-react";
 import { varianceUrl } from "@/application/poker/math/http";
@@ -9,7 +11,7 @@ import {
   isTemplate,
   type TemplateId,
 } from "@/application/poker/analysis/templates";
-import { AnalyticalHeader } from "@/components/analytics/scope";
+import { AnalyticalHeader, ScopeControls } from "@/components/analytics/scope";
 import { ReportPanel, reportLink } from "@/components/statistics/report";
 import { buttonVariants } from "@/components/ui/button";
 import type { Query } from "@/application/poker/statistics/study";
@@ -33,7 +35,10 @@ export default async function Reports({
 }) {
   const query = await searchParams;
   const repo = await analysis();
-  const saved = await repo.saved();
+  const [saved, options] = await Promise.all([
+    repo.saved(),
+    statistics().then((stats) => stats.analyticalOptions()),
+  ]);
   const ready = saved.flatMap((item) => {
     const value = item.definition;
     return value &&
@@ -51,12 +56,18 @@ export default async function Reports({
         description="Start with a historical question, then narrow the scope to the hands you want to study."
         action={
           <Link
-            href="/reports/analysis"
+            href={analyticalUrl("/reports/analysis", query)}
             className={buttonVariants("outline", "min-h-9")}
           >
             Custom report builder
           </Link>
         }
+      />
+      <ScopeControls
+        path="/reports"
+        query={query}
+        options={options}
+        units={[]}
       />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {categories.map((category) => {
@@ -114,7 +125,10 @@ export default async function Reports({
       <ReportPanel
         title="Saved reports"
         action={
-          <Link href="/reports/analysis" className={reportLink + " text-xs"}>
+          <Link
+            href={analyticalUrl("/reports/analysis", query)}
+            className={reportLink + " text-xs"}
+          >
             Custom reports and saved searches
           </Link>
         }

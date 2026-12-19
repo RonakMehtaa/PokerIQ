@@ -1,3 +1,4 @@
+import { isUuid } from "@/application/poker/imports/model";
 import {
   analyticalScope,
   analyticalUrl,
@@ -55,13 +56,18 @@ export function reliableSourceLabel(value: string) {
   );
 }
 
-export const playerScope = (query: Query) =>
-  analyticalScope({ ...query, player: undefined });
+export function playerScope(query: Query) {
+  const scope = analyticalScope(query);
+  if (isUuid(scope.filters.player))
+    scope.filters.heroIdentity = scope.filters.player;
+  delete scope.filters.player;
+  return scope;
+}
 export const playerUrl = (
   path: string,
   query: Query,
   extra: Record<string, string | undefined> = {},
-) => analyticalUrl(path, { ...query, player: undefined }, extra);
+) => analyticalUrl(path, query, extra);
 export const metricFor = (group: Group | undefined, metric: StatisticsMetric) =>
   group?.metrics.find((result) => result.metric === metric);
 

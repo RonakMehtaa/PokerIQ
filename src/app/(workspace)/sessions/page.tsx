@@ -1,3 +1,4 @@
+import { SessionHistory } from "@/components/analytics/session-history";
 import Link from "next/link";
 import { finance } from "@/application/poker/finance/http";
 import { financeUrl, localDay } from "@/application/poker/finance/filters";
@@ -19,6 +20,7 @@ export default async function Sessions({
   searchParams: Promise<Query>;
 }) {
   const query = await searchParams;
+  if (query.view !== "ledger") return <SessionHistory query={query} />;
   const { repo, state, zone } = await finance(query);
   const month =
     typeof query.month === "string" &&
@@ -61,6 +63,7 @@ export default async function Sessions({
         zone={zone}
         venues={report.venues}
         units={report.units}
+        keep={{ view: "ledger" }}
         sessions={options.sessions.map((s) => [
           s.id,
           s.label ?? "Unnamed session",

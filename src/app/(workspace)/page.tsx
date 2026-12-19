@@ -72,6 +72,8 @@ export default async function Overview({
     scope.params.source ||
     scope.params.batch ||
     scope.params.session ||
+    scope.params.sessions ||
+    scope.params.sessionScope ||
     scope.params.unit ||
     scope.params.currency
   );
@@ -113,6 +115,7 @@ export default async function Overview({
       query={query}
       options={options}
       units={report?.units ?? []}
+      observed={report?.totals.observed}
       defaultLabel={report?.default_cash ? "Imported cash games" : undefined}
       view={measure === "bb" ? { measurement: "bb" } : undefined}
     />
