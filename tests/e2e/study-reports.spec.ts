@@ -20,10 +20,9 @@ test("profiles, positional reports and the heatmap share historical evidence and
     await registerTestUser(page, request, testEmail());
     const id = randomUUID();
     const bytes = Buffer.from(
-      readFileSync(
-        "src/application/poker/parsing/fixtures/six-max.txt",
-        "utf8",
-      ).replace("SYN-six", "study-" + id),
+      readFileSync("src/application/poker/parsing/fixtures/six-max.txt", "utf8")
+        .replace("SYN-six", "study-" + id)
+        .replaceAll("Ash", "a1b2c3d4"),
     );
     const post = async (url: string, data?: unknown) => {
       const response = await page.request.post(url, {
@@ -57,6 +56,9 @@ test("profiles, positional reports and the heatmap share historical evidence and
     const maple = page.getByRole("row", { name: /^Maple/ });
     await expect(maple).toContainText("1 with incomplete stats");
     await expect(maple).toContainText("0 / 1");
+    await expect(
+      page.getByRole("link", { name: "Player ID a1b2c3d4", exact: true }),
+    ).toBeVisible();
     if (dir)
       await page.screenshot({
         path: `${dir}/pending-${browserName}.png`,
@@ -67,6 +69,17 @@ test("profiles, positional reports and the heatmap share historical evidence and
     await expect(
       page.getByRole("link", { name: "Maple", exact: true }),
     ).toBeVisible();
+    await page.goto("/hand-history?q=study-" + id);
+    await page
+      .locator("a[href^='/hand-history/']")
+      .filter({ hasText: "2026", visible: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Table and players" }),
+    ).toBeVisible();
+    await expect(page.getByText(/4 · Player ID a1b2c3d4 ·/)).toBeVisible();
+    await expect(page.getByText(/2 · Maple ·/)).toBeVisible();
+    await page.goto("/players");
     if (dir)
       await page.screenshot({
         path: `${dir}/directory-full.png`,

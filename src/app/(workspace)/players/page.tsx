@@ -1,4 +1,8 @@
 import Link from "next/link";
+import {
+  hasPokerCraftPlayerId,
+  playerLabel,
+} from "@/application/poker/player-label";
 import { statistics } from "@/application/poker/statistics/http";
 import { pageNumber, type Query } from "@/application/poker/statistics/study";
 import {
@@ -225,7 +229,7 @@ export default async function Players({
                     className={reportLink + " font-semibold"}
                     href={playerUrl(path + "/" + row.player_id, query)}
                   >
-                    {row.alias ?? row.source_key}
+                    {playerLabel(row)}
                   </Link>
                   <p className="text-xs text-muted-foreground">
                     {row.namespace}
@@ -283,6 +287,12 @@ export default async function Players({
         more={directory.rows.length > 25}
         href={(n) => href({ page: String(n) })}
       />
+      {visible.some(hasPokerCraftPlayerId) && (
+        <p className="text-sm text-muted-foreground">
+          PokerCraft exported player IDs for these opponents. Display names are
+          shown when the source includes them.
+        </p>
+      )}
       {visible.some((row) => row.incomplete > 0) && (
         <div className="space-y-2 text-sm text-muted-foreground">
           <p>

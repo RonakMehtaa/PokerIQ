@@ -4,6 +4,7 @@ import {
 } from "@/application/poker/statistics/player-analysis";
 import { replayUrl } from "@/application/poker/replay/queue";
 import Link from "next/link";
+import { playerLabel } from "@/application/poker/player-label";
 import { notFound } from "next/navigation";
 import {
   drillParam,
@@ -117,7 +118,7 @@ export default async function StudyHands({
           {title ? `${title} evidence` : "Supporting hands"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {identity[0]?.alias ?? identity[0]?.source_key ?? "Hero"}
+          {identity[0] ? playerLabel(identity[0]) : "Hero"}
           {starting ? ` · ${starting}` : ""}
           {relative ? ` · ${positionNames[relative]}` : ""}
           {metric ? ` · ${bucket}` : ""}

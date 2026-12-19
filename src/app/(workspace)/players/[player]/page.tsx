@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { playerLabel } from "@/application/poker/player-label";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/application/poker/imports/model";
 import { statistics } from "@/application/poker/statistics/http";
@@ -171,7 +172,7 @@ export default async function Profile({
     (!identity || (!identity.hero && !reliableSourceLabel(identity.source_key)))
   )
     notFound();
-  const name = identity?.alias ?? identity?.source_key ?? "Hero profile";
+  const name = identity ? playerLabel(identity) : "Hero profile";
   const designation = identity
     ? `${identity.hero ? "Hero identity" : "Historical opponent"} · ${identity.namespace} · Source-scoped name`
     : "Your recognized hero seats across recorded sources";

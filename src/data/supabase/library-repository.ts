@@ -214,7 +214,7 @@ export class LibraryRepository {
         hand.seats.some((s) => s.playerId)
           ? this.db
               .from("player_identities")
-              .select("id,alias,source_key")
+              .select("id,alias,source_key,namespace")
               .in(
                 "id",
                 hand.seats.flatMap((s) => (s.playerId ? [s.playerId] : [])),

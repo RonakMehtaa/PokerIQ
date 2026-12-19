@@ -1,4 +1,8 @@
 import { replayUrl } from "@/application/poker/replay/queue";
+import {
+  hasPokerCraftPlayerId,
+  playerLabel,
+} from "@/application/poker/player-label";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { library } from "@/application/poker/library/http";
@@ -82,7 +86,8 @@ export default async function HandDetail({
   const net = hand.heroSeat !== null ? ledger.net?.get(hand.heroSeat) : null;
   const actor = (seat: number) => {
     const p = hand.seats.find((s) => s.index === seat)?.playerId;
-    return aliases.find((x) => x.id === p)?.alias ?? `Seat ${seat}`;
+    const identity = aliases.find((x) => x.id === p);
+    return identity ? playerLabel(identity) : `Seat ${seat}`;
   };
   const live =
     data.live && typeof data.live === "object" && !Array.isArray(data.live)
@@ -148,6 +153,11 @@ export default async function HandDetail({
       )}
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Table and players</h2>
+        {aliases.some(hasPokerCraftPlayerId) && (
+          <p className="text-sm text-muted-foreground">
+            Seats labeled Player ID use the identifier recorded in PokerCraft.
+          </p>
+        )}
         <p className="text-sm">
           {hand.capacity} seats · {money(hand.smallBlind)}/
           {money(hand.bigBlind)} {row.currency ?? "chips"} · Ante{" "}

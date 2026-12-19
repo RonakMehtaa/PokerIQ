@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { playerLabel } from "@/application/poker/player-label";
 import { isUuid } from "@/application/poker/imports/model";
 import { statistics } from "@/application/poker/statistics/http";
 import {
@@ -72,13 +73,11 @@ export default async function Comparison({
   const choices = new Map(
     suggested.rows
       .slice(0, 25)
-      .map((i) => [i.player_id, `${i.alias ?? i.source_key} · ${i.namespace}`]),
+      .map((i) => [i.player_id, `${playerLabel(i)} · ${i.namespace}`]),
   );
   identities
     .filter((i) => valid.includes(i.id))
-    .forEach((i) =>
-      choices.set(i.id, `${i.alias ?? i.source_key} · ${i.namespace}`),
-    );
+    .forEach((i) => choices.set(i.id, `${playerLabel(i)} · ${i.namespace}`));
   const optionsList = [...choices];
   const data = subjects.length
     ? await repo.study(filters, "player", subjects, keys)
@@ -90,12 +89,11 @@ export default async function Comparison({
     hero: hero ? "1" : "0",
     q: nameSearch,
   };
-  const name = (id: string) =>
-    id === "hero"
-      ? "Hero"
-      : (identities.find((i) => i.id === id)?.alias ??
-        identities.find((i) => i.id === id)?.source_key ??
-        "Historical player");
+  const name = (id: string) => {
+    if (id === "hero") return "Hero";
+    const identity = identities.find((player) => player.id === id);
+    return identity ? playerLabel(identity) : "Historical player";
+  };
   return (
     <div className="mx-auto max-w-[1450px] min-w-0 space-y-3.5">
       <AnalyticalHeader
