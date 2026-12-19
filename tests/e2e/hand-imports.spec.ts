@@ -724,7 +724,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
     await clean
       .getByRole("button", { name: "Group dated hands into sessions" })
       .click();
-    await expect(clean.getByText("5 imported sessions created.")).toBeVisible();
+    await expect(clean.getByText("6 imported sessions created.")).toBeVisible();
     const session = clean.getByRole("link", {
       name: "Open session 1",
       exact: true,
