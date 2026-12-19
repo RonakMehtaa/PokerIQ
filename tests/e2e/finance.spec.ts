@@ -143,9 +143,9 @@ test("keeps completed cash sessions, selective hands and online winnings separat
       await expect(
         page.getByText("Synthetic data", { exact: true }),
       ).toHaveCount(0);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
       if (shot)
         await page.screenshot({
           path: `${shot}/overview-${browserName}-${width}.png`,
