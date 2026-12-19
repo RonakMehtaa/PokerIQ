@@ -143,9 +143,9 @@ test("keeps completed cash sessions, selective hands and online winnings separat
       await expect(
         page.getByText("Synthetic data", { exact: true }),
       ).toHaveCount(0);
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-        .toBeLessThanOrEqual(width);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
       if (shot)
         await page.screenshot({
           path: `${shot}/overview-${browserName}-${width}.png`,
@@ -272,9 +272,9 @@ test("carries selected sessions through analytics and compares active hand evide
       [1920, 1080],
     ]) {
       await page.setViewportSize({ width, height });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
       if (shots)
         await page.screenshot({
           path: shots + "/session-" + width + ".png",
