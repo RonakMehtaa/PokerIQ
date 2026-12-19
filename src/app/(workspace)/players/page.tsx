@@ -236,7 +236,7 @@ export default async function Players({
                   {label(row.hands)}
                   {row.incomplete > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {label(row.incomplete)} unresolved
+                      {label(row.incomplete)} with incomplete stats
                     </p>
                   )}
                 </td>
@@ -284,7 +284,13 @@ export default async function Players({
         href={(n) => href({ page: String(n) })}
       />
       {visible.some((row) => row.incomplete > 0) && (
-        <ContinueEvidence batch={params.batch} />
+        <div className="space-y-2 text-sm text-muted-foreground">
+          <p>
+            Observed hands are counted as soon as they qualify for this report.
+            Each stat uses the eligible decisions calculated so far.
+          </p>
+          <ContinueEvidence batch={params.batch} />
+        </div>
       )}
       <details className="rounded-lg border border-border p-3 text-xs text-muted-foreground">
         <summary className="cursor-pointer font-medium">

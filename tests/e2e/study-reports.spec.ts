@@ -52,19 +52,18 @@ test("profiles, positional reports and the heatmap share historical evidence and
     await post("/api/hand-imports/" + id);
     await page.goto("/reports/starting-hands");
     await expect(page.getByText(/Advanced 1 pending/)).toBeVisible();
-    await page.goto("/players?scope=1&batch=" + id);
-    await expect(
-      page.getByText("1 unresolved", { exact: true }).first(),
-    ).toBeVisible();
+    await post("/api/statistics");
+    await page.goto("/players");
+    const maple = page.getByRole("row", { name: /^Maple/ });
+    await expect(maple).toContainText("1 with incomplete stats");
+    await expect(maple).toContainText("0 / 1");
     if (dir)
       await page.screenshot({
         path: `${dir}/pending-${browserName}.png`,
         fullPage: true,
       });
-    await post("/api/statistics");
-    await post("/api/statistics?version=advanced");
-
-    await page.goto("/players");
+    await page.getByRole("button", { name: "Continue calculations" }).click();
+    await expect(maple).not.toContainText("incomplete stats");
     await expect(
       page.getByRole("link", { name: "Maple", exact: true }),
     ).toBeVisible();

@@ -192,6 +192,9 @@ export default async function Comparison({
                           row.cohort === id &&
                           row.version === "advanced-nlhe-1",
                       )?.sample;
+                      const incomplete = advanced
+                        ? BigInt(advanced.pending) + BigInt(advanced.failed)
+                        : 0n;
                       return (
                         <th key={id} className="min-w-32">
                           <Link
@@ -206,10 +209,8 @@ export default async function Comparison({
                           </p>
                           <p className="text-xs font-normal text-muted-foreground">
                             {group.sample.modes?.join(", ")}
-                            {advanced &&
-                            Number(advanced.pending) + Number(advanced.failed) >
-                              0
-                              ? ` · ${Number(advanced.pending) + Number(advanced.failed)} advanced unresolved`
+                            {incomplete > 0n
+                              ? ` · Advanced stats incomplete on ${countLabel(incomplete)} hands`
                               : ""}
                           </p>
                         </th>
