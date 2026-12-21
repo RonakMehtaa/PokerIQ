@@ -66,8 +66,30 @@ select is(
  'compact comparison matches existing report membership and exact tallies');
 select is(pg_temp.plan(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001","99127020-0000-4000-8000-000000000002"]'),pg_temp.plan_sample('["99127020-0000-4000-8000-000000000002"]'))->>'overlap','2','shared active hands are counted once in overlap');
 select is(pg_temp.plan(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000003"]'))->>'count_a','1','analytical comparison excludes partial hands but accepts undated membership');
+create temp table assessment as select public.poker_assessment_evidence(
+ pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001","99127020-0000-4000-8000-000000000002"]'),
+ pg_temp.plan_sample('["99127020-0000-4000-8000-000000000002"]')) r;
+select is((select r->>'overlap' from assessment),'2','assessment detects overlap on current active revisions');
+select is((select value->>'d' from assessment,jsonb_array_elements(r->'rates') value
+ where value->>'dimension'='overall' and value->>'side'='a' and value->>'metric'='vpip'),'6','assessment preserves weighted opportunities across selected sessions');
+select is((select value->>'net' from assessment,jsonb_array_elements(r->'financial') value
+ where value->>'dimension'='overall' and value->>'side'='a' and value->>'unit'='CAD:2'),'700','assessment separates financial units');
+select is((select count(*) from jsonb_array_elements(public.poker_assessment_evidence('{"version":1,"population":"representative","filter":{"join":"and","nodes":[]}}')->'rates')),0::bigint,'selectively recorded histories do not become representative rates');
+select is(public.poker_assessment_evidence(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000003"]'))#>>'{samples,a,pending}','1','pending active revision is not a zero rate');
+insert into public.hand_revisions(id,hand_id,previous_revision_id,namespace,mode,revision_no,status,origin,capacity,occurred_at,hero_seat,currency,minor_scale,small_blind,big_blind)
+ select '99127099-0000-4000-8000-000000000001',hand,rev,'manual','cash',2,'complete','manual',6,'2026-02-01T23:59:59.9999Z',
+ 1,'USD',2,50,100 from sample where i=1;
+insert into public.hand_seats(revision_id,capacity,seat_index,player_id,dealt_in,position)
+values('99127099-0000-4000-8000-000000000001',6,1,'99127010-0000-4000-8000-000000000001',true,'BTN');
+update public.hand_revisions set sealed=true where id='99127099-0000-4000-8000-000000000001';
+update public.hands set active_revision_id='99127099-0000-4000-8000-000000000001' where id=(select hand from sample where i=1);
+select is((select value->>'net' from jsonb_array_elements(public.poker_assessment_evidence(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001"]'))->'financial') value
+ where value->>'dimension'='overall'),'200','assessment stops using prior financial evidence immediately after an edit');
+delete from public.hands where id=(select hand from sample where i=2);
+select is(jsonb_array_length(public.poker_assessment_evidence(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001"]'))->'financial'),0,'deleted hands leave the assessment');
 select set_config('request.jwt.claim.sub','99127000-0000-4000-8000-000000000002',true);
 select is(public.poker_analytical_sessions('{}','recent',0)->>'observed','0','another account cannot read session analytics');
 select is(pg_temp.plan(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001"]'))->>'count_a','0','another account cannot reuse session identities');
+select is(public.poker_assessment_evidence(pg_temp.plan_sample('["99127020-0000-4000-8000-000000000001"]'))->'samples','{}'::jsonb,'assessment cannot read another owner’s sessions');
 select * from finish();
 rollback;

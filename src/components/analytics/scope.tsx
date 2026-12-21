@@ -46,6 +46,7 @@ export function ScopeControls({
   hideSessions = false,
   hideDates = false,
   cashOnly = false,
+  sharedOnly = false,
 }: {
   path: string;
   query: Query;
@@ -61,6 +62,7 @@ export function ScopeControls({
   hideSessions?: boolean;
   hideDates?: boolean;
   cashOnly?: boolean;
+  sharedOnly?: boolean;
 }) {
   const { params } = analyticalScope(query);
   const recognized = options.players.filter((p) =>
@@ -230,12 +232,13 @@ export function ScopeControls({
           ) : (
             select("mode", "Game format", modes, "Cash and tournament")
           )}
-          {select(
-            "unit",
-            "Financial unit",
-            listedUnits.map((u) => [u, unitName(u)] as const),
-            "Automatic",
-          )}
+          {(!sharedOnly || listedUnits.length > 0) &&
+            select(
+              "unit",
+              "Financial unit",
+              listedUnits.map((u) => [u, unitName(u)] as const),
+              "Automatic",
+            )}
           {!hideDates && (
             <>
               {select(
@@ -320,40 +323,48 @@ export function ScopeControls({
             </label>
           )}
           {select("batch", "Import batch", batches)}
-          {select(
-            "pot",
-            "Pot type",
-            analyticalDimensions.pot.map((v) => [v, human(v)] as const),
-          )}
-          {select(
-            "depth",
-            "Effective stack (BB)",
-            analyticalDimensions.depth.map((v) => [v, human(v)] as const),
-          )}
-          {select(
-            "flopCohort",
-            "Flop cohort",
-            analyticalDimensions.flopCohort.map((v) => [v, human(v)] as const),
-          )}
-          {select(
-            "flopPosition",
-            "First flop position",
-            analyticalDimensions.flopPosition.map(
-              (v) => [v, names[v] ?? human(v)] as const,
-            ),
-          )}
-          {select(
-            "aggressor",
-            "Final preflop aggressor",
-            analyticalDimensions.aggressor.map((v) => [v, human(v)] as const),
-          )}
-          {select(
-            "relative",
-            "Action position (advanced metrics)",
-            analyticalDimensions.relative.map(
-              (v) => [v, names[v] ?? human(v)] as const,
-            ),
-          )}
+          {!sharedOnly &&
+            select(
+              "pot",
+              "Pot type",
+              analyticalDimensions.pot.map((v) => [v, human(v)] as const),
+            )}
+          {!sharedOnly &&
+            select(
+              "depth",
+              "Effective stack (BB)",
+              analyticalDimensions.depth.map((v) => [v, human(v)] as const),
+            )}
+          {!sharedOnly &&
+            select(
+              "flopCohort",
+              "Flop cohort",
+              analyticalDimensions.flopCohort.map(
+                (v) => [v, human(v)] as const,
+              ),
+            )}
+          {!sharedOnly &&
+            select(
+              "flopPosition",
+              "First flop position",
+              analyticalDimensions.flopPosition.map(
+                (v) => [v, names[v] ?? human(v)] as const,
+              ),
+            )}
+          {!sharedOnly &&
+            select(
+              "aggressor",
+              "Final preflop aggressor",
+              analyticalDimensions.aggressor.map((v) => [v, human(v)] as const),
+            )}
+          {!sharedOnly &&
+            select(
+              "relative",
+              "Action position (advanced metrics)",
+              analyticalDimensions.relative.map(
+                (v) => [v, names[v] ?? human(v)] as const,
+              ),
+            )}
           {allowStealPosition &&
             select(
               "stealPosition",
@@ -369,7 +380,7 @@ export function ScopeControls({
             "Representative imports",
           )}
           {input("currency", "Currency code")}
-          {input("starting", "Starting-hand class")}
+          {!sharedOnly && input("starting", "Starting-hand class")}
         </div>
         {Object.entries(params)
           .filter(

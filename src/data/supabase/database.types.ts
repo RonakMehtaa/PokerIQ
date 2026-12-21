@@ -4020,6 +4020,10 @@ export type Database = {
         };
       };
       poker_recorded_clock: { Args: { p_source: string }; Returns: string };
+      poker_assessment_evidence: {
+        Args: { p_a: Json; p_b?: Json };
+        Returns: Json;
+      };
       poker_analytical_sessions: {
         Args: { p_filters: Json; p_offset: number; p_sort: string };
         Returns: Json;

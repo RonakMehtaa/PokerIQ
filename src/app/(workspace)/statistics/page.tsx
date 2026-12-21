@@ -1,3 +1,5 @@
+import { GameAssessmentPage } from "@/components/intelligence/game-assessment";
+import { assessmentControls } from "@/application/poker/intelligence/scope";
 import Link from "next/link";
 import {
   analyticalScope,
@@ -105,6 +107,15 @@ export default async function MyStatistics({
   const query = await searchParams;
   if (query.view === "evidence")
     return <LegacyStatistics searchParams={Promise.resolve(query)} />;
+  if (
+    query.tab === "assessment" ||
+    (!query.tab &&
+      !query.metric &&
+      !query.cell &&
+      !query.view &&
+      query.player !== "all")
+  )
+    return <GameAssessmentPage query={query} />;
   const tab: Tab =
     typeof query.tab === "string" && Object.hasOwn(tabs, query.tab)
       ? (query.tab as Tab)
@@ -498,6 +509,15 @@ export default async function MyStatistics({
         className="flex min-w-0 flex-wrap gap-1.5 border-b border-border pb-2"
         aria-label="Statistics views"
       >
+        <Link
+          className={tabStyle(false)}
+          href={analyticalUrl(tabPath, query, {
+            tab: "assessment",
+            ...assessmentControls(query),
+          })}
+        >
+          Game Assessment
+        </Link>
         {primaryViews.map((id) => {
           const active = id === tab || (id === "flop" && Boolean(street));
           return (

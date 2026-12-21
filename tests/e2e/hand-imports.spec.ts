@@ -927,6 +927,13 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       .getByRole("link", { name: "My Statistics" })
       .click();
     await expect(page).toHaveURL(new RegExp("batch=" + id));
+    await expect(
+      page.getByRole("heading", { name: "Game Assessment" }),
+    ).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "Statistics views" })
+      .getByRole("link", { name: "Summary", exact: true })
+      .click();
     const summary = page.getByRole("region", { name: "Summary metrics" });
     await expect(summary.getByRole("link", { name: /^VPIP/ })).toContainText(
       "76.47%",
@@ -1105,6 +1112,13 @@ test("analytical workspace reconciles the golden import, scoped replay and undat
       "player=" + cedar,
     ])
       await expect(page).toHaveURL(new RegExp(part));
+    await expect(
+      page.getByRole("region", { name: "Game Assessment" }),
+    ).toContainText("7 observed hands");
+    await page
+      .getByRole("navigation", { name: "Statistics views" })
+      .getByRole("link", { name: "Summary", exact: true })
+      .click();
     await expect(
       page.getByRole("region", { name: "Statistics coverage" }),
     ).toContainText("7 observed hands");
