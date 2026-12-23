@@ -115,6 +115,13 @@ export default async function HandDetail({
         >
           Replay hand
         </Link>
+        <Link
+          className={buttonVariants("outline", "min-h-11")}
+          href={replayUrl({}, { hand: id, revision, analysis: "1" })}
+          prefetch={false}
+        >
+          Analyse Hand
+        </Link>
         {row.session_id && (
           <Link
             href={"/live-poker?session=" + row.session_id}

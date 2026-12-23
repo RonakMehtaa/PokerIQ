@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HandReview } from "@/components/hand-review/review";
 import { AdjustmentRepository } from "@/data/supabase/adjustment-repository";
 import { ReplayWorkspace } from "@/components/replay/workspace";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export default async function Replayer({
 }) {
   const query = await searchParams;
   const f = replayParams(query);
+  const analysing = f.analysis === "1";
   const display = f.select === "1" || Boolean(f.hand);
   const index = offset(f.index);
   const windowStart = Math.max(0, index - 1);
@@ -165,6 +167,15 @@ export default async function Replayer({
           )}
           {detail && (
             <Link
+              className={buttonVariants("default", "min-h-11")}
+              href={replayUrl(f, { analysis: analysing ? undefined : "1" })}
+              prefetch={false}
+            >
+              {analysing ? "Back to replay" : "Analyse Hand"}
+            </Link>
+          )}
+          {detail && (
+            <Link
               className={button}
               href={"/hand-history/" + id + "?revision=" + detail.revision}
             >
@@ -251,7 +262,15 @@ export default async function Replayer({
           </p>
         </Card>
       )}
-      {detail && (
+      {detail && analysing && (
+        <HandReview
+          input={detail.input}
+          revision={detail.revision}
+          query={f}
+          adjustment={adjustment}
+        />
+      )}
+      {detail && !analysing && (
         <ReplayWorkspace
           key={id + "/" + detail.revision}
           input={detail.input}

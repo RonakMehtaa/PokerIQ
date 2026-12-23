@@ -4,12 +4,16 @@ export const replayPath = "/hand-replayer";
 export const queuePageSize = 24;
 const allowed = new Set([
   "queue",
+  "analysis",
   "finding",
   "studySort",
   "studyReview",
   "studyOpener",
   "studyPage",
   "scope",
+  "range",
+  "sessions",
+  "sessionScope",
   "tab",
   "cell",
   "a",
@@ -79,7 +83,13 @@ export function replayParams(query: Query) {
         allowed.has(entry[0]) &&
         typeof entry[1] === "string" &&
         entry[1].length <=
-          (entry[0] === "a" ? 7000 : entry[0] === "d" ? 5500 : 150),
+          (entry[0] === "a"
+            ? 7000
+            : entry[0] === "d"
+              ? 5500
+              : entry[0] === "sessions"
+                ? 369
+                : 150),
     ),
   );
 }

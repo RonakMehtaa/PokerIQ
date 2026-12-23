@@ -183,6 +183,7 @@ export function originLink(query: Query) {
   const f = replayParams(query);
   const extras = {
     hand: undefined,
+    analysis: undefined,
     revision: undefined,
     index: undefined,
     queue: undefined,

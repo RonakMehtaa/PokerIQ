@@ -311,6 +311,18 @@ export function OpportunityHands({
                         >
                           Replay
                         </Link>
+                        <Link
+                          className={reportLink}
+                          prefetch={false}
+                          href={studyReplay(query, finding, {
+                            select: "1",
+                            target: row.hand_id,
+                            index: String(row.idx),
+                            analysis: "1",
+                          })}
+                        >
+                          Analyse Hand
+                        </Link>
                         <ReviewFlag
                           hand={row.hand_id}
                           revision={row.revision_id}

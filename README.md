@@ -130,7 +130,7 @@ Overview presents account activity, separate session and hand profitability, and
 
 ## Hand replayer
 
-Open Hand Replayer to review completed hands. The hand library and historical reports open filtered playback queues. Whole-hand notes and tags stay with the hand. Street and action observations and completion status follow the selected revision. See the [replayer guide](docs/HAND_REPLAYER.md) for controls, evidence limits and backups.
+Open Hand Replayer to review completed hands. The hand library and historical reports open filtered playback queues. Whole-hand notes and tags stay with the hand. Street and action observations and completion status follow the selected revision. See the [replayer guide](docs/HAND_REPLAYER.md) for controls, evidence limits and backups. Open **Analyse Hand** from Replay or Leak Analysis for a private decision review, verified math, and guided follow-ups. The optional Gemini demo uses synthetic data. See [historical hand review](docs/HISTORICAL_HAND_REVIEW.md).
 
 
 ## Hold’em equity calculator

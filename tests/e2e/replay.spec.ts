@@ -242,7 +242,7 @@ test("reviews filtered hands, seeks exactly and records private revision notes",
       expected: null,
       values: { ...emptyDraft(), position: "BTN", net: "65" },
     });
-    await page.goto("/hand-replayer?hand=" + hand);
+    await page.goto("/hand-replayer?analysis=1&hand=" + hand);
     await expect(
       page.getByRole("heading", { name: "Hand unavailable for review" }),
     ).toBeVisible();
@@ -320,5 +320,156 @@ test("reviews filtered hands, seeks exactly and records private revision notes",
     ).toBeVisible();
   } finally {
     await Promise.allSettled([context.close(), other.close()]);
+  }
+});
+
+test("analyses Biggest Swings with verified evidence and returns to the filtered list", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(105000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  const origin = "http://127.0.0.1:3100";
+  const headers = { origin };
+  try {
+    await registerTestUser(page, request, testEmail());
+    const id = randomUUID();
+    const raw = readFileSync(
+      "src/application/poker/parsing/fixtures/variance-flop.txt",
+      "utf8",
+    );
+    const bytes = Buffer.from(
+      raw.trim() +
+        "\n\n" +
+        raw
+          .replace("variance-flop", "review-loss")
+          .replace("9d", "Jc")
+          .replace("AWARD\tAlder", "AWARD\tBirch"),
+    );
+    const file = {
+      name: "synthetic-review.txt",
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+    const batch = "/api/hand-imports/" + id;
+    const manifest = await page.request.post("/api/hand-imports", {
+      headers,
+      data: { id, attested: true, files: [file] },
+    });
+    expect(manifest.ok(), await manifest.text()).toBe(true);
+    const upload = await page.request.put(batch + "?file=0", {
+      headers: { ...headers, "Content-Type": "text/plain" },
+      data: bytes,
+    });
+    expect(upload.ok(), await upload.text()).toBe(true);
+    for (const path of [batch, "/api/statistics"]) {
+      const response = await page.request.post(path, { headers });
+      expect(response.ok(), await response.text()).toBe(true);
+    }
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/leak-analysis?mode=cash&from=2026-01-01&to=2026-01-31");
+    await page
+      .getByRole("link", {
+        name: /Review hands · Review hands with large net swings/,
+      })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Review hands with large net swings" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Analyse Hand", exact: true }),
+    ).toHaveCount(2);
+    await page
+      .getByRole("link", { name: "Replay", exact: true })
+      .first()
+      .click();
+    await expect(page.getByLabel("Poker table")).toBeVisible();
+    await page.getByRole("link", { name: "Analyse Hand", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Historical hand analysis" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Street-by-street review" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Required equity 49\.0000%/)).toBeVisible();
+    const shots = process.env.POKERIQ_HAND_REVIEW_SHOTS;
+    if (shots)
+      await page.screenshot({ path: shots + "/review.png", fullPage: true });
+    const theme = page.getByRole("button", { name: "Toggle color theme" });
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    if (shots) await page.screenshot({ path: shots + "/light.png" });
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page
+      .getByRole("button", { name: "What equity did I need on the flop?" })
+      .click();
+    await expect(
+      page.getByRole("log").getByText(/break-even pot share of 49/),
+    ).toBeVisible();
+    await page.getByLabel("Hypothetical pot share (%)").fill("60");
+    await expect(page.getByText(/Conditional call EV 22\.0000/)).toBeVisible();
+    await page
+      .getByRole("button", { name: "Have I played similar hands before?" })
+      .click();
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Find similar hands" }).click();
+    const matches = await popup;
+    await expect(
+      matches.getByRole("heading", { name: "Hand History" }),
+    ).toBeVisible();
+    await expect(matches.getByText("2 hands", { exact: true })).toBeVisible();
+    await matches.close();
+    await page.getByText("Optional Gemini demo · Synthetic hand").click();
+    const demo = page.getByRole("button", { name: "Run synthetic demo" });
+    await expect(demo).toBeDisabled();
+    await page
+      .getByRole("checkbox", {
+        name: /I consent to sending the synthetic example/,
+      })
+      .check();
+    await demo.click();
+    await expect(
+      page.getByText(
+        "Gemini is unavailable. Private hand review and chat are available.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    if (shots) {
+      await page
+        .getByRole("heading", { name: "Ask about this hand" })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({ path: shots + "/chat.png" });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(390);
+    if (shots) {
+      await page
+        .getByRole("heading", { name: "Historical hand analysis" })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({ path: shots + "/mobile.png" });
+    }
+    await page.getByRole("link", { name: "Next hand", exact: true }).click();
+    await expect(page.getByText(/Hand 2 of 2/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Historical hand analysis" }),
+    ).toBeVisible();
+    await expect(page.getByRole("log")).toBeEmpty();
+    await page.getByRole("link", { name: "Return to report" }).click();
+    await expect(page).toHaveURL(/from=2026-01-01.*finding=large.*hands=1/);
+    await expect(
+      page.getByRole("link", { name: "Analyse Hand", exact: true }),
+    ).toHaveCount(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
   }
 });

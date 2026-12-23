@@ -1,0 +1,19 @@
+# Historical hand review
+
+From Leak Analysis, open **Biggest Swings** or any supporting-hand list and select **Analyse Hand**. You can also open analysis from an individual historical hand or its replay. **Previous hand**, **Next hand**, and **Return to report** keep the supporting queue and its filters.
+
+PokerIQ ranks review points by observed commitments or verified prices to continue. It reconstructs the board and decision state at the selected action, evaluates Hero’s made hand, and displays pot odds, effective stacks and SPR when supported. The terminal call scenario compares a user-specified pot share with folding. It excludes fees and assumes no further betting. Multi-layer pots do not use a single combined EV. The weighted-range calculator accepts explicit, user-provided hypotheses. The pre-action snapshot excludes future board cards and later opponent reveals. The separately labeled all-in adjustment measures retrospective runout variance when a verified adjustment exists for the revision.
+
+The private chat uses bounded, rule-based follow-ups for the selected hand. For example, ask “What equity did I need on the flop?” and then “How sensitive was the call to the assumed range?” Similar hands open the authenticated library filtered to the recorded starting-hand class and position where known. That search can include the original hand. The My Statistics link opens the existing workspace. Neither individual comparisons nor the aggregate statistics establish optimal play or an opponent’s actual range. M13.1 automated hand screening is a separate roadmap item.
+
+Incomplete records can still show recorded events. Unavailable decision facts remain unknown. Active live hands are excluded by the same authenticated historical projection Replay uses. Chat has no persistence across hands. The deterministic assessment is recomputed from the selected revision on demand and makes no provider request.
+
+## Optional synthetic Gemini demo
+
+The optional demo uses **Gemini 3.5 Flash-Lite** with one native function call to retrieve PokerIQ’s verified math. It displays exact evidence separately from the lesson the model selects. PokerIQ rejects unexpected tools, arguments and contradictory output. The demo sends a built-in scenario only. It accepts no hand identifier, raw history, notes, free-text question, account data or private chat. Each browser session requires explicit consent to run the demo.
+
+Google documents free text input and output for the selected model. Limits are project-specific and visible in AI Studio. Google may retain and use unpaid input/output to improve products and allow human review. For this reason the free-tier provider never handles real hands. There is no fallback to a paid model or cloud provider. [Model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) · [Pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [Quotas](https://aistudio.google.com/docs/rate-limits) · [Data terms](https://aistudio.google.com/docs/terms#data-use-unpaid)
+
+To enable the demo, create a key in [Google AI Studio](https://aistudio.google.com/api-keys) for a project with billing disabled. Set `POKERIQ_REVIEW_PROVIDER=gemini` and `POKERIQ_GEMINI_API_KEY` as server-only variables in the chosen environment. The default `POKERIQ_REVIEW_MODEL` is the only allowlisted model. Limit the app with `POKERIQ_REVIEW_DAILY_LIMIT` (default 3, range 0–20). Zero disables outbound requests even when the provider is configured. A successful synthetic lesson is reused for the signed-in owner in that server instance for the current UTC day. The 15-second cooldown and daily budget are per warm instance. Google’s project quota remains the cross-instance limit. A missing key, quota error or invalid provider reply leaves all private review features available.
+
+[Browser screenshots and acceptance](product-audit/m13-2/README.md).

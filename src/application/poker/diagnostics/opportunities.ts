@@ -128,7 +128,7 @@ export const topics = {
       "What pot share did the recorded price require, and what information was available at the time?",
   },
   large: {
-    category: "Large pots",
+    category: "Biggest Swings",
     title: "Review hands with large net swings",
     metric: "net",
     why: "Large settled results surface high-impact hands for review regardless of outcome.",

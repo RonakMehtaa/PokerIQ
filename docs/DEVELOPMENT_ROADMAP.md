@@ -35,12 +35,13 @@
 | M12.7.1 | Live Poker mobile logging | Quick Log and Detailed Log, compact cash controls, faster card and street entry, and draft and retry verification. [Mobile logging audit](product-audit/m12-7-1/README.md) |
 | M13.0 | Shared analytical intelligence and Game Assessment | Versioned cross-metric findings, historical comparisons and evidence-linked summaries in My Statistics. [Assessment contract](GAME_ASSESSMENT.md) |
 | M13.1 | Automated My Game Assessment | Strengths, recurring patterns, financial contributors and prioritized potential weaknesses for completed play. |
-| M13.2 | Historical Player Assessment | Contextual tendencies and qualified weakness hypotheses for off-table study. |
+| M13.2 | AI-assisted historical hand review MVP | Scoped hand assessment, verified decision math, private guided follow-ups and an opt-in synthetic Gemini demo. [Historical hand review](HISTORICAL_HAND_REVIEW.md) |
+| Follow-up | Historical Player Assessment | Contextual tendencies and qualified weakness hypotheses for off-table study. |
 | M13.3 | Owner-local observed player population | Compare contextual micro-stakes observations with sample and identity limitations visible. |
 | M13.4 | Progress tracking and comparative intelligence | Summarize sustained changes and financial performance across eligible historical windows. |
 | M13.5 | Cross-page summaries and performance optimization | Consistent summaries and scoped latency improvements. |
 | Optional | Strategic benchmarks and AI explanations | Consider restricted validated references and verified-evidence explanations after the deterministic workflow. Full GTO solver integration is deferred. |
-| Deferred | Advanced hand-review workflow | Existing basic evidence links and replay remain available. Sophisticated hand review, persistent inspectors and replay redesign are deferred. |
+| Deferred | Advanced hand-review workflow | Persistent inspectors, solver-backed advice and broader replay redesign are deferred. |
 | P1 | Tournament financials and ICM | R17–R18. Ship event/entry accounting, results, ROI/ITM, and a bounded ICM calculator. Validate fees, reentries, refunds, independent currency totals and total prize equity. |
 | Deferred | Additional variants and import adapters | Evaluate each source under current terms before adoption. Expand multiway settlement, side pots and multi-runout adjusted calculations only with original regression cases and enough evidence to reconcile each pot. |
 
