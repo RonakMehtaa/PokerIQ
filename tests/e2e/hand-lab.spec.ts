@@ -148,3 +148,128 @@ test("recovers text and snapshots without adding to history or crossing accounts
   await expect(page.getByLabel("Default stack")).toHaveValue("200");
   await expect(page.getByText(/Saved study hands/)).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) {
+  test("dictation appends, reviews and stops at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.addInitScript((prefix) => {
+      class MockSpeech {
+        onresult!: (e: unknown) => void;
+        onerror!: (e: unknown) => void;
+        onend!: () => void;
+        start() {
+          document.body.dataset.started = "yes";
+          window.addEventListener("mockSpeech", (e) => {
+            const { words, error, final } = (e as CustomEvent).detail;
+            if (error) this.onerror({ error });
+            else
+              this.onresult({
+                results: [{ isFinal: final, 0: { transcript: words } }],
+              });
+          });
+        }
+        stop() {
+          this.onend();
+        }
+        abort() {
+          document.body.dataset.aborted = "yes";
+        }
+      }
+      Object.assign(window, {
+        SpeechRecognition: prefix ? undefined : MockSpeech,
+        webkitSpeechRecognition: prefix ? MockSpeech : undefined,
+      });
+    }, width === 390);
+    const overview = await page.goto("/");
+    expect(overview?.headers()["permissions-policy"]).toContain(
+      "microphone=()",
+    );
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    if (width === 390) await button("Open navigation").click();
+    const [lab] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().resourceType() === "document" &&
+          r.url().endsWith("/hand-lab"),
+      ),
+      page.getByRole("link", { name: "Hand Lab", exact: true }).click(),
+    ]);
+    expect(lab.headers()["permissions-policy"]).toContain("microphone=(self)");
+    const field = page.getByRole("textbox", { name: "Preflop actions" });
+    const send = (words: string, final = true, error = "") =>
+      page.evaluate(
+        (detail) => {
+          window.dispatchEvent(new CustomEvent("mockSpeech", { detail }));
+        },
+        { words, final, error },
+      );
+    const start = button("Start dictation"),
+      stop = button("Stop dictation");
+    await expect(start).toBeVisible();
+    await expect(page.locator("body")).not.toHaveAttribute(
+      "data-started",
+      "yes",
+    );
+    await field.fill("UTG raises to 6,");
+    await start.click();
+    await send("cut off calls", false);
+    await expect(page.getByText(/Listening.*cut off/)).toBeVisible();
+    await expect(field).toHaveValue("UTG raises to 6,");
+    await expect(button("Convert")).toBeDisabled();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: "test-results/voice-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await send("cut off calls");
+    await send("cut off calls");
+    await stop.click();
+    await start.click();
+    await send("I call, big blind calls, everyone else folds.");
+    await stop.click();
+    await expect(field).toHaveValue(
+      "UTG raises to 6,\ncut off calls\nI call, big blind calls, everyone else folds.",
+    );
+    await field.fill((await field.inputValue()).replace("6", "six"));
+    await button("Convert").click();
+    await expect(page.getByText("Preview pot 25.00")).toBeVisible();
+    await expect(field).toHaveValue(/six/);
+    await button("Confirm preflop").click();
+    await start.click();
+    await button("Preflop").click();
+    await expect(page.locator("body")).toHaveAttribute("data-aborted", "yes");
+    await send("stale");
+    await expect(field).not.toHaveValue(/stale/);
+    const prior = await field.inputValue();
+    await start.click();
+    for (const [code, msg] of [
+      ["not-allowed", "permission denied"],
+      ["network", "network unavailable"],
+      ["no-speech", "No speech detected"],
+      ["aborted", "interrupted"],
+    ]) {
+      await send("", true, code);
+      await expect(page.getByText(new RegExp(msg))).toBeVisible();
+      await expect(field).toHaveValue(prior);
+      await button("Retry dictation").click();
+    }
+    await stop.click();
+  });
+}
+test("unsupported speech still permits typing", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      SpeechRecognition: undefined,
+      webkitSpeechRecognition: undefined,
+    });
+  });
+  await page.goto("/hand-lab");
+  await expect(page.getByText(/keyboard dictation/)).toBeVisible();
+  await page.getByLabel("Preflop actions").fill(pre);
+  await page.getByRole("button", { name: "Convert" }).click();
+  await expect(page.getByText("Preview pot 25.00")).toBeVisible();
+});

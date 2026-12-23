@@ -1,4 +1,6 @@
 "use client";
+import { Dictation } from "./dictation";
+import { spokenActions } from "@/application/poker/library/spoken";
 import { useRef, useState } from "react";
 import { Field, Select, Tap, primary } from "@/components/live/controls";
 import { CardPicker } from "@/components/ui/card-picker";
@@ -66,6 +68,7 @@ export function TextEntry({
   go: (s: Round) => void;
   manual: () => void;
 }) {
+  const [listening, setListening] = useState(false);
   const [conversion, setConversion] = useState<{
     source: BuilderDraft;
     round: Round;
@@ -130,7 +133,11 @@ export function TextEntry({
       setConversion({
         source: d,
         round: street,
-        result: parseStreet(d, street, value),
+        result: parseStreet(
+          d,
+          street,
+          spokenActions(value, d.mode === "tournament"),
+        ),
       });
     } catch (e) {
       setConversion({
@@ -494,6 +501,14 @@ export function TextEntry({
               }
             />
           </label>
+          {!preview && (
+            <Dictation
+              key={street}
+              value={value}
+              change={changeText}
+              recording={setListening}
+            />
+          )}
           <details className="text-sm text-muted-foreground">
             <summary className="cursor-pointer text-foreground">
               Syntax guide
@@ -519,7 +534,7 @@ export function TextEntry({
             {!preview && (dirty || !applied.length) && (
               <Tap
                 className={primary}
-                disabled={!boardReady || !value.trim()}
+                disabled={listening || !boardReady || !value.trim()}
                 onClick={convert}
               >
                 Convert

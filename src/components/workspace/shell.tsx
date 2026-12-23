@@ -96,13 +96,16 @@ function Navigation({
             )}
             {items.map((section) => {
               const href = sectionHref(section);
+              // Speech permission is scoped to the Hand Lab document.
+              const Destination =
+                href === "/hand-lab" || pathname === "/hand-lab" ? "a" : Link;
               const Icon = sectionIcons[section.slug];
               const active =
                 pathname === href ||
                 (href !== "/" && pathname.startsWith(href + "/"));
 
               return (
-                <Link
+                <Destination
                   key={href}
                   href={
                     analyticalRoutes.includes(href) && search.size > 0
@@ -137,7 +140,7 @@ function Navigation({
                   <span className={compact ? "sr-only" : undefined}>
                     {section.label}
                   </span>
-                </Link>
+                </Destination>
               );
             })}
           </div>

@@ -54,6 +54,15 @@ const config: NextConfig = {
         ],
       },
       {
+        source: "/hand-lab",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(self), geolocation=()",
+          },
+        ],
+      },
+      {
         source: "/offline-logger",
         headers: [{ key: "X-PokerIQ-Public-Shell", value: "1" }],
       },

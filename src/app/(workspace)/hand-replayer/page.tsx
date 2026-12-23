@@ -231,13 +231,12 @@ export default async function Replayer({
           <Link className={button} href={"/hand-history/build?hand=" + id}>
             Open detailed builder
           </Link>
-          <Link
+          <a
             className={button}
-            prefetch={false}
             href={"/hand-lab?hand=" + id + "&revision=" + detail.revision}
           >
             Copy to Hand Lab
-          </Link>
+          </a>
           {links.length > 1 && (
             <details className="rounded border border-border p-2 text-sm">
               <summary className="cursor-pointer">Revision history</summary>
