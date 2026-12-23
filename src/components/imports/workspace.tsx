@@ -828,6 +828,12 @@ function ImportDetail({
           </div>
         ))}
       </dl>
+      {count.partial + count.rejected > 0 && (
+        <p className="text-xs text-muted-foreground">
+          These counts describe the original import. First results below use the
+          latest saved hand revisions, including any recovered hands.
+        </p>
+      )}
       <FirstResults results={batch.results} batch={batch.id} />
       {!busy && count.partial + count.rejected > 0 && (
         <BatchRecovery batch={batch} refresh={refresh} />

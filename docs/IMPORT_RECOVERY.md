@@ -63,3 +63,7 @@ Parser 1.4.0 recognizes a single additional cash-game big-blind-sized post after
 At 5,000 synthetic hands the original First Results query crossed the authenticated database timeout. The follow-up uses the existing unique revision/version index for each run lookup and removes JIT overhead from interactive hand-finance reports. Direct SQL checks against that dataset returned in 1.44 to 1.98 seconds after the change. The M11 compact-index migration is independent, locally benchmarked, and deferred. The app retains the existing 12 MiB per text or ZIP file, 50,000 records per text file, 100,000 records per batch, and other batch and hosted capacity limits. [Import limits](LARGE_IMPORTS.md)
 
 [Chromium verification screenshots at 1440 × 900](product-audit/m12/README.md)
+
+### PokerCraft 1.5.0
+
+The parser recognizes the bare cash straddle as a live total, less any live blind already posted by that seat. A missed small blind is dead money. Multiple separate seats can post a live big blind after the two verified standard blind posts. Repeated posts from the same seat and unsupported amounts still require review. Numbered showdown headings and the runout count summary preserve the existing card and award evidence. PokerCraft cashouts stay partial until the cashout settlement is supported. A UTC offset remains unknown when the export omits it.

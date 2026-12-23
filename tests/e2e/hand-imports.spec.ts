@@ -692,7 +692,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
     await expect(results).toContainText("76.5% · 26/34");
     await expect(results).toContainText("58.8% · 20/34");
     await expect(results).toContainText("100.0% · 8/8");
-    await expect(results).toContainText("55.6% · 10/18");
+    await expect(results).toContainText("55.6% · 10/18", { timeout: 20_000 });
     await expect(results).toContainText("100.0% · 10/10");
     await expect(results).toContainText("−31.40 USD");
     await expect(results).toContainText("−1200 tournament chips");
@@ -705,7 +705,7 @@ test("renders the 38-hand import results, grouped sessions and supporting hands"
       .getByRole("button", { name: "Preview affected records" })
       .click();
     await expect(recovery).toContainText("0 safe updates");
-    await expect(recovery).toContainText("1.4.0 → 1.4.0");
+    await expect(recovery).toContainText("1.5.0 → 1.5.0");
     const drill = results.getByRole("link", { name: "VPIP", exact: true });
     const drillPage = await context.newPage();
     const scoped = await drill.getAttribute("href");

@@ -62,6 +62,111 @@ describe("PokerCraft synthetic regressions", () => {
     expect(repeatedRegularBlind.status).toBe("invalid");
   });
 
+  it("credits multiple live posts and a separate dead missed blind", () => {
+    const text = fixture("six-max")
+      .replace(
+        "Birch: posts big blind $1.00",
+        "Birch: posts big blind $1.00\nAsh: posts missed blind $0.50\nAsh: posts big blind $1.00\nWillow: posts big blind $1.00",
+      )
+      .replace("collected $6.20", "collected $8.70")
+      .replace("Total pot $6.50", "Total pot $9.00");
+    const { hand, ledger } = valid(text);
+    expect(hand.events.slice(2, 5)).toMatchObject([
+      { seat: 4, forcedBet: "dead_blind", contributed: 50n },
+      { seat: 4, forcedBet: "posted_blind", contributed: 100n },
+      { seat: 5, forcedBet: "posted_blind", contributed: 100n },
+    ]);
+    expect(derivePositions(hand)?.get(3)).toBe("BB");
+    expect(ledger.net?.get(4)).toBe(-150n);
+    expect(ledger.net?.get(5)).toBe(-100n);
+    expect(
+      parse(
+        text.replace(
+          "Ash: posts missed blind $0.50",
+          "Ash: posts missed blind $0.75",
+        ),
+      ).status,
+    ).not.toBe("valid");
+    expect(
+      parse(text.replace("Willow: posts big blind", "Ash: posts big blind"))
+        .status,
+    ).toBe("invalid");
+  });
+
+  it("recognizes the bare cash straddle and keeps its exact amount", () => {
+    const text = fixture("six-max")
+      .replace(
+        "Birch: posts big blind $1.00",
+        "Birch: posts big blind $1.00\nAsh: straddle $2.00",
+      )
+      .replace("raises $2.00 to $3.00", "raises $1.00 to $3.00")
+      .replace("collected $6.20", "collected $8.20")
+      .replace("Total pot $6.50", "Total pot $8.50");
+    const { hand, ledger } = valid(text);
+    expect(hand.events[2]).toMatchObject({
+      seat: 4,
+      forcedBet: "straddle",
+      contributed: 200n,
+    });
+    expect(ledger.net?.get(4)).toBe(-200n);
+  });
+
+  it("subtracts the already posted big blind from that seat's bare straddle", () => {
+    const text = fixture("six-max")
+      .replace(
+        "Birch: posts big blind $1.00",
+        "Birch: posts big blind $1.00\nBirch: straddle $2.00",
+      )
+      .replace("raises $2.00 to $3.00", "raises $1.00 to $3.00")
+      .replace("Birch: calls $2.00", "Birch: calls $1.00");
+    const { hand, ledger } = valid(text);
+    expect(hand.events[2]).toMatchObject({
+      seat: 3,
+      forcedBet: "straddle",
+      contributed: 100n,
+    });
+    expect(ledger.net?.get(1)).toBe(320n);
+  });
+
+  it("keeps numbered showdown headings and the run summary out of the event sequence", () => {
+    const text = fixture("tournament-runouts");
+    const result = valid(
+      text
+        .replace(
+          "*** SECOND TURN ***",
+          "*** FIRST SHOWDOWN ***\n*** SECOND TURN ***",
+        )
+        .replace(
+          "*** SHOW DOWN ***",
+          "*** SECOND SHOWDOWN ***\n*** SHOW DOWN ***",
+        )
+        .replace("*** SUMMARY ***", "Hand was run 2 times\n*** SUMMARY ***"),
+    );
+    expect(result.hand.events).toEqual(
+      valid(text).hand.events.map((event, i) => ({
+        ...event,
+        source: result.hand.events[i].source,
+      })),
+    );
+    expect(result.ledger.net).toEqual(valid(text).ledger.net);
+  });
+
+  it("keeps unresolved cashout settlement partial", () => {
+    const result = parse(
+      fixture("six-max").replace(
+        "Cedar collected",
+        "Cedar: Pays Cashout Fee ($0.15)\nCedar collected",
+      ),
+    );
+    expect(result.status).toBe("partial");
+    expect(result.ledger?.net).toBeNull();
+    expect(
+      result.diagnostics.some((issue) =>
+        issue.message.includes("cashout affects settlement"),
+      ),
+    ).toBe(true);
+  });
+
   it("records a preflop all-in reveal without moving the betting ledger to showdown", () => {
     const { hand, ledger } =
       valid(`Poker Hand #SYN-early-reveal: Hold'em No Limit ($0.50/$1.00) - 2026/01/01 00:00:00 UTC

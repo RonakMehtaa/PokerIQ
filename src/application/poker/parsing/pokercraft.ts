@@ -10,6 +10,7 @@ const forcedBets = {
   ante: "ante",
   straddle: "straddle",
   "dead blind": "dead_blind",
+  "missed blind": "dead_blind",
 } as const;
 const runoutNumbers = { FIRST: 1, SECOND: 2, THIRD: 3 } as const;
 const streetNames = { FLOP: "flop", TURN: "turn", RIVER: "river" } as const;
@@ -19,7 +20,7 @@ const boardLine =
 
 export const pokerCraftAdapter: HandHistoryAdapter = {
   name: "pokercraft-nlhe",
-  version: "1.4.0",
+  version: "1.5.0",
   identifies: (line) => /^Poker Hand #/.test(line),
   parse(record) {
     const [header, ...lines] = record.lines;
@@ -120,6 +121,10 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
       const settlementTotal = cashTotal ?? total;
       const summaryBoard =
         /^(?:(FIRST|SECOND|THIRD) )?Board \[([^\]]+)\]$/.exec(text);
+      const showdown =
+        /^\*\*\* (?:(FIRST|SECOND|THIRD) )?(?:SHOW DOWN|SHOWDOWN) \*\*\*$/.exec(
+          text,
+        );
       if (table) {
         if (draft.capacity !== null)
           draft.issue(
@@ -180,8 +185,12 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
             "invalid_street_order",
             "Hole-card section starts after preflop.",
           );
-      } else if (/^\*\*\* (?:SHOW DOWN|SHOWDOWN) \*\*\*$/.test(text)) {
-        draft.street = "showdown";
+      } else if (showdown) {
+        holeSection = false;
+        // A per-board heading can occur before the next board is dealt.
+        if (!showdown[1]) draft.street = "showdown";
+      } else if (/^Hand was run (?:2|3|two|three) times\.?$/i.test(text)) {
+        // Deal and award lines supply the runout evidence.
       } else if (text === "*** SUMMARY ***") {
         if (draft.summary)
           draft.issue(
@@ -254,10 +263,7 @@ export const pokerCraftAdapter: HandHistoryAdapter = {
           lastBoard !== undefined && lastBoard.byteFrom > line.byteFrom,
         );
       }
-      if (
-        draft.summary &&
-        (board || returned || dealt || /^\*\*\* SHOW/.test(text))
-      )
+      if (draft.summary && (board || returned || dealt || showdown))
         draft.issue(
           line,
           "invalid_action_phase",
@@ -311,9 +317,10 @@ function parseAction(
   const allIn = / and is all-in$/.test(description);
   const verb = description.replace(/ and is all-in$/, "");
   const post =
-    /^posts (small blind|big blind|the ante|ante|straddle|dead blind) (\S+)$/.exec(
+    /^posts (small blind|big blind|the ante|ante|straddle|dead blind|missed blind) (\S+)$/.exec(
       verb,
-    );
+    ) ??
+    (draft.unit?.kind === "currency" ? /^(straddle) (\S+)$/.exec(verb) : null);
   const raise = /^raises (\S+) to (\S+)$/.exec(verb);
   const pay = /^(calls|bets|is all-in for) (\S+)$/.exec(verb);
   const show = /^shows \[([^\]]+)\](?: \(.+\))?$/.exec(verb);
@@ -329,7 +336,9 @@ function parseAction(
   ) {
     draft.gap(
       line,
-      "Unsupported PokerCraft action; the affected replay prefix ends here.",
+      /^(?:Chooses to .*? Cashout|Pays Cashout .*)$/i.test(verb)
+        ? "PokerCraft cashout affects settlement. This hand stays partial and is excluded from results."
+        : "Unsupported PokerCraft action; the affected replay prefix ends here.",
     );
     return;
   }
@@ -342,7 +351,47 @@ function parseAction(
   const seat = draft.actor(name, line);
   if (seat === null) return;
   if (post) {
-    const amount = draft.amount(post[2], line);
+    let amount = draft.amount(post[2], line);
+    if (verb.startsWith("straddle ")) {
+      // The bare PokerCraft straddle gives the live total. A player in the
+      // blinds has already posted part of that amount.
+      const livePosts = draft.events.filter(
+        (event) =>
+          event.kind === "post" &&
+          event.seat === seat &&
+          event.forcedBet !== "ante" &&
+          event.forcedBet !== "dead_blind",
+      );
+      if (
+        amount === null ||
+        draft.bigBlind === null ||
+        amount <= draft.bigBlind ||
+        livePosts.some(
+          (event) => event.kind !== "post" || event.contributed === null,
+        )
+      ) {
+        draft.gap(
+          line,
+          "The straddle's incremental contribution could not be verified.",
+        );
+        return;
+      }
+      for (const event of livePosts)
+        if (event.kind === "post") amount -= event.contributed!;
+    }
+    if (
+      post[1] === "missed blind" &&
+      (draft.unit?.kind !== "currency" ||
+        amount === null ||
+        amount !== draft.smallBlind ||
+        allIn)
+    ) {
+      draft.gap(
+        line,
+        "The missed blind does not match the supported dead small-blind post.",
+      );
+      return;
+    }
     const blind = forcedBets[post[1] as keyof typeof forcedBets];
     const eligibleExtra =
       blind === "big_blind" &&
@@ -358,8 +407,9 @@ function parseAction(
       !draft.events.some(
         (event) =>
           event.kind === "post" &&
-          (event.forcedBet === "posted_blind" ||
-            (event.seat === seat && event.forcedBet !== "ante")),
+          event.seat === seat &&
+          event.forcedBet !== "ante" &&
+          event.forcedBet !== "dead_blind",
       );
     draft.post(
       seat,
