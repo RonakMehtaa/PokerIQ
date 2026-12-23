@@ -1,6 +1,9 @@
 "use client";
 import { Dictation } from "./dictation";
-import { spokenActions } from "@/application/poker/library/spoken";
+import {
+  reconstruct,
+  studyAssumptions,
+} from "@/application/poker/library/natural";
 import { useRef, useState } from "react";
 import { Field, Select, Tap, primary } from "@/components/live/controls";
 import { CardPicker } from "@/components/ui/card-picker";
@@ -18,7 +21,6 @@ import {
   freshTable,
   labelsFor,
   ledgerFor,
-  parseStreet,
   posts,
   scaleOf,
   stageOf,
@@ -72,15 +74,18 @@ export function TextEntry({
   const [conversion, setConversion] = useState<{
     source: BuilderDraft;
     round: Round;
-    result?: ReturnType<typeof parseStreet>;
+    result?: ReturnType<typeof reconstruct>["result"];
+    change?: string;
     error?: string;
   }>();
   const current =
     conversion?.source === d && conversion.round === street ? conversion : null;
   const preview = current?.result;
+  const display = preview?.candidate ?? d;
+  const assumptions = studyAssumptions(display);
   const box = useRef<HTMLTextAreaElement>(null);
   const labels = labelsFor(d);
-  const hero = d.seats.find((s) => s.index === d.hero);
+  const hero = display.seats.find((s) => s.index === display.hero);
   const stack = d.defaultStack ?? d.seats[0]?.start ?? "";
   const known = asCards([
     ...d.board,
@@ -133,11 +138,7 @@ export function TextEntry({
       setConversion({
         source: d,
         round: street,
-        result: parseStreet(
-          d,
-          street,
-          spokenActions(value, d.mode === "tournament"),
-        ),
+        ...reconstruct(d, street, value),
       });
     } catch (e) {
       setConversion({
@@ -165,6 +166,7 @@ export function TextEntry({
     });
     setConversion(undefined);
     if (
+      preview.actions.length > 0 &&
       !preview.state.nextActor &&
       next &&
       preview.state.remainingSeats!.length > 1 &&
@@ -195,6 +197,9 @@ export function TextEntry({
         update({
           ...changed,
           actions: [],
+          natural: {},
+          inferredSuits: {},
+          stackGuess: undefined,
           board: Array(5).fill(null),
           pots: [],
           runouts: [],
@@ -231,128 +236,136 @@ export function TextEntry({
   return (
     <div className="space-y-3">
       <Card className="space-y-3 p-3">
-        <div className="grid grid-cols-2 gap-2 min-[375px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7">
-          <Select
-            label="Table size"
-            value={d.capacity}
-            onChange={(e) => {
-              const count = Number(e.target.value);
-              const table = freshTable(d, count, stack);
-              if (hero) table.seats[0] = { ...hero, index: 1, end: "" };
-              setup(table, true);
-            }}
-          >
-            {Array.from({ length: 9 }, (_, i) => (
-              <option key={i} value={i + 2}>
-                {i + 2} seats
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Game"
-            value={d.mode}
-            onChange={(e) =>
-              setup(
-                { mode: e.target.value === "cash" ? "cash" : "tournament" },
-                true,
-              )
-            }
-          >
-            <option value="cash">Cash</option>
-            <option value="tournament">Tournament</option>
-          </Select>
-          <Field
-            numeric
-            label="Small blind"
-            value={d.small}
-            onChange={(e) => setup({ small: e.target.value }, true)}
-          />
-          <Field
-            numeric
-            label="Big blind"
-            value={d.big}
-            onChange={(e) => setup({ big: e.target.value }, true)}
-          />
-          <Field
-            numeric
-            label="Ante"
-            placeholder="None"
-            value={d.ante}
-            onChange={(e) => setup({ ante: e.target.value }, true)}
-          />
-          <Field
-            numeric
-            label="Default stack"
-            value={stack}
-            onChange={(e) =>
-              setup({
-                defaultStack: e.target.value,
-                seats: d.seats.map((s) =>
-                  s.start === stack || !s.start
-                    ? { ...s, start: e.target.value }
-                    : s,
-                ),
-              })
-            }
-          />
-          <Select
-            label="Hero position"
-            value={d.hero}
-            onChange={(e) => {
-              const target = Number(e.target.value);
-              if (target === d.hero) return;
-              setup({
-                hero: target,
-                seats: d.seats.map((s) =>
-                  s.index === target
-                    ? { ...s, cards: hero?.cards ?? [null, null] }
-                    : s.index === d.hero
-                      ? {
-                          ...s,
-                          cards: d.seats.find((row) => row.index === target)!
-                            .cards,
-                        }
-                      : s,
-                ),
-              });
-            }}
-          >
-            {!hero && <option value={0}>Choose</option>}
-            {[...labels].map(([seat, label]) => (
-              <option key={seat} value={seat}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          {hero && (
-            <CardPicker
-              key={d.hero}
-              title="Hero cards"
-              labels={["Card 1", "Card 2"]}
-              cards={asCards(hero.cards)}
-              known={known}
-              onChange={(cards) => seatChange({ ...hero, cards })}
-            />
-          )}
-          <details className="min-w-0 text-sm">
-            <summary className="cursor-pointer py-3 font-medium">
-              Stacks · {d.mode === "cash" ? d.currency : "chips"}
-            </summary>
-            <div className="grid grid-cols-3 gap-2">
-              {d.seats.map((s) => (
-                <Field
-                  key={s.index}
-                  numeric
-                  label={labels.get(s.index) + " stack"}
-                  value={s.start}
-                  onChange={(e) => seatChange({ ...s, start: e.target.value })}
-                />
+        <fieldset className="min-w-0 space-y-3" disabled={!!preview}>
+          <div className="grid grid-cols-2 gap-2 min-[375px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7">
+            <Select
+              label="Table size"
+              value={d.capacity}
+              onChange={(e) => {
+                const count = Number(e.target.value);
+                const table = freshTable(d, count, stack);
+                if (hero) table.seats[0] = { ...hero, index: 1, end: "" };
+                setup(table, true);
+              }}
+            >
+              {Array.from({ length: 9 }, (_, i) => (
+                <option key={i} value={i + 2}>
+                  {i + 2} seats
+                </option>
               ))}
-            </div>
-          </details>
-        </div>
+            </Select>
+            <Select
+              label="Game"
+              value={d.mode}
+              onChange={(e) =>
+                setup(
+                  { mode: e.target.value === "cash" ? "cash" : "tournament" },
+                  true,
+                )
+              }
+            >
+              <option value="cash">Cash</option>
+              <option value="tournament">Tournament</option>
+            </Select>
+            <Field
+              numeric
+              label="Small blind"
+              value={d.small}
+              onChange={(e) => setup({ small: e.target.value }, true)}
+            />
+            <Field
+              numeric
+              label="Big blind"
+              value={d.big}
+              onChange={(e) => setup({ big: e.target.value }, true)}
+            />
+            <Field
+              numeric
+              label="Ante"
+              placeholder="None"
+              value={d.ante}
+              onChange={(e) => setup({ ante: e.target.value }, true)}
+            />
+            <Field
+              numeric
+              label="Default stack"
+              value={stack}
+              onChange={(e) =>
+                setup({
+                  defaultStack: e.target.value,
+                  seats: d.seats.map((s) =>
+                    s.start === stack || !s.start
+                      ? { ...s, start: e.target.value }
+                      : s,
+                  ),
+                })
+              }
+            />
+            <Select
+              label="Hero position"
+              value={display.hero}
+              onChange={(e) => {
+                const target = Number(e.target.value);
+                if (target === d.hero) return;
+                setup({
+                  hero: target,
+                  seats: d.seats.map((s) =>
+                    s.index === target
+                      ? { ...s, cards: hero?.cards ?? [null, null] }
+                      : s.index === d.hero
+                        ? {
+                            ...s,
+                            cards: d.seats.find((row) => row.index === target)!
+                              .cards,
+                          }
+                        : s,
+                  ),
+                });
+              }}
+            >
+              {!hero && <option value={0}>Choose</option>}
+              {[...labels].map(([seat, label]) => (
+                <option key={seat} value={seat}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            {hero && (
+              <CardPicker
+                key={d.hero}
+                title="Hero cards"
+                labels={["Card 1", "Card 2"]}
+                cards={asCards(hero.cards)}
+                known={known}
+                onChange={(cards) => seatChange({ ...hero, cards })}
+              />
+            )}
+            <details className="min-w-0 text-sm">
+              <summary className="cursor-pointer py-3 font-medium">
+                Stacks · {d.mode === "cash" ? d.currency : "chips"}
+              </summary>
+              <div className="grid grid-cols-3 gap-2">
+                {display.seats.map((s) => (
+                  <Field
+                    key={s.index}
+                    numeric
+                    label={labels.get(s.index) + " stack"}
+                    value={s.start}
+                    onChange={(e) =>
+                      seatChange({
+                        ...s,
+                        start: e.target.value,
+                        defaulted: false,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </details>
+          </div>
+        </fieldset>
       </Card>
       <div className="flex flex-wrap items-center gap-1">
         {bettingStreets.map((s, i) => (
@@ -383,7 +396,7 @@ export function TextEntry({
               {preview ? "Preview pot" : "Pot"} {amount(shown?.pot)}
             </strong>
             <span className="text-primary">
-              {!boardReady
+              {!boardReady && !preview
                 ? "Pick " + street + " cards"
                 : pending
                   ? "Next · " + pending
@@ -402,10 +415,10 @@ export function TextEntry({
             aria-label="Study table"
           >
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs text-emerald-100">
-              {d.board.slice(0, extent(street)).some(Boolean) && (
+              {display.board.slice(0, extent(street)).some(Boolean) && (
                 <span className="text-foreground">
                   <Cards
-                    cards={d.board.slice(0, extent(street))}
+                    cards={display.board.slice(0, extent(street))}
                     label="Study board"
                   />
                 </span>
@@ -433,7 +446,7 @@ export function TextEntry({
                 >
                   <strong>
                     {label}
-                    {seat === d.hero ? " · H" : ""}
+                    {seat === display.hero ? " · H" : ""}
                   </strong>
                   <span className="overflow-x-auto">
                     {amount(p?.remaining)}
@@ -460,31 +473,33 @@ export function TextEntry({
         </Card>
         <Card className="min-w-0 space-y-3 p-3">
           {!!slots.length && (
-            <CardPicker
-              key={street}
-              title={caps(street) + " board"}
-              labels={slots.map((i) => "Slot " + (i + 1))}
-              cards={asCards(slots.map((i) => d.board[i]))}
-              known={known}
-              onChange={(cards) => {
-                if (
-                  boardReady &&
-                  cards.includes(null) &&
-                  (d.actions.some((a) => stageOf(a.street) >= stage) ||
-                    d.board.slice(extent(street)).some(Boolean)) &&
-                  !confirm(
-                    "Removing this card leaves the board incomplete. Replace it before continuing. Existing actions will be kept.",
+            <fieldset disabled={!!preview} className="min-w-0">
+              <CardPicker
+                key={street}
+                title={caps(street) + " board"}
+                labels={slots.map((i) => "Slot " + (i + 1))}
+                cards={asCards(slots.map((i) => display.board[i]))}
+                known={known}
+                onChange={(cards) => {
+                  if (
+                    boardReady &&
+                    cards.includes(null) &&
+                    (d.actions.some((a) => stageOf(a.street) >= stage) ||
+                      d.board.slice(extent(street)).some(Boolean)) &&
+                    !confirm(
+                      "Removing this card leaves the board incomplete. Replace it before continuing. Existing actions will be kept.",
+                    )
                   )
-                )
-                  return;
-                update({
-                  ...d,
-                  board: d.board.map((card, i) =>
-                    slots.includes(i) ? cards[slots.indexOf(i)] : card,
-                  ),
-                });
-              }}
-            />
+                    return;
+                  update({
+                    ...d,
+                    board: d.board.map((card, i) =>
+                      slots.includes(i) ? cards[slots.indexOf(i)] : card,
+                    ),
+                  });
+                }}
+              />
+            </fieldset>
           )}
           <label className="grid gap-1 font-semibold">
             {caps(street)} actions
@@ -515,8 +530,11 @@ export function TextEntry({
             </summary>
             <p className="mt-2">
               Separate actions with commas, periods or new lines. Use positions,
-              I, Hero, or villain when only one opponent remains. Include each
-              action or say “folds to CO” or end with “everyone else folds”.
+              I, Hero or villain. Try “Two limpers, I make it 12 with KQs” or
+              “Flop is K 7 4 rainbow, checks around”. Review inferred seats,
+              checks, folds and suits under Assumptions. Replace the field with
+              “Actually the limpers were UTG and CO” or “The turn was a diamond”
+              to correct a hand.
             </p>
             <p className="mt-2">
               Open 6 and raise 6 mean raise to 6. Raise by 4 adds 4 to the
@@ -534,7 +552,7 @@ export function TextEntry({
             {!preview && (dirty || !applied.length) && (
               <Tap
                 className={primary}
-                disabled={listening || !boardReady || !value.trim()}
+                disabled={listening || !value.trim()}
                 onClick={convert}
               >
                 Convert
@@ -547,7 +565,24 @@ export function TextEntry({
               <Tap onClick={() => go(next)}>Next · {caps(next)}</Tap>
             )}
           </div>
-          {!!actions.length && (
+          {current?.change && (
+            <p className="text-sm font-medium text-primary">
+              Preview · {current.change}
+            </p>
+          )}
+          {!!assumptions.length && (
+            <details className="text-sm rounded-md border border-border p-2">
+              <summary className="cursor-pointer font-medium">
+                Assumptions ({assumptions.length})
+              </summary>
+              <ul className="list-disc pl-5 space-y-1 pt-2">
+                {assumptions.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {(!!actions.length || preview) && (
             <div className="space-y-2 text-sm">
               <strong>
                 {preview
@@ -559,7 +594,9 @@ export function TextEntry({
                   <button
                     type="button"
                     className="rounded border border-border px-2 py-2 enabled:hover:border-primary disabled:text-muted-foreground"
-                    disabled={forced(a) || a.kind === "return"}
+                    disabled={
+                      forced(a) || a.kind === "return" || !!current?.change
+                    }
                     key={i}
                     onClick={() => editAction(a)}
                     aria-label={
@@ -571,7 +608,10 @@ export function TextEntry({
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Select an action to edit it in the text box.
+                {current?.change
+                  ? "Edit the text to revise this preview."
+                  : "Select an action to edit it."}{" "}
+                Replace the field with a correction such as “Villain had 500”.
               </p>
               {preview && (
                 <>
@@ -583,7 +623,9 @@ export function TextEntry({
                     </p>
                   )}
                   <Tap className={primary + " w-full"} onClick={apply}>
-                    Confirm {street}
+                    {current?.change?.includes("bet and Hero call")
+                      ? "Confirm both bet and call"
+                      : "Confirm " + street}
                   </Tap>
                 </>
               )}

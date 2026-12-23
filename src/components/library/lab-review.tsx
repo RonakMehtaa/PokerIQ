@@ -8,9 +8,26 @@ export function LabReview({
   input,
   names,
   study,
+  assumptions,
 }: NonNullable<Awaited<ReturnType<typeof reviewStudy>>["view"]>) {
   return (
     <div className="space-y-4">
+      {!!assumptions.length && (
+        <section className="rounded-lg border border-border p-3 text-sm">
+          <strong>Assumptions at this checkpoint</strong>
+          <ul className="list-disc pl-5">
+            {assumptions.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+          <p>
+            Pot and stacks are calculated for this reconstruction. Inferred
+            actions and positions can change ranges. Assigned suits can change
+            flush draws. Equity and EV are conditional estimates for this
+            scenario.
+          </p>
+        </section>
+      )}
       <ReplayWorkspace
         lab
         input={input}
@@ -27,6 +44,7 @@ export function LabReview({
       />
       <HandReview
         lab
+        assumptions={assumptions}
         input={input}
         revision="study"
         query={{}}

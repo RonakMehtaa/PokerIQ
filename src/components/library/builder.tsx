@@ -173,7 +173,7 @@ export function DetailedBuilder({
     try {
       const result = await reviewStudy(
         owner,
-        { ...draft, streetText: undefined },
+        { ...draft, streetText: undefined, natural: undefined },
         checkpoint,
         confirmed,
       );
@@ -207,7 +207,16 @@ export function DetailedBuilder({
         value = through(value, round);
       }
     }
-    setSnapshots((s) => [...s.slice(-19), draft]);
+    if (lab && manual && value.actions !== draft.actions)
+      value = { ...value, natural: undefined };
+    const before =
+      lab &&
+      !manual &&
+      draft.streetText?.[round] !== undefined &&
+      value.streetText?.[round] === undefined
+        ? { ...draft, streetText: { ...draft.streetText, [round]: undefined } }
+        : draft;
+    setSnapshots((s) => [...s.slice(-19), before]);
     persist(value);
   }
   function field<K extends keyof BuilderDraft>(key: K, value: BuilderDraft[K]) {

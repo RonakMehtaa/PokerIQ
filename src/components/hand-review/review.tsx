@@ -24,12 +24,14 @@ const metric = (value: Fraction | null | undefined, percentage = false) =>
 
 export function HandReview({
   lab,
+  assumptions,
   input,
   revision,
   query,
   adjustment,
 }: {
   lab?: boolean;
+  assumptions?: string[];
   input: ReplayInput;
   revision: string;
   query: Query;
@@ -220,6 +222,7 @@ export function HandReview({
         </p>
       </Card>
       <ReviewChat
+        assumptions={assumptions}
         key={revision}
         assessment={model}
         similar={lab ? null : comparableHands(query, model)}

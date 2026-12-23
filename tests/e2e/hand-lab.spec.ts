@@ -273,3 +273,54 @@ test("unsupported speech still permits typing", async ({ page }) => {
   await page.getByRole("button", { name: "Convert" }).click();
   await expect(page.getByText("Preview pot 25.00")).toBeVisible();
 });
+
+test("natural street assumptions, correction, recovery and checkpoint boundaries", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Open navigation");
+  await page.getByRole("link", { name: "Hand Lab", exact: true }).click();
+  await expect(
+    page.getByText(/Browser speech unavailable|Start dictation/).first(),
+  ).toBeVisible();
+  const play = async (round: string, line: string, pot: string) => {
+    await page.getByRole("textbox", { name: round + " actions" }).fill(line);
+    await click("Convert");
+    await expect(
+      page.getByText("Preview pot " + pot + ".00", { exact: true }),
+    ).toBeVisible();
+    await click("Confirm " + round.toLowerCase());
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  };
+  await play(
+    "Preflop",
+    "Two limpers. I make it 10, BB raises to 30. Everyone folds, I call with JTs.",
+    "65",
+  );
+  await play("Flop", "Flop king seven four rainbow, he bets 25 I call", "115");
+  await play("Turn", "Turn is eight, villain bets 50, I fold", "115");
+  await page.reload();
+  await expect(page.getByText("Local draft restored.")).toBeVisible();
+  await page.getByText(/^Assumptions \(/).click();
+  await expect(page.getByText(/unnamed limper/)).toBeVisible();
+  await play("Turn", "The turn was a club", "115");
+  await expect(page.getByRole("button", { name: /Slot 4 8♣/ })).toBeVisible();
+  await play("Turn", "There were three limpers, not two", "117");
+  await click("Undo");
+  await expect(page.getByText("Pot 115.00", { exact: true })).toBeVisible();
+  await page.getByLabel(/off the table/).check();
+  await page.getByLabel("Analyse through").selectOption("flop");
+  await click("Analyse Hand");
+  const notes = page
+    .locator("section")
+    .filter({ hasText: "Assumptions at this checkpoint" })
+    .last();
+  await expect(notes).toContainText("unnamed limper");
+  await expect(notes).toContainText("flop suits assigned");
+  await expect(notes).not.toContainText(/turn|8♣/);
+});

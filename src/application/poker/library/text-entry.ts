@@ -46,6 +46,9 @@ export function freshTable(
   return {
     ...d,
     defaultStack: stack,
+    natural: {},
+    inferredSuits: {},
+    stackGuess: undefined,
     capacity: count,
     button: 1,
     hero: 1,
@@ -105,6 +108,16 @@ export function through(d: BuilderDraft, street: Round): BuilderDraft {
     ...d,
     complete: false,
     pots: [],
+    natural: Object.fromEntries(
+      Object.entries(d.natural ?? {}).filter(
+        ([s]) => stageOf(s as Round) <= stageOf(street),
+      ),
+    ),
+    inferredSuits: Object.fromEntries(
+      Object.entries(d.inferredSuits ?? {}).filter(
+        ([s]) => stageOf(s as Round) <= stageOf(street),
+      ),
+    ),
     board: d.board.map((c, i) => (i < extent(street) ? c : null)),
     runouts: [],
     seats: d.seats.map((s) => ({ ...s, end: "" })),
@@ -200,7 +213,12 @@ function size(raw: string, d: BuilderDraft, pot: bigint) {
 const actionPattern =
   /^(.+?)\s+(opens?(?:[ -]raises?)?|raises?|re[ -]?raises?|[34][ -]?bets?|calls?|flats?(?:[ -]calls?)?|limps?|checks?(?: back)?|folds?|bets?|jams?|shoves?|(?:go(?:es)? )?all[ -]?in)\b\s*(.*)$/i;
 
-export function parseStreet(d: BuilderDraft, street: Round, source: string) {
+export function parseStreet(
+  d: BuilderDraft,
+  street: Round,
+  source: string,
+  infer = false,
+) {
   if (
     !d.hero ||
     !d.button ||
@@ -283,25 +301,76 @@ export function parseStreet(d: BuilderDraft, street: Round, source: string) {
           ". Check the action order.",
       );
   }
-  for (const clause of clauses) {
+  function resolve(ref: string) {
+    if (!infer || !/^(villain|opponent|v)$/.test(ref))
+      return actor(ref, d, state, labels);
+    const live = state.activeSeats?.filter((s) => s !== d.hero) ?? [];
+    const recent = [...earlier, ...actions]
+      .reverse()
+      .filter((a) => live.includes(a.seat) && !forced(a));
+    const known =
+      recent.find((a) => a.villain) ??
+      recent.find((a) => ["bet", "raise"].includes(a.kind)) ??
+      recent[0];
+    return (
+      known?.seat ??
+      (live.includes(state.nextActor!) ? state.nextActor! : live[0]) ??
+      fail("No active opponent remains.")
+    );
+  }
+  function gap(seat: number) {
+    while (state.nextActor !== null && state.nextActor !== seat) {
+      const next = state.nextActor;
+      add(next, state.nextCall === 0n ? "check" : "fold");
+      actions.at(-1)!.inferred = "omitted action";
+    }
+  }
+  for (const [i, clause] of clauses.entries()) {
     try {
+      if (
+        infer &&
+        /^(both(?: players)? checks?|checks? around|everyone checks?)$/.test(
+          clause,
+        )
+      ) {
+        if (
+          !state.nextActor ||
+          state.nextCall !== 0n ||
+          (clause.startsWith("both") && state.activeSeats?.length !== 2)
+        )
+          fail("Check the number of active players and outstanding wager.");
+        while (state.nextActor !== null) add(state.nextActor, "check");
+        continue;
+      }
       const folds = /^(?:(?:everyone|all|it) )?folds? to (.+)$/.exec(clause);
       if (folds) {
-        foldUntil(actor(folds[1], d, state, labels), false);
+        foldUntil(resolve(folds[1]), false);
         continue;
       }
       if (/^(?:everyone|all) folds?$/.test(clause)) {
         if (!state.nextActor) fail("The round is already closed.");
-        foldUntil(null, false);
+        const next =
+          infer && clauses[i + 1] ? actionPattern.exec(clauses[i + 1]) : null;
+        foldUntil(next ? resolve(next[1]) : null, false);
         continue;
       }
       const match = actionPattern.exec(clause);
       if (!match)
         fail("Use position, action and size, for example “CO raises to 6”.");
-      const seat = actor(match[1], d, state, labels);
+      const anonymous =
+        infer && /^(unnamed|1 player|a player|one player)$/.test(match[1]);
+      const explicitVillain = infer && match[1].endsWith(" villain");
+      const seat = anonymous
+        ? state.nextActor
+        : resolve(match[1].replace(/ villain$/, ""));
+      if (!seat || (anonymous && seat === d.hero))
+        fail("Specify a position for this player before Hero.");
+      if (explicitVillain && seat === d.hero)
+        fail("Villain and Hero cannot have the same position.");
       if (!state.activeSeats?.includes(seat))
         fail("This player has folded or is all-in.");
       if (blanket && state.nextActor !== seat) foldUntil(seat, true);
+      if (infer && state.nextActor !== seat) gap(seat);
       if (state.nextActor === null)
         fail("The betting round is already closed.");
       if (state.nextActor !== seat)
@@ -351,13 +420,15 @@ export function parseStreet(d: BuilderDraft, street: Round, source: string) {
           fail("An open must be the first preflop raise.");
         if (/^re[ -]?raise/.test(verb) && level < 2)
           fail("No previous raise. Check the betting order.");
-        if (!raw)
+        if (!raw && !(infer && verb.startsWith("open")))
           fail("Specify a size, for example “raise to 6” or “raise by 4”.");
         if (bet && /^(to|by) /.test(raw)) fail("Give the bet amount directly.");
         if (!bet && price === 0n) fail("No wager yet. Use bet.");
         if (bet && price > 0n)
           fail("Facing a wager. Use raise to or raise by.");
-        const amt = size(raw.replace(/^(by|to) /, ""), d, state.pot!);
+        const amt = !raw
+          ? price + state.minimumFullRaise!
+          : size(raw.replace(/^(by|to) /, ""), d, state.pot!);
         const target = by ? price + amt : amt;
         if (target <= price) fail("Raise to more than " + format(price) + ".");
         if (target - player.street > player.remaining!)
@@ -369,6 +440,18 @@ export function parseStreet(d: BuilderDraft, street: Round, source: string) {
           bet ? "" : format(target),
         );
       }
+      const action = actions.at(-1)!;
+      if (anonymous)
+        action.inferred = verb.startsWith("limp")
+          ? "unnamed limper"
+          : "unnamed player";
+      if (explicitVillain) action.villain = true;
+      if (infer && /^(opponent|villain|v)$/.test(match[1]))
+        action.inferred = "opponent reference";
+      if (!raw && verb.startsWith("open"))
+        action.inferred = [action.inferred, "minimum open size"]
+          .filter(Boolean)
+          .join(", ");
       if (state.currentBet !== null && state.currentBet > price) level++;
     } catch (e) {
       fail(

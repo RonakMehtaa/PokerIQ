@@ -29,10 +29,12 @@ type Message = {
 };
 
 export function ReviewChat({
+  assumptions,
   assessment,
   similar,
   variance,
 }: {
+  assumptions?: string[];
   assessment: Assessment;
   similar: string | null;
   variance: string;
@@ -70,8 +72,13 @@ export function ReviewChat({
       <div>
         <h2 className="font-semibold">Ask about this hand</h2>
         <p className="text-sm text-muted-foreground">
-          Private guided answers use PokerIQ’s recorded evidence. This chat
-          stays in this tab for the selected hand.
+          {assumptions
+            ? "Guided answers use this reconstructed line. " +
+              (assumptions.length
+                ? "Assumed positions and suits can change ranges and draws. Treat equity and EV as conditional."
+                : "")
+            : "Private guided answers use PokerIQ’s recorded evidence."}{" "}
+          This chat stays in this tab for the selected hand.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

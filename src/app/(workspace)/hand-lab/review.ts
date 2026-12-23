@@ -1,4 +1,5 @@
 "use server";
+import { studyAssumptions } from "@/application/poker/library/natural";
 import { library } from "@/application/poker/library/http";
 import type { BuilderDraft } from "@/application/poker/library/model";
 import { studyInput } from "@/application/poker/library/lab";
@@ -40,8 +41,10 @@ export async function reviewStudy(
       input.hand.events.length - (checkpoint.startsWith("#") ? 1 : 0),
     );
     const study = historicalCards(input, step, checkpoint === "all", 0, names);
-    study.notice =
-      "Study assumptions at this checkpoint. Adjust pockets or ranges before calculating.";
+    const assumptions = studyAssumptions(draft, checkpoint);
+    study.notice = assumptions.length
+      ? "Equity and EV depend on the assumptions shown for this checkpoint. Assigned suits can change flush draws."
+      : "Study assumptions at this checkpoint. Adjust pockets or ranges before calculating.";
     study.players.forEach((p) => {
       const seat = draft.seats.find((s) => names[s.index] === p.label);
       if (seat && seat.index !== draft.hero && seat.range) {
@@ -49,7 +52,7 @@ export async function reviewStudy(
         p.cards = [null, null];
       }
     });
-    return { view: { input, names, study } };
+    return { view: { input, names, study, assumptions } };
   } catch (e) {
     return {
       error:

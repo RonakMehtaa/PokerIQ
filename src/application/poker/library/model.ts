@@ -24,6 +24,8 @@ export const verbs = [
   "muck",
 ] as const;
 export type BuilderAction = {
+  inferred?: string;
+  villain?: boolean;
   street: Street;
   seat: number;
   kind: (typeof verbs)[number];
@@ -32,6 +34,7 @@ export type BuilderAction = {
   allIn: boolean;
 };
 export type BuilderSeat = {
+  defaulted?: boolean;
   index: number;
   alias: string;
   range?: string;
@@ -48,6 +51,10 @@ export type BuilderPot = {
 };
 export type BuilderDraft = {
   defaultStack?: string;
+  // Study-only provenance. Never persisted to playing history.
+  natural?: Partial<Record<Street, string>>;
+  inferredSuits?: Partial<Record<Street, string[]>>;
+  stackGuess?: number;
   streetText?: Partial<Record<Street, string>>;
 
   mode: "cash" | "tournament";
