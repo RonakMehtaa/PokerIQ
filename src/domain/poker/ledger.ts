@@ -26,6 +26,7 @@ export type LedgerSnapshot = {
   remainingSeats: readonly number[] | null;
   activeSeats: readonly number[] | null;
   nextActor: number | null;
+  nextCall: bigint | null;
 };
 export type ActionContext = {
   event: Event;
@@ -111,20 +112,31 @@ export function reduceHand(
   let smallPost: number | null = null;
   let bigPost: number | null = null;
   let lastActor: number | null = null;
-  const snapshot = (): LedgerSnapshot => ({
-    street,
-    nextActor: nextActor(),
-    pot: trusted ? pot : null,
-    currentBet: trusted ? currentBet : null,
-    minimumFullRaise: trusted && standard ? minimum : null,
-    players: trusted
-      ? new Map([...players].map(([seat, p]) => [seat, { ...p }]))
-      : null,
-    remainingSeats:
-      trusted && knownParticipants() ? remaining().map(([seat]) => seat) : null,
-    activeSeats:
-      trusted && knownParticipants() ? live().map(([seat]) => seat) : null,
-  });
+  const snapshot = (): LedgerSnapshot => {
+    const next = nextActor();
+    const actor = next === null ? undefined : players.get(next);
+    const due = next !== null && actor ? owed(next, actor) : null;
+    return {
+      street,
+      nextActor: next,
+      nextCall:
+        due === null || actor?.remaining == null
+          ? due
+          : min(due, actor.remaining),
+      pot: trusted ? pot : null,
+      currentBet: trusted ? currentBet : null,
+      minimumFullRaise: trusted && standard ? minimum : null,
+      players: trusted
+        ? new Map([...players].map(([seat, p]) => [seat, { ...p }]))
+        : null,
+      remainingSeats:
+        trusted && knownParticipants()
+          ? remaining().map(([seat]) => seat)
+          : null,
+      activeSeats:
+        trusted && knownParticipants() ? live().map(([seat]) => seat) : null,
+    };
+  };
   function loseTrust() {
     trusted = false;
     if (street === "preflop") preflopKnown = false;
@@ -518,13 +530,7 @@ export function reduceHand(
       }
 
       if (trusted && event.kind === "return") {
-        const excess =
-          player.street -
-          [...players].reduce(
-            (largest, [other, p]) =>
-              other === seat ? largest : max(largest, p.street),
-            0n,
-          );
+        const excess = unmatched(players, seat);
         const opponents = live().filter(([other]) => other !== seat);
         if (standard && opponents.some(([other, p]) => pending(other, p)))
           fail(
@@ -580,4 +586,20 @@ export function reduceHand(
     lastPreflopAggressor: preflopKnown ? preflopAggressor : null,
     issues,
   };
+}
+
+export function unmatched(
+  players: NonNullable<LedgerSnapshot["players"]>,
+  seat: number,
+) {
+  const player = players.get(seat);
+  if (!player) return 0n;
+  return (
+    player.street -
+    [...players].reduce(
+      (largest, [other, p]) =>
+        other === seat ? largest : max(largest, p.street),
+      0n,
+    )
+  );
 }

@@ -21,7 +21,13 @@ import { sharedAnalyticalUrl } from "@/application/poker/analytics/scope";
 const groups = [
   {
     label: "Analysis",
-    slugs: ["statistics", "hand-history", "sessions", "leak-analysis"],
+    slugs: [
+      "statistics",
+      "hand-history",
+      "sessions",
+      "leak-analysis",
+      "hand-lab",
+    ],
   },
   {
     label: "Study tools",

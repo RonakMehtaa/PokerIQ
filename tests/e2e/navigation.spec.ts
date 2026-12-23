@@ -9,6 +9,7 @@ const destinations = [
   ["Review Queue", "/hand-replayer", "Hand Replayer"],
   ["Calculators", "/calculators"],
   ["Leak Analysis", "/leak-analysis"],
+  ["Hand Lab", "/hand-lab"],
   ["Import Data", "/import-data"],
   ["Settings", "/settings"],
 ] as const;

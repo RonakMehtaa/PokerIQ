@@ -1,71 +1,150 @@
 import { registerTestUser, testEmail } from "./auth-mail";
-import { expect, test } from "@playwright/test";
-test("build, recover and review an off-table variation from Calculators", async ({
-  page,
-}) => {
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await page.goto("/calculators");
-  await page.getByRole("link", { name: /Hand Lab/ }).click();
-  await page.getByLabel("Starting stack").fill("100");
-  await click("Card 1 unknown");
-  await click("A");
-  await click("Spades");
-  await click("K");
-  await click("Spades");
-  await click("Seat 2 occupied");
-  await page.getByLabel("Starting stack").fill("100");
-  await page.getByLabel(/Assumed range/).fill("AA, KK");
-  await click("Post blinds and antes");
-  await page.getByLabel("Raise to").fill("6");
-  await click("raise");
-  await page.reload();
-  await expect(page.getByText("Local draft restored.")).toBeVisible();
-  await click("Duplicate");
-  await page.getByLabel("Starting stack").fill("125");
-  await page.screenshot({
-    path: "test-results/lab-desktop.png",
-    fullPage: true,
-  });
-  await page.getByLabel(/off the table/).check();
-  await page.getByLabel("Analyse through").selectOption("#2");
-  await click("Analyse Hand");
-  await expect(page.getByText("Study analysis", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Verified pot odds/).first()).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({
-    path: "test-results/lab-mobile.png",
-    fullPage: true,
-  });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(390);
-  await click("Back to draft");
-  await page.getByText(/Saved study hands/).click();
-  page.on("dialog", (d) => d.accept());
-  await click("Open copy");
-  await expect(page.getByLabel("Starting stack")).toHaveValue("100");
-  await click("Delete saved");
-  await click("Delete draft");
-  await page.reload();
-  await expect(page.getByLabel("Starting stack")).toHaveValue("");
-});
+import { test, expect } from "@playwright/test";
 
-test("keeps browser snapshots and drafts scoped to one account and outside history", async ({
+const pre = "UTG raises to 6, CO calls, I call, BB calls. Everyone else folds.";
+for (const width of [1440, 390]) {
+  test("text-first hand from the sidebar at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/");
+    let count = 0;
+    const start = Date.now();
+    async function click(name: string) {
+      await page.getByRole("button", { name, exact: true }).click();
+      count++;
+    }
+    if (width === 390) await click("Open navigation");
+    await page.getByRole("link", { name: "Hand Lab", exact: true }).click();
+    count++;
+    await expect(page).toHaveURL("/hand-lab");
+    async function round(
+      name: string,
+      cards: string[],
+      line: string,
+      pot: string,
+    ) {
+      for (const b of cards) await click(b);
+      const field = page.getByLabel(name + " actions", { exact: true });
+      await field.fill(line);
+      count++;
+      await click("Convert");
+      await expect(
+        page.getByText("Preview pot " + pot, { exact: true }),
+      ).toBeVisible();
+      await click("Confirm " + name.toLowerCase());
+      await expect(page.getByText("Pot " + pot, { exact: true })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+    await round(
+      "Preflop",
+      ["Card 1 unknown", "A", "Spades", "K", "Spades"],
+      pre,
+      "25.00",
+    );
+    await round(
+      "Flop",
+      ["Slot 1 unknown", "2", "Clubs", "3", "Diamonds", "4", "Hearts"],
+      "BB checks, UTG bets 15, CO folds, I call, BB folds.",
+      "55.00",
+    );
+    await round(
+      "Turn",
+      ["Slot 4 unknown", "5", "Spades"],
+      "UTG checks, I bet 30, UTG calls.",
+      "115.00",
+    );
+    await round(
+      "River",
+      ["Slot 5 unknown", "8", "Hearts"],
+      "UTG checks, I check back.",
+      "115.00",
+    );
+    console.log(
+      width,
+      count,
+      "interactions",
+      Date.now() - start,
+      "ms automated",
+    );
+    await expect(page.getByText("149.00", { exact: true })).toHaveCount(2);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: "test-results/text-" + width + ".png",
+      fullPage: true,
+    });
+    if (width === 390) {
+      await page
+        .getByRole("button", { name: "Preflop", exact: true })
+        .evaluate((e) =>
+          window.scrollTo(
+            0,
+            e.getBoundingClientRect().top + window.scrollY - 60,
+          ),
+        );
+      await page.screenshot({ path: "test-results/text-phone.png" });
+    }
+    await page.getByLabel(/off the table/).check();
+    await page.getByLabel("Analyse through").selectOption("flop");
+    await click("Analyse Hand");
+    await expect(
+      page.getByText("Study analysis", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/Verified pot odds/).first()).toBeVisible();
+    await expect(page.getByText(/Recorded through the flop/)).toBeVisible();
+    await click("Back to draft");
+    await click("Preflop");
+    await page
+      .getByLabel("Preflop actions")
+      .fill("UTG opens 6, everyone folds");
+    await click("Convert");
+    await expect(page.getByText(/Conflict with later entries/)).toBeVisible();
+    page.once("dialog", (d) => d.dismiss());
+    await click("Confirm preflop");
+    await click("Discard edits");
+    await click("River");
+    await expect(page.getByText("Pot 115.00")).toBeVisible();
+    await click("Manual entry");
+    await expect(
+      page.getByRole("combobox", { name: "Actor" }).locator("option"),
+    ).toHaveCount(3);
+  });
+}
+
+test("recovers text and snapshots without adding to history or crossing accounts", async ({
   page,
   request,
 }) => {
   await page.context().clearCookies();
   await registerTestUser(page, request, testEmail());
   await page.goto("/hand-lab");
-  await page.getByLabel("Starting stack").fill("731");
-  await page.getByRole("button", { name: "Save study hand" }).click();
-  await expect(page.getByText(/Saved study hands/)).toBeVisible();
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByLabel("Default stack").fill("731");
+  await page.getByLabel("Preflop actions").fill(pre);
+  await page.reload();
+  await expect(page.getByLabel("Preflop actions")).toHaveValue(pre);
+  await click("Convert");
+  await click("Edit UTG raise to 6");
+  await expect(page.getByLabel("Preflop actions")).toHaveValue(/HJ fold/);
+  await click("Convert");
+  await click("Confirm preflop");
+  await page.getByText(/Save, duplicate or reset/).click();
+  await click("Duplicate");
+  await page.getByLabel("Default stack").fill("125");
+  await page.getByText(/Saved study hands/).click();
+  page.on("dialog", (d) => d.accept());
+  await click("Open copy");
+  await expect(page.getByLabel("Default stack")).toHaveValue("731");
+  await click("Delete saved");
+  await click("Delete draft");
+  await expect(page.getByLabel("Preflop actions")).toHaveValue("");
+  await click("Save study hand");
   await page.goto("/hand-history");
   await expect(page.getByText(/No hands yet/)).toBeVisible();
   await page.context().clearCookies();
   await registerTestUser(page, request, testEmail());
   await page.goto("/hand-lab");
-  await expect(page.getByLabel("Starting stack")).toHaveValue("");
+  await expect(page.getByLabel("Default stack")).toHaveValue("200");
   await expect(page.getByText(/Saved study hands/)).toHaveCount(0);
 });

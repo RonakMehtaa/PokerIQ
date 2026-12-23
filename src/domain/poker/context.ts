@@ -29,15 +29,7 @@ export function derivePositions(
     return null;
   const index = seats.indexOf(hand.buttonSeat);
   const order = [...seats.slice(index), ...seats.slice(0, index)];
-  const labels: readonly Position[] | undefined =
-    order.length === 2
-      ? ["BTN_SB", "BB"]
-      : earlyPositions[order.length] && [
-          "BTN",
-          "SB",
-          "BB",
-          ...earlyPositions[order.length],
-        ];
+  const labels = tablePositions(order.length);
   if (!labels) return null;
   const result = new Map(order.map((seat, i) => [seat, labels[i]]));
   for (const event of hand.events) {
@@ -52,6 +44,12 @@ export function derivePositions(
     if (event.forcedBet === "big_blind" && label !== "BB") return null;
   }
   return result;
+}
+
+export function tablePositions(count: number): readonly Position[] | undefined {
+  return count === 2
+    ? ["BTN_SB", "BB"]
+    : earlyPositions[count] && ["BTN", "SB", "BB", ...earlyPositions[count]];
 }
 
 export function effectiveStack(

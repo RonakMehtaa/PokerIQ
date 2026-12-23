@@ -54,6 +54,12 @@ export const sections = [
     empty: "No analysis available",
   },
   {
+    slug: "hand-lab",
+    label: "Hand Lab",
+    description: "Build and review off-table scenarios.",
+    empty: "Start a study draft",
+  },
+  {
     slug: "import-data",
     label: "Import Data",
     description: "Add completed hands to your post-session study library.",

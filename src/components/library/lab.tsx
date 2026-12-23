@@ -1,10 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Field, Tap, Select } from "@/components/live/controls";
-import type {
-  BuilderDraft,
-  BuilderAction,
-} from "@/application/poker/library/model";
+import type { BuilderDraft } from "@/application/poker/library/model";
 
 export function LabShelf({
   storageKey,
@@ -58,66 +55,70 @@ export function LabShelf({
     <section className="space-y-2">
       <h1 className="text-3xl font-semibold">Hand Lab</h1>
       <p className="text-sm text-muted-foreground">
-        Off-table study only. All entries are assumptions. Drafts and saved
-        snapshots stay in this browser, separate from history, statistics and
-        finances. Use a private device.
+        Off-table assumptions · Saved on this browser only · Excluded from
+        history and finances
       </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field
-          label="Study name (optional)"
-          value={name}
-          maxLength={64}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Tap onClick={() => save(false)}>Save study hand</Tap>
-        <Tap onClick={() => save(true)}>Duplicate</Tap>
-        <Tap
-          onClick={() => {
-            if (confirm("Delete this draft and start over?")) {
-              reset();
-              setMessage("");
-              setName("");
-            }
-          }}
-        >
-          Delete draft
-        </Tap>
-      </div>
-      {message && <p className="text-sm">{message}</p>}
-      {saved.length > 0 && (
-        <details>
-          <summary className="cursor-pointer py-2">
-            Saved study hands ({saved.length})
-          </summary>
-          {saved.map((row, i) => (
-            <div className="flex items-center gap-2 py-1" key={i}>
-              <span className="flex-1 break-all">{row.name}</span>
-              <Tap
-                onClick={() => {
-                  if (confirm("Replace the draft with a copy?")) {
-                    open(row.draft);
-                    setMessage("Editing a copy.");
-                    setName(row.name);
-                  }
-                }}
-              >
-                Open copy
-              </Tap>
-              <Tap
-                onClick={() => {
-                  if (
-                    confirm("Delete saved study?") &&
-                    store(saved.filter((_, j) => i !== j))
-                  )
-                    setMessage("Study deleted.");
-                }}
-              >
-                Delete saved
-              </Tap>
-            </div>
-          ))}
-        </details>
-      )}
+      <details>
+        <summary className="cursor-pointer py-1 text-sm text-primary">
+          Save, duplicate or reset study ({saved.length})
+        </summary>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field
+            label="Study name (optional)"
+            value={name}
+            maxLength={64}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Tap onClick={() => save(false)}>Save study hand</Tap>
+          <Tap onClick={() => save(true)}>Duplicate</Tap>
+          <Tap
+            onClick={() => {
+              if (confirm("Delete this draft and start over?")) {
+                reset();
+                setMessage("");
+                setName("");
+              }
+            }}
+          >
+            Delete draft
+          </Tap>
+        </div>
+        {message && <p className="text-sm">{message}</p>}
+        {saved.length > 0 && (
+          <details>
+            <summary className="cursor-pointer py-2">
+              Saved study hands ({saved.length})
+            </summary>
+            {saved.map((row, i) => (
+              <div className="flex items-center gap-2 py-1" key={i}>
+                <span className="flex-1 break-all">{row.name}</span>
+                <Tap
+                  onClick={() => {
+                    if (confirm("Replace the draft with a copy?")) {
+                      open(row.draft);
+                      setMessage("Editing a copy.");
+                      setName(row.name);
+                    }
+                  }}
+                >
+                  Open copy
+                </Tap>
+                <Tap
+                  onClick={() => {
+                    if (
+                      confirm("Delete saved study?") &&
+                      store(saved.filter((_, j) => i !== j))
+                    )
+                      setMessage("Study deleted.");
+                  }}
+                >
+                  Delete saved
+                </Tap>
+              </div>
+            ))}
+          </details>
+        )}
+      </details>{" "}
     </section>
   );
 }
@@ -156,22 +157,4 @@ export function Checkpoint({
       ))}
     </Select>
   );
-}
-
-export function posts(d: BuilderDraft) {
-  const seats = d.seats.map((s) => s.index).sort((a, b) => a - b);
-  const n = seats.length;
-  const first = (seats.indexOf(d.button) + (n === 2 ? 0 : 1)) % n;
-  function post(
-    seat: number,
-    kind: BuilderAction["kind"],
-    amount: string,
-  ): BuilderAction {
-    return { seat, street: "preflop", kind, amount, target: "", allIn: false };
-  }
-  return [
-    ...(Number(d.ante) > 0 ? seats.map((s) => post(s, "ante", d.ante)) : []),
-    post(seats[first], "small_blind", d.small),
-    post(seats[(first + 1) % n], "big_blind", d.big),
-  ];
 }

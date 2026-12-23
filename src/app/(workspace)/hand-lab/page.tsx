@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { replayDetail } from "@/application/poker/replay/http";
 import { isUuid } from "@/application/poker/imports/model";
 import { blankBuilder, builderSeed } from "@/application/poker/library/seed";
+import { freshTable } from "@/application/poker/library/text-entry";
 import { DetailedBuilder } from "@/components/library/builder";
 
 export const metadata = { title: "Hand Lab" };
@@ -34,19 +35,7 @@ export default async function Lab({
       owner={owner}
       id="study"
       expected={null}
-      initial={{
-        ...blankBuilder,
-        capacity: 2,
-        hero: 1,
-        button: 1,
-        seats: [1, 2].map((index) => ({
-          index,
-          alias: "",
-          start: "",
-          end: "",
-          cards: [null, null],
-        })),
-      }}
+      initial={freshTable(blankBuilder, 6, "200")}
       sessions={[]}
       tournaments={[]}
       imported={false}

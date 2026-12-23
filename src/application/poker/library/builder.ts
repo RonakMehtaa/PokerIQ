@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type {
   CardObservation,
   Event,
@@ -77,7 +76,7 @@ export function buildManual(
     const row = object(v),
       index = pickSeat(row.index),
       alias = str(row.alias, 80);
-    const playerId = alias ? randomUUID() : null;
+    const playerId = alias ? crypto.randomUUID() : null;
     if (playerId)
       players.push({
         token: playerId,

@@ -47,6 +47,9 @@ export type BuilderPot = {
   awards: { seat: number; runout: number; amount: string }[];
 };
 export type BuilderDraft = {
+  defaultStack?: string;
+  streetText?: Partial<Record<Street, string>>;
+
   mode: "cash" | "tournament";
   currency: string;
   scale: number;

@@ -1,7 +1,7 @@
 import { getSection } from "@/components/workspace/sections";
 
 export function isWorkspacePath(path: string) {
-  if (path === "/" || path === "/hand-lab") return true;
+  if (path === "/") return true;
   if (!/^\/[a-zA-Z0-9-]+(?:\/[a-zA-Z0-9-]+)*$/.test(path)) return false;
   return Boolean(getSection(path.split("/")[1]));
 }
