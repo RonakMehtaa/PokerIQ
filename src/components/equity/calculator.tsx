@@ -57,7 +57,12 @@ export function EquityCalculator({
     const loaded = study?.players ?? [];
     return Array.from({ length: Math.max(2, loaded.length) }, (_, i) =>
       loaded[i]
-        ? { ...blank(i), label: loaded[i].label, cards: loaded[i].cards }
+        ? {
+            ...blank(i),
+            ...loaded[i],
+            kind: loaded[i].range ? ("range" as const) : ("known" as const),
+            range: loaded[i].range ?? "",
+          }
         : blank(i),
     );
   });

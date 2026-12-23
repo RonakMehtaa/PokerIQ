@@ -17,6 +17,7 @@ const control = buttonVariants(
   "min-h-11 min-w-11 aria-disabled:opacity-50",
 );
 type Props = {
+  lab?: boolean;
   input: ReplayInput;
   adjustment: StoredAdjustment;
   anchor: number | null;
@@ -36,6 +37,7 @@ export function ReplayWorkspace({
   adjustment,
   anchor,
   names,
+  lab,
   ...study
 }: Props) {
   const replay = useMemo(() => buildReplay(input), [input]);
@@ -250,33 +252,34 @@ export function ReplayWorkspace({
               </label>
             </div>
             <div className="flex flex-wrap gap-2">
-              {state.boards
-                .filter(
-                  (board) =>
-                    board.runout === 0 ||
-                    board.cards.some((card) => card.state !== "hidden"),
-                )
-                .map((board) => (
-                  <Link
-                    key={board.runout}
-                    prefetch={false}
-                    className={control}
-                    href={
-                      "/calculators?" +
-                      new URLSearchParams({
-                        hand: input.hand.id,
-                        revision: study.revision,
-                        step: String(step),
-                        visibility: full ? "full" : "recorded",
-                        runout: String(board.runout),
-                      })
-                    }
-                  >
-                    {board.runout === 0
-                      ? "Open equity calculator"
-                      : `Calculate equity · Runout ${board.runout}`}
-                  </Link>
-                ))}
+              {!lab &&
+                state.boards
+                  .filter(
+                    (board) =>
+                      board.runout === 0 ||
+                      board.cards.some((card) => card.state !== "hidden"),
+                  )
+                  .map((board) => (
+                    <Link
+                      key={board.runout}
+                      prefetch={false}
+                      className={control}
+                      href={
+                        "/calculators?" +
+                        new URLSearchParams({
+                          hand: input.hand.id,
+                          revision: study.revision,
+                          step: String(step),
+                          visibility: full ? "full" : "recorded",
+                          runout: String(board.runout),
+                        })
+                      }
+                    >
+                      {board.runout === 0
+                        ? "Open equity calculator"
+                        : `Calculate equity · Runout ${board.runout}`}
+                    </Link>
+                  ))}
             </div>
             {full && (
               <p className="text-xs text-muted-foreground">
@@ -430,7 +433,7 @@ export function ReplayWorkspace({
         replay={replay}
         stored={adjustment}
       />
-      <StudyPanel hand={input.hand.id} state={state} {...study} />
+      {!lab && <StudyPanel hand={input.hand.id} state={state} {...study} />}
     </div>
   );
 }

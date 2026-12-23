@@ -26,6 +26,7 @@ export default defineConfig({
         "**/overview.spec.ts",
         "**/hand-imports.spec.ts",
         "**/hand-library.spec.ts",
+        "**/hand-lab.spec.ts",
         "**/live-poker.spec.ts",
         "**/statistics.spec.ts",
         "**/archives.spec.ts",

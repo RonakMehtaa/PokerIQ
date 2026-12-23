@@ -34,6 +34,7 @@ export type BuilderAction = {
 export type BuilderSeat = {
   index: number;
   alias: string;
+  range?: string;
   start: string;
   end: string;
   cards: (string | null)[];

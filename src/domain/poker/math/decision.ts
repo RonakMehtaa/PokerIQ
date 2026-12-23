@@ -219,7 +219,9 @@ export function decisionState(
     dead,
     hindsight,
     evidence:
-      input.hand.status === "complete" && standard && price !== null
+      (input.hand.status === "complete" || input.studyPrefix) &&
+      standard &&
+      price !== null
         ? ("verified" as const)
         : price !== null
           ? ("partial" as const)

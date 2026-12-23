@@ -2,7 +2,7 @@ import type { Card } from "@/domain/poker/hand";
 import { buildReplay, type ReplayInput } from "@/domain/poker/replay";
 
 export type StudyCards = {
-  players: { label: string; cards: (Card | null)[] }[];
+  players: { label: string; range?: string; cards: (Card | null)[] }[];
   board: (Card | null)[];
   notice: string;
 };

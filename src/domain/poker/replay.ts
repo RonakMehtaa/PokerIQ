@@ -11,6 +11,7 @@ export type ReplayCard = {
 };
 export type ReplayInput = {
   hand: Hand;
+  studyPrefix?: boolean;
   settlement?: Settlement;
   uncertainFrom?: number;
   reportedHeroNet?: bigint | null;

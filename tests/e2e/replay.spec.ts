@@ -242,6 +242,12 @@ test("reviews filtered hands, seeks exactly and records private revision notes",
       expected: null,
       values: { ...emptyDraft(), position: "BTN", net: "65" },
     });
+    await page.goto("/hand-lab");
+    await page.getByLabel(/off the table/).check();
+    await page.getByRole("button", { name: "Analyse Hand" }).click();
+    await expect(
+      page.getByText(/requires an inactive live logger/),
+    ).toBeVisible();
     await page.goto("/hand-replayer?analysis=1&hand=" + hand);
     await expect(
       page.getByRole("heading", { name: "Hand unavailable for review" }),
@@ -263,6 +269,11 @@ test("reviews filtered hands, seeks exactly and records private revision notes",
     );
     await expect(page.getByText(/Reported result 65.00/)).toBeVisible();
 
+    await page.getByRole("link", { name: "Analyse Hand", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Historical hand analysis" }),
+    ).toBeVisible();
+    await page.goto("/hand-replayer?hand=" + hand);
     const updates = await page.request.get(
       "/api/live-poker?session=" + session.id,
     );

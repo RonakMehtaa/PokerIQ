@@ -23,11 +23,13 @@ const metric = (value: Fraction | null | undefined, percentage = false) =>
     : "Unknown";
 
 export function HandReview({
+  lab,
   input,
   revision,
   query,
   adjustment,
 }: {
+  lab?: boolean;
   input: ReplayInput;
   revision: string;
   query: Query;
@@ -43,8 +45,9 @@ export function HandReview({
     adjustment?.status === "ready"
       ? adjustment.awards.find((row) => row.seat === model.hero)
       : null;
-  const variance =
-    award && adjustment
+  const variance = lab
+    ? "Study scenarios do not affect all-in adjusted winnings."
+    : award && adjustment
       ? "After the " +
         adjustment.lock_street +
         " betting lock, the retrospective runout adjustment for Hero was " +
@@ -66,9 +69,13 @@ export function HandReview({
       <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Historical hand analysis</h2>
+            <h2 className="text-xl font-semibold">
+              {lab ? "Study analysis" : "Historical hand analysis"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Private review · Recorded facts and verified calculations
+              {lab
+                ? "Assumed line · Calculations depend on the entered sequence"
+                : "Private review · Recorded facts and verified calculations"}
             </p>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -215,7 +222,7 @@ export function HandReview({
       <ReviewChat
         key={revision}
         assessment={model}
-        similar={comparableHands(query, model)}
+        similar={lab ? null : comparableHands(query, model)}
         variance={variance}
       />
       <SyntheticDemo />

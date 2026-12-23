@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/application/poker/imports/model";
 import { replayDetail } from "@/application/poker/replay/http";
@@ -51,6 +52,12 @@ export default async function Calculators({
     <div className="mx-auto min-w-0 max-w-5xl space-y-4">
       <header>
         <h1 className="text-2xl font-semibold sm:text-3xl">Calculators</h1>
+        <Link
+          href="/hand-lab"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
+          Hand Lab · Build and analyse a study hand
+        </Link>
         <h2 className="mt-1 text-lg font-medium">Hold’em equity</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Compare expected showdown pot shares for explicitly specified hands in
