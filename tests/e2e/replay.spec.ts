@@ -473,3 +473,272 @@ test("analyses Biggest Swings with verified evidence and returns to the filtered
     await context.close();
   }
 });
+
+test("keeps canonical betting order clockwise on screen and shows the same amounts on seats and timeline", async ({
+  browser,
+  browserName,
+  request,
+}) => {
+  test.setTimeout(90000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  const headers = { origin: "http://127.0.0.1:3100" };
+  const shots =
+    browserName === "chromium"
+      ? process.env.POKERIQ_REPLAY_SEAT_SHOTS
+      : undefined;
+  const table = page.getByLabel("Poker table");
+  const seat = (index: number) => table.locator(`[data-seat="${index}"]`);
+  const selected = page.locator('button[aria-current="step"]');
+  const next = page.getByRole("button", { name: "Next action", exact: true });
+
+  async function assertAction(index: number, label: string, nextSeat?: number) {
+    const player = seat(index);
+    await expect(player).toHaveAttribute("data-last-actor", "true");
+    await expect(player.locator("[data-seat-action]")).toHaveText(label);
+    await expect(selected.locator("[data-action-label]")).toHaveText(label);
+    if (nextSeat !== undefined)
+      await expect(seat(nextSeat)).toHaveAttribute("data-next-actor", "true");
+  }
+
+  async function clockwise(indices: number[]) {
+    await expect(table.locator("[data-seat]")).toHaveCount(indices.length);
+    await expect(seat(indices[0])).toHaveAttribute("data-hero", "true");
+    const layout = await table.evaluate((node) => {
+      const table = node.getBoundingClientRect();
+      const x = table.x + table.width / 2;
+      const y = table.y + table.height / 2;
+      return Array.from(node.querySelectorAll<HTMLElement>("[data-seat]")).map(
+        (item) => {
+          const rect = item.getBoundingClientRect();
+          const dx = rect.x + rect.width / 2 - x;
+          const dy = rect.y + rect.height / 2 - y;
+          const angle =
+            Math.abs(dx) < 1 && dy > 0
+              ? 0
+              : (Math.atan2(-dx, dy) + 2 * Math.PI) % (2 * Math.PI);
+          return { seat: Number(item.dataset.seat), dy, angle };
+        },
+      );
+    });
+    expect(
+      layout.sort((a, b) => a.angle - b.angle).map((row) => row.seat),
+    ).toEqual(indices);
+    expect(layout[0].dy).toBeGreaterThan(0);
+  }
+
+  async function assertNoOverlap() {
+    expect(
+      await table.evaluate((node) => {
+        const actor = node.querySelector("[data-seat-action]")!;
+        const panel = actor.closest("[data-seat]")!;
+        const label = actor.getBoundingClientRect();
+        const table = node.getBoundingClientRect();
+        const targets = Array.from(
+          node.querySelectorAll(
+            "[data-seat], [aria-label='Community cards'], [aria-label$='hole cards'], [aria-label$='stack']",
+          ),
+        );
+        const intersects = (a: DOMRect, b: DOMRect) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        return {
+          outside:
+            label.top < table.top ||
+            label.bottom > table.bottom ||
+            label.left < table.left ||
+            label.right > table.right,
+          overlaps: targets
+            .filter(
+              (target) =>
+                target !== panel &&
+                intersects(label, target.getBoundingClientRect()),
+            )
+            .map(
+              (target) =>
+                target.getAttribute("data-seat") ??
+                target.getAttribute("aria-label"),
+            ),
+        };
+      }),
+    ).toEqual({ outside: false, overlaps: [] });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+
+  try {
+    await registerTestUser(page, request, testEmail());
+    const fixture = (name: string) =>
+      readFileSync(
+        "src/application/poker/parsing/fixtures/" + name + ".txt",
+        "utf8",
+      ).trim();
+    const histories = [
+      [
+        "replay-pokercraft.txt",
+        [
+          fixture("six-max"),
+          fixture("tournament-runouts"),
+          readFileSync("tests/e2e/fixtures/replay-nine-max.txt", "utf8"),
+        ].join("\n\n"),
+      ],
+      [
+        "replay-synthetic.txt",
+        fixture("variance-flop")
+          .replace("variance-flop", "replay-heads-up")
+          .replace("STAKES\t1\t2", "STAKES\t0.50\t1")
+          .replace("small_blind\t1", "small_blind\t0.50")
+          .replace("big_blind\t2", "big_blind\t1")
+          .replace("call\t1\t?", "call\t0.50\t?")
+          .replaceAll("\t98\t", "\t99\t"),
+      ],
+    ];
+    const contents = histories.map(([name, raw]) => {
+      const bytes = Buffer.from(raw);
+      return {
+        name,
+        bytes,
+        size: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      };
+    });
+    const id = randomUUID();
+    const batch = "/api/hand-imports/" + id;
+    const staged = await page.request.post("/api/hand-imports", {
+      headers,
+      data: {
+        id,
+        attested: true,
+        files: contents.map(({ name, size, sha256 }) => ({
+          name,
+          size,
+          sha256,
+        })),
+      },
+    });
+    expect(staged.ok(), await staged.text()).toBe(true);
+    for (const [index, file] of contents.entries()) {
+      const upload = await page.request.put(batch + "?file=" + index, {
+        headers: { ...headers, "Content-Type": "text/plain" },
+        data: file.bytes,
+      });
+      expect(upload.ok(), await upload.text()).toBe(true);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const imported = await page.request.post(batch, { headers });
+      expect(imported.ok(), await imported.text()).toBe(true);
+    }
+    async function open(native: string) {
+      await page.goto("/hand-replayer?queue=library&select=1&q=" + native);
+      await expect(table).toBeVisible();
+    }
+
+    await open("SYN-six");
+    await clockwise([1, 2, 3, 4, 5, 6]);
+    await expect(seat(1).getByLabel("Dealer button")).toBeVisible();
+    await next.click();
+    await assertAction(2, "Small blind $0.50");
+    await next.click();
+    await assertAction(3, "Big blind $1.00", 4);
+    for (const [actor, nextActor] of [
+      [4, 5],
+      [5, 6],
+      [6, 1],
+    ]) {
+      await next.click();
+      await assertAction(actor, "Fold", nextActor);
+    }
+    await next.click();
+    await assertAction(1, "Raise to $3.00", 2);
+    if (shots) await table.screenshot({ path: shots + "/after-desktop.png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (shots) await table.screenshot({ path: shots + "/after-mobile.png" });
+    await assertNoOverlap();
+    await next.click();
+    await assertAction(2, "Fold", 3);
+    await next.click();
+    await assertAction(3, "Call $2.00");
+    await expect(seat(2).getByText("Folded", { exact: true })).toBeVisible();
+
+    await open("replay-heads-up");
+    await clockwise([1, 2]);
+    await expect(seat(1).getByText("BTN/SB", { exact: true })).toBeVisible();
+    await expect(seat(1).getByLabel("Dealer button")).toBeVisible();
+    for (let turn = 0; turn < 3; turn++) await next.click();
+    await assertAction(1, "Call $0.50", 2);
+    await next.click();
+    await assertAction(2, "Check");
+    await next.click();
+    await expect(seat(2)).toHaveAttribute("data-next-actor", "true");
+    await next.click();
+    await assertAction(2, "All-in bet $99.00", 1);
+    await next.click();
+    await assertAction(1, "All-in call $99.00");
+    await expect(seat(2).getByText("All-in", { exact: true })).toBeVisible();
+
+    await open("SYN-replay-nine");
+    await clockwise([5, 6, 7, 8, 9, 1, 3, 4]);
+    await expect(seat(2)).toHaveCount(0);
+    await expect(
+      seat(4).getByText("Sitting out", { exact: true }),
+    ).toBeVisible();
+    await expect(seat(1).getByLabel("Dealer button")).toBeVisible();
+    await expect(seat(3).getByText("SB", { exact: true })).toBeVisible();
+    await expect(seat(5).getByText("BB", { exact: true })).toBeVisible();
+    await next.click();
+    await next.click();
+    await expect(seat(6)).toHaveAttribute("data-next-actor", "true");
+    await next.click();
+    await assertAction(6, "Raise to $3.00", 7);
+    await next.click();
+    await assertAction(7, "Raise to $9.00", 8);
+    for (const [actor, nextActor] of [
+      [8, 9],
+      [9, 1],
+      [1, 3],
+      [3, 5],
+    ]) {
+      await next.click();
+      await assertAction(actor, "Fold", nextActor);
+    }
+    await next.click();
+    await assertAction(5, "Call $8.00", 6);
+    await next.click();
+    await assertAction(6, "Call $6.00");
+    await page.getByRole("button", { name: /^flop$/i }).click();
+    await expect(seat(5)).toHaveAttribute("data-next-actor", "true");
+    await next.click();
+    await assertAction(5, "Check", 6);
+    await next.click();
+    await assertAction(6, "Check", 7);
+    await next.click();
+    await assertAction(7, "Bet $10.00", 5);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await assertNoOverlap();
+    await page.getByRole("button", { name: "Toggle color theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await assertNoOverlap();
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (shots) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await table.screenshot({ path: shots + "/after-nine-max-light.png" });
+    }
+
+    await open("SYN-tour");
+    await page
+      .getByRole("button", { name: /All-in raise to 290 chips/ })
+      .click();
+    await assertAction(2, "All-in raise to 290 chips", 3);
+    await expect(selected).toContainText("Added 240 chips");
+    await assertNoOverlap();
+    if (shots)
+      await table.screenshot({ path: shots + "/after-tournament-light.png" });
+  } finally {
+    await context.close();
+  }
+});

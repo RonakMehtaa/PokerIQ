@@ -1,14 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  buildReplay,
-  replayAction,
-  type ReplayInput,
-} from "@/domain/poker/replay";
+import { buildReplay, type ReplayInput } from "@/domain/poker/replay";
 import { amountText } from "@/components/library/display";
 import { buttonVariants } from "@/components/ui/button";
 import { ReplayTable, SeatEvidence } from "./table";
+import { actionDisplay, replayAmount } from "./action-display";
 import {
   ReplayMath,
   type StoredAdjustment,
@@ -70,6 +67,15 @@ export function ReplayWorkspace({
     setStep(Math.max(0, Math.min(replay.end, index)));
   }
   const state = useMemo(() => replay.at(step, full), [replay, step, full]);
+  const formatActionAmount = useMemo(
+    () => replayAmount(input.hand.unit),
+    [input.hand.unit],
+  );
+  const actionLabels = useMemo(
+    () => replay.steps.map((entry) => actionDisplay(entry, formatActionAmount)),
+    [replay, formatActionAmount],
+  );
+
   const scale = input.hand.unit.kind === "currency" ? input.hand.unit.scale : 0;
   const amount = (n: bigint | null) => amountText(n, scale);
   const positions = useMemo(
@@ -120,6 +126,7 @@ export function ReplayWorkspace({
           <ReplayTable
             hand={input.hand}
             state={state}
+            action={actionLabels[step - 1]}
             four={four}
             names={names}
           />
@@ -376,13 +383,8 @@ export function ReplayWorkspace({
                   <h3 className="sticky top-0 bg-card py-1 text-xs font-semibold capitalize text-muted-foreground">
                     {street}
                   </h3>
-                  {steps.map(({ event, index, after, contribution }) => {
-                    const value =
-                      event.kind === "return"
-                        ? event.amount
-                        : "contributed" in event
-                          ? (event.contributed ?? contribution)
-                          : null;
+                  {steps.map(({ event, index, after }) => {
+                    const action = actionLabels[index - 1];
                     return (
                       <button
                         type="button"
@@ -401,25 +403,14 @@ export function ReplayWorkspace({
                             #{index}{" "}
                           </span>
                           {"seat" in event ? names[event.seat] + " · " : ""}
-                          {replayAction(event)}
-                          {"raiseTo" in event && event.raiseTo !== null
-                            ? " to " + amount(event.raiseTo)
-                            : ""}
+                          <span data-action-label>{action.label}</span>
                           {"seat" in event && positions.get(event.seat)
                             ? " · " + positions.get(event.seat)
                             : ""}
                         </span>
                         <span className="text-muted-foreground">
                           {event.kind === "post" ? "Forced · " : ""}
-                          {"contributed" in event
-                            ? "Contributed " + amount(value) + " · "
-                            : event.kind === "return"
-                              ? "Returned " + amount(value) + " · "
-                              : ""}
-                          {("allIn" in event && event.allIn) ||
-                          event.kind === "all_in"
-                            ? "All-in · "
-                            : ""}
+                          {action.detail && action.detail + " · "}
                           Pot {amount(after.pot)}
                         </span>
                       </button>

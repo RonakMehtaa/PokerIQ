@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Hand } from "@/domain/poker/hand";
 import type { ReplayCard, ReplayState } from "@/domain/poker/replay";
-import { replayAction } from "@/domain/poker/replay";
+import type { actionDisplay } from "./action-display";
 import { amountText } from "@/components/library/display";
 
 const symbols = { s: "♠", h: "♥", d: "♦", c: "♣" };
@@ -60,11 +60,13 @@ export function ReplayCards({
 export function ReplayTable({
   hand,
   state,
+  action,
   four,
   names,
 }: {
   hand: Hand;
   state: ReplayState;
+  action: ReturnType<typeof actionDisplay> | undefined;
   four: boolean;
   names: Record<number, string>;
 }) {
@@ -72,6 +74,14 @@ export function ReplayTable({
   const unit = hand.unit.kind === "currency" ? hand.unit.currency : "chips";
   const amount = (n: bigint | null) => amountText(n, scale);
   const anchor = hand.heroSeat ?? state.seats[0]?.index ?? 1;
+  const lastSeat =
+    state.event && "seat" in state.event ? state.event.seat : null;
+  const smallBlind = hand.events.find(
+    (event) => event.kind === "post" && event.forcedBet === "small_blind",
+  );
+  const bigBlind = hand.events.find(
+    (event) => event.kind === "post" && event.forcedBet === "big_blind",
+  );
   const boards = state.boards.filter(
     (board) =>
       board.runout === 0 || board.cards.some((card) => card.state !== "hidden"),
@@ -79,7 +89,10 @@ export function ReplayTable({
   return (
     <div
       aria-label="Poker table"
-      className="relative isolate h-[27rem] min-w-0 overflow-hidden rounded-xl border border-border bg-card sm:h-[31rem]"
+      className={
+        "relative isolate min-w-0 overflow-hidden rounded-xl border border-border bg-card sm:h-[31rem] " +
+        (hand.capacity >= 8 ? "h-[30rem]" : "h-[27rem]")
+      }
     >
       <div
         className="absolute inset-x-[9%] inset-y-[11%] rounded-[45%] border border-primary/40 bg-primary/[0.055]"
@@ -120,10 +133,9 @@ export function ReplayTable({
         >
           {state.pot === null ? "Unavailable" : amount(state.pot) + " " + unit}
         </p>
-        {state.event && !state.finished && (
+        {state.event && lastSeat === null && action && !state.finished && (
           <p className="max-w-[12rem] truncate text-[11px] text-muted-foreground">
-            {"seat" in state.event ? names[state.event.seat] + " · " : ""}
-            {replayAction(state.event)}
+            {action.label}
           </p>
         )}
       </div>
@@ -131,22 +143,35 @@ export function ReplayTable({
         const step = (seat.index - anchor + hand.capacity) % hand.capacity;
         const angle = (step / hand.capacity) * 2 * Math.PI;
         const style = {
-          left: 50 + 38 * Math.sin(angle) + "%",
+          // From six o’clock, clockwise advances towards the left edge.
+          left: 50 - 38 * Math.sin(angle) + "%",
           top: 50 + 35 * Math.cos(angle) + "%",
         } satisfies CSSProperties;
         const acting = state.acting === seat.index;
+        const seatAction = lastSeat === seat.index ? action : undefined;
+        const position = seat.position === "BTN_SB" ? "BTN/SB" : seat.position;
+        const dealer = hand.buttonSeat === seat.index;
+        const postedSmall =
+          smallBlind?.kind === "post" && smallBlind.seat === seat.index;
+        const postedBig =
+          bigBlind?.kind === "post" && bigBlind.seat === seat.index;
+        const sittingOut = seat.dealtIn === false;
         return (
           <div
             key={seat.index}
             style={style}
             data-seat={seat.index}
+            data-next-actor={acting || undefined}
+            data-last-actor={seatAction ? true : undefined}
+            data-hero={hand.heroSeat === seat.index || undefined}
             className={
               "absolute grid w-[calc(23%-1px)] max-w-28 -translate-x-1/2 -translate-y-1/2 justify-items-center gap-0.5 rounded-lg border bg-background/95 px-0.5 py-1 text-center shadow-sm sm:gap-1 sm:px-1.5 " +
               (acting
                 ? "border-primary ring-1 ring-primary/50"
                 : seat.awards.length
                   ? "border-primary/50"
-                  : "border-border")
+                  : "border-border") +
+              (sittingOut ? " opacity-65" : "")
             }
           >
             <span
@@ -155,38 +180,71 @@ export function ReplayTable({
             >
               {names[seat.index]}
             </span>
-            <span className="w-full truncate text-[9px] text-muted-foreground sm:text-[11px]">
-              {seat.position ?? "Seat " + seat.index}
-              {hand.heroSeat === seat.index ? " · Hero" : ""}
-              {hand.buttonSeat === seat.index ? " · D" : ""}
-            </span>
-            <ReplayCards
-              cards={seat.cards}
-              label={names[seat.index] + " hole cards"}
-              four={four}
-            />
+            <div className="flex w-full flex-wrap items-center justify-center gap-x-1 text-[9px] leading-tight text-muted-foreground sm:text-[11px]">
+              <span>{position ?? "Seat " + seat.index}</span>
+              {postedSmall &&
+                seat.position !== "SB" &&
+                seat.position !== "BTN_SB" && <span>SB</span>}
+              {postedBig && seat.position !== "BB" && <span>BB</span>}
+              {hand.heroSeat === seat.index && <span>Hero</span>}
+              {dealer && (
+                <span
+                  aria-label="Dealer button"
+                  title="Dealer button"
+                  className="rounded-full border border-border bg-card px-0.5 font-semibold text-foreground"
+                >
+                  D
+                </span>
+              )}
+            </div>
+            <div
+              className={sittingOut ? "invisible flex" : "flex"}
+              aria-hidden={sittingOut || undefined}
+            >
+              <ReplayCards
+                cards={seat.cards}
+                label={names[seat.index] + " hole cards"}
+                four={four}
+              />
+            </div>
             <span
               className="max-w-full truncate text-[10px] font-medium tabular-nums sm:text-xs"
               aria-label={names[seat.index] + " stack"}
             >
               {amount(seat.remaining)}
             </span>
-            <span className="w-full truncate text-[9px] text-muted-foreground sm:text-[11px]">
-              {seat.folded
-                ? "Folded"
-                : seat.mucked
-                  ? "Mucked"
-                  : seat.allIn
-                    ? "All-in"
-                    : acting
-                      ? "Acting"
-                      : seat.awards.length
-                        ? "Awarded"
-                        : seat.streetContribution !== null &&
-                            seat.streetContribution > 0n
-                          ? "In play " + amount(seat.streetContribution)
-                          : " "}
-            </span>
+            {seatAction ? (
+              <span
+                data-seat-action
+                title={
+                  seatAction.detail
+                    ? seatAction.label + " · " + seatAction.detail
+                    : undefined
+                }
+                className="w-full rounded bg-primary/15 px-0.5 py-0.5 text-[10px] leading-tight font-semibold wrap-anywhere text-foreground tabular-nums sm:text-xs"
+              >
+                {seatAction.label}
+              </span>
+            ) : (
+              <span className="w-full truncate text-[9px] text-muted-foreground sm:text-[11px]">
+                {sittingOut
+                  ? "Sitting out"
+                  : seat.folded
+                    ? "Folded"
+                    : seat.mucked
+                      ? "Mucked"
+                      : seat.allIn
+                        ? "All-in"
+                        : acting
+                          ? "Acting"
+                          : seat.awards.length
+                            ? "Awarded"
+                            : seat.streetContribution !== null &&
+                                seat.streetContribution > 0n
+                              ? "In play " + amount(seat.streetContribution)
+                              : " "}
+              </span>
+            )}
           </div>
         );
       })}
